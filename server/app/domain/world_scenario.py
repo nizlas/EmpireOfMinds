@@ -51,6 +51,27 @@ _DEBUG_EXTRA_SPAWN_TABLES: dict[
 }
 
 
+# Development test only, off by default (EOM_DEBUG_BASIC_WARRIOR_LINEUP=1): five
+# debug melee units 5-9 near player 0's spawn, one per Basic Warrior v2 test
+# figure (the client's EOM_BASIC_WARRIOR_MODELS override shows unit id % 5 as
+# A-E). A-E are alternative generation outcomes for testing the pipeline, not a
+# figure catalogue for matches. Players 0 and 1 each own some, so both flat
+# attacks (A or C on B) and an uphill one (E from (3,2) on D, elevation 2 -> 3)
+# are one move away. Same validation as the other debug extras.
+ENV_DEBUG_BASIC_WARRIOR_LINEUP = "EOM_DEBUG_BASIC_WARRIOR_LINEUP"
+_DEBUG_BASIC_WARRIOR_LINEUP_TABLES: dict[
+    str, tuple[tuple[int, int, str, tuple[int, int]], ...]
+] = {
+    "handdrawn_test_map_full_01": (
+        (5, 0, "generated_warrior", (2, 0)),
+        (6, 1, "generated_warrior", (3, 0)),
+        (7, 0, "generated_warrior", (3, 1)),
+        (8, 1, "generated_warrior", (4, 1)),
+        (9, 0, "generated_warrior", (2, 2)),
+    ),
+}
+
+
 class WorldScenarioError(Exception):
     """Spawn table missing or diverged from canonical map content (server failure)."""
 
@@ -61,6 +82,10 @@ def supports_map(map_id: str) -> bool:
 
 def debug_extra_3d_characters_enabled() -> bool:
     return os.environ.get(ENV_DEBUG_EXTRA_3D_CHARACTERS, "").strip() == "1"
+
+
+def debug_basic_warrior_lineup_enabled() -> bool:
+    return os.environ.get(ENV_DEBUG_BASIC_WARRIOR_LINEUP, "").strip() == "1"
 
 
 def build_starting_units(world_map: WorldMap, player_ids: list[int]) -> list[dict[str, Any]]:
@@ -88,6 +113,13 @@ def build_starting_units(world_map: WorldMap, player_ids: list[int]) -> list[dic
     extras: tuple[tuple[int, int, str, tuple[int, int]], ...] = ()
     if debug_extra_3d_characters_enabled():
         extras = _DEBUG_EXTRA_SPAWN_TABLES.get(map_id, ())
+    if debug_basic_warrior_lineup_enabled():
+        # The lineup includes the extra-3D row (id 5); a row already present
+        # by id is not added twice.
+        have = {row[0] for row in extras}
+        extras = extras + tuple(
+            row for row in _DEBUG_BASIC_WARRIOR_LINEUP_TABLES.get(map_id, ()) if row[0] not in have
+        )
     table = base + extras
 
     # N7g.1 additive combat state: current_hp comes from the server unit

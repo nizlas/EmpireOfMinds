@@ -27,10 +27,16 @@ const WeaponNormalize = preload("res://presentation/world/one_handed_weapon_norm
 const WeaponProfile = preload("res://presentation/world/one_handed_weapon_equipment_profile.gd")
 
 const VERSION := "basic-warrior-visual-v1"
-## Dev override for WorldUnitsView. "1" cycles the rigged figures (A, B, C, E) by
-## unit id; a string of slot letters (e.g. "E" or "BE") cycles only those.
+## Dev override for WorldUnitsView (off by default). "1" cycles the package's
+## rigged figures by unit id (v2: unit id % 5 -> A, B, C, D, E); a string of slot
+## letters (e.g. "E" or "BE") cycles only those. A-E are alternative generation
+## outcomes for testing the pipeline, never a per-unit figure catalogue.
 const ENV_FLAG := "EOM_BASIC_WARRIOR_MODELS"
-const MANIFEST_PATH := "res://artifacts/basic_warrior_v1/demo_manifest.json"
+## Package for the override: v2 (Smart Topology, owner-accepted demo) unless
+## EOM_BASIC_WARRIOR_PACKAGE=v1 asks for the earlier high-poly package.
+const ENV_PACKAGE := "EOM_BASIC_WARRIOR_PACKAGE"
+const MANIFEST_PATH := "res://artifacts/basic_warrior_v2/demo_manifest.json"
+const MANIFEST_PATH_V1 := "res://artifacts/basic_warrior_v1/demo_manifest.json"
 const LIBRARY_PATH := "res://artifacts/basic_warrior_v1/animation/bw_shared_swing_library.res"
 const GAME_GLB := "res://assets/prototype/3d/units/generated_warrior/generated_warrior_3d.glb"
 const CLUB_GLB := "res://assets/prototype/3d/equipment/wooden_club/wooden_club.glb"
@@ -67,6 +73,14 @@ static func env_rig_paths() -> Array[String]:
 	return out
 
 
+## Slot letter (A-E) of a package rig, or "".
+static func letter_for_rig(rig_path: String) -> String:
+	for s in slots():
+		if str(s["rig"]) == rig_path:
+			return str(s["letter"])
+	return ""
+
+
 static func applies_to_type(type_id: String) -> bool:
 	return MELEE_HUMANOID_TYPES.has(type_id)
 
@@ -75,9 +89,10 @@ static func applies_to_type(type_id: String) -> bool:
 static func slots() -> Array:
 	if not _slots.is_empty():
 		return _slots
-	if not FileAccess.file_exists(MANIFEST_PATH):
+	var path := MANIFEST_PATH_V1 if OS.get_environment(ENV_PACKAGE).strip_edges().to_lower() == "v1" else MANIFEST_PATH
+	if not FileAccess.file_exists(path):
 		return _slots
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not parsed is Dictionary:
 		return _slots
 	for e in (parsed as Dictionary).get("slots", []):
@@ -104,13 +119,20 @@ static func library() -> AnimationLibrary:
 	return _library
 
 
-## The clips' Hips position track never moves a figure: ModelRoot and the leg
-## grounder own its place. The retarget import scales that track by a motion_scale
-## it derives from where each provider rig put its origin: 0 for rigs rooted at the
-## hips (every v1 figure, so the track had no effect there), 1 for rigs rooted at
-## the feet (v2 C and D), where it lifted the animated pelvis a hip height above the
-## rest pose the grounder measures from and sank the figure to its knees. Dropping
-## the track gives every rig the accepted v1 behaviour.
+## Hips track filter (one rule for every rig and package): ONLY the Hips
+## POSITION track is removed, from all six clips (Idle_3, Walking, Running,
+## Left_Slash, Hit_Reaction_1, Dead). Hips ROTATION (and every other bone's
+## rotation) stays, so lean, twist and the fall's body orientation are animated.
+## Why: the retarget import scales that track by a motion_scale derived from the
+## provider rig's origin: 0 for rigs rooted at the hips (every v1 rig, v2 A/B/E),
+## where the track never had any effect, and 1 for rigs rooted at the feet (v2
+## C/D), where it floated the animated pelvis a hip height above the rest pose
+## the leg grounder measures from and sank the figure to its knees. Dropping it
+## gives every rig the accepted v1 behaviour. Godot clamps a runtime motion_scale
+## of 0 to 1, so the track is dropped instead. What it costs (measured in the
+## library, hip heights): Walking/Idle bob ~0.03-0.07, Left_Slash lunge ~0.1 down
+## and ~0.19 forward, Dead fall 0.82 down; ModelRoot placement, the grounder and
+## the view's corpse terrain support own those.
 static func _drop_hips_position_tracks(lib: AnimationLibrary) -> void:
 	for clip in lib.get_animation_list():
 		var anim := lib.get_animation(clip)

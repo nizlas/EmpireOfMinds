@@ -5,11 +5,14 @@
 # the same lifecycle on the game's own warrior models (override off), separating
 # existing game-path behaviour from what the figures add.
 #
-# Basic Warrior v1 MVP figures through the game's real unit path
-# (WorldUnitsView with env EOM_BASIC_WARRIOR_MODELS=1): the four rigged figures
-# (A, B, C, E) as warrior / generated_warrior units, driven by the view's own
+# Basic Warrior v2 (Smart Topology) MVP figures through the game's real unit path
+# (WorldUnitsView with env EOM_BASIC_WARRIOR_MODELS=1, package v2): all five
+# figures A-E (units 0-4, unit id % 5) as warrior / generated_warrior units,
+# each loaded from res://artifacts/basic_warrior_v2/rigs/ and checked at ~6000
+# triangles, driven by the view's own
 # snapshot, locomotion and present_combat lifecycle (no demo clock):
-#   idle -> attack -> idle, repeated attacks, walk -> attack (melee approach),
+#   idle -> walk -> idle for all five, idle -> attack -> idle with every figure
+#   attacking (B defends and retaliates), repeated attacks, walk -> attack (melee approach),
 #   attack -> walk, an attack interrupted mid-swing and followed by a walk,
 #   on flat and on sloped ground.
 # Every frame the FINAL pose is read inside the modification stage (a probe
@@ -145,15 +148,15 @@ func _scenario(slope: bool) -> void:
 	_sampler = SlopeSampler.new() if slope else FlatSampler.new()
 	_view.set_surface_sampler(_sampler)
 	_view.set_tile_anchors(_anchors(slope))
-	# Rigs cycle by unit id: 0 A, 1 B, 2 C, 3 E. Unit 4 is a settler.
-	_positions = {0: Vector2i(1, 0), 1: Vector2i(2, 0), 2: Vector2i(1, 1), 3: Vector2i(3, 0), 4: Vector2i(0, 2)}
-	_types = {0: "warrior", 1: "warrior", 2: "generated_warrior", 3: "warrior", 4: "settler"}
-	_owners = {0: 0, 1: 1, 2: 0, 3: 0, 4: 0}
+	# Rigs cycle by unit id: 0 A, 1 B, 2 C, 3 D, 4 E. Unit 5 is a settler.
+	_positions = {0: Vector2i(1, 0), 1: Vector2i(2, 0), 2: Vector2i(1, 1), 3: Vector2i(3, 0), 4: Vector2i(2, 1), 5: Vector2i(0, 2)}
+	_types = {0: "warrior", 1: "generated_warrior", 2: "generated_warrior", 3: "generated_warrior", 4: "generated_warrior", 5: "settler"}
+	_owners = {0: 0, 1: 1, 2: 0, 3: 0, 4: 0, 5: 0}
 	_view.apply_snapshot_units(_snapshot())
 	GeneratedWarriorEquipment.sync_units_view(_view)
 
 	var rigs := {}
-	for id in 4:
+	for id in 5:
 		if _game_models:
 			_add_probe(id)
 			continue
@@ -163,6 +166,10 @@ func _scenario(slope: bool) -> void:
 		_check(bool(grip.get("ok", false)) and bool(grip.get("mvp", false)) and not bool(grip.get("certified", true)),
 			"%s: unit %d MVP grip bound, labelled MVP, not certified (%s)" % [tag, id, str(grip.get("reason", ""))])
 		rigs[str(info.get("rig", ""))] = true
+		_check(str(info.get("rig", "")).contains("basic_warrior_v2/rigs/"), "%s: unit %d uses a v2 rig (%s)" % [tag, id, info.get("rig", "")])
+		_check(str(info.get("letter", "")) == "ABCDE"[id], "%s: unit %d is figure %s (%s)" % [tag, id, "ABCDE"[id], info.get("letter", "")])
+		var tri := _triangles(_view.root_for_unit(id))
+		_check(absf(tri - 6000) <= 1500, "%s: unit %d loaded body ~6000 triangles (%d)" % [tag, id, tri])
 		var root_node: Node3D = _view.root_for_unit(id)
 		_check(GeneratedWarriorEquipment.find_controller(root_node) == null, "%s: unit %d has no generated_warrior equipment" % [tag, id])
 		_check(_view.grounder_for_unit(id) != null and bool(_view.grounder_for_unit(id).stance_steps_enabled),
@@ -172,13 +179,24 @@ func _scenario(slope: bool) -> void:
 			_view.grounder_for_unit(id).set("_sampler", null)
 		_add_probe(id)
 	if not _game_models:
-		_check(rigs.size() == 4, "%s: four distinct rigs across units 0-3 (%d)" % [tag, rigs.size()])
-		_check(_view.basic_warrior_info(4).is_empty(), "%s: settler keeps its own model" % tag)
+		_check(rigs.size() == 5, "%s: five distinct v2 rigs across units 0-4 (%d)" % [tag, rigs.size()])
+		_check(_view.basic_warrior_info(5).is_empty(), "%s: settler keeps its own model" % tag)
 
 	_phase = tag + ":idle"
 	await _frames(60)
-	# idle -> attack -> idle, three times (A vs B, C vs B, E vs B).
-	for pair in [[0, 1], [2, 1], [3, 1]]:
+	# idle -> walk -> idle, every figure (out one tile and back).
+	var away := {0: Vector2i(0, 0), 1: Vector2i(4, 1), 2: Vector2i(0, 1), 3: Vector2i(4, 0), 4: Vector2i(2, 2)}
+	for id in 5:
+		var home: Vector2i = _positions[id]
+		for target in [away[id], home]:
+			_phase = "%s:walk_%d" % [tag, id]
+			_positions[id] = target
+			_view.apply_snapshot_units(_snapshot())
+			await _until(func(): return not _view.is_unit_moving(id), 600)
+			_phase = "%s:idle_after_walk_%d" % [tag, id]
+			await _frames(40)
+	# idle -> attack -> idle with every figure attacking B (B defends, retaliates).
+	for pair in [[0, 1], [2, 1], [3, 1], [4, 1]]:
 		_phase = "%s:attack_%d_%d" % [tag, pair[0], pair[1]]
 		await _combat(pair[0], pair[1], tag)
 		_phase = tag + ":idle_after"
@@ -231,6 +249,17 @@ func _out_of_tree_snapshot() -> void:
 	_check(view.animation_player_for_unit(0).current_animation == "Idle_3", "out of tree: idles on Idle_3")
 	view.queue_free()
 	await process_frame
+
+
+func _triangles(unit_root: Node) -> int:
+	var n := 0
+	for node in unit_root.find_children("*", "MeshInstance3D", true, false):
+		if not node.get_parent() is Skeleton3D:
+			continue  # the body is skinned; the club and labels are not
+		var mesh: Mesh = (node as MeshInstance3D).mesh
+		for si in mesh.get_surface_count():
+			n += (mesh.surface_get_arrays(si)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	return n
 
 
 func _add_probe(id: int) -> void:

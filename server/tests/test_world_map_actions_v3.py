@@ -737,6 +737,33 @@ def test_debug_extra_generated_warrior_spawn_and_move(
     assert moved["position"] == [3, 0]
 
 
+def test_debug_basic_warrior_lineup_is_off_by_default_and_adds_five_units(
+    client: TestClient, monkeypatch
+) -> None:
+    """EOM_DEBUG_BASIC_WARRIOR_LINEUP=1 adds debug melee units 5-9 for both
+    players; without it the scenario is unchanged. With both debug flags the
+    shared id 5 appears once."""
+    monkeypatch.delenv("EOM_DEBUG_EXTRA_3D_CHARACTERS", raising=False)
+    monkeypatch.delenv("EOM_DEBUG_BASIC_WARRIOR_LINEUP", raising=False)
+    wm = load_world_map(REFERENCE_MAP_ID)
+    assert len(world_scenario.build_starting_units(wm, [0, 1])) == 4
+    monkeypatch.setenv("EOM_DEBUG_BASIC_WARRIOR_LINEUP", "1")
+    units = world_scenario.build_starting_units(wm, [0, 1])
+    lineup = {u["id"]: u for u in units if u["type_id"] == "generated_warrior"}
+    assert sorted(lineup) == [5, 6, 7, 8, 9]
+    assert {lineup[i]["owner_id"] for i in (5, 7, 9)} == {0}
+    assert {lineup[i]["owner_id"] for i in (6, 8)} == {1}
+    monkeypatch.setenv("EOM_DEBUG_EXTRA_3D_CHARACTERS", "1")
+    ids = [u["id"] for u in world_scenario.build_starting_units(wm, [0, 1])]
+    assert ids == sorted(set(ids)) and len(ids) == 9
+    match_id, tokens, _ = _start_world_match(client)
+    snap = file_store.read_snapshot(match_id)
+    assert snap is not None and snap["next_unit_id"] == 10
+    # E (unit 9) walks uphill to (3,2), next to D (unit 8).
+    r = _post(client, match_id, _move(0, 9, (2, 2), (3, 2)), tokens[0])
+    assert r.json()["accepted"] is True, r.text
+
+
 # ----------------------------------------------------------- legacy intact
 
 

@@ -510,9 +510,25 @@ func _finish_basic_warrior(
 		_warn_type_once(type_id, "Basic Warrior MVP grip failed: %s" % str(grip.get("reason", "")))
 	BasicWarriorVisualScript.place_grip_last(skeleton)
 	_basic_warrior_by_unit_id[unit_id]["grip"] = grip
+	# Dev test label: which generated outcome (A-E) this unit shows.
+	var letter := BasicWarriorVisualScript.letter_for_rig(rig)
+	_basic_warrior_by_unit_id[unit_id]["letter"] = letter
+	var label := Label3D.new()
+	label.name = "BasicWarriorLetter"
+	label.text = "%s (enhet %d)" % [letter, unit_id]
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	# Under ModelRoot (follows the gliding visual), so sizes are in its scaled units.
+	label.pixel_size = 0.004
+	label.font_size = 32
+	label.outline_size = 8
+	label.position = Vector3.UP * (
+		BasicWarriorVisualScript.reference_hip_model() * BasicWarriorVisualScript.HEIGHT_OF_HIP * 1.2
+	)
+	model_root.add_child(label)
 
 
-# {rig, grip} when the unit is rendered as a Basic Warrior MVP figure, else {}.
+# {rig, grip, letter} when the unit is rendered as a Basic Warrior MVP figure, else {}.
 func basic_warrior_info(unit_id: int) -> Dictionary:
 	return _basic_warrior_by_unit_id.get(unit_id, {})
 
