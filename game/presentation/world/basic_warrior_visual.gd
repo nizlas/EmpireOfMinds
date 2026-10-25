@@ -222,6 +222,50 @@ static func ground_model(model: Node3D, sk: Skeleton3D, player: AnimationPlayer,
 	return (sk.global_transform.affine_inverse() * model_root.global_position).y
 
 
+static var _walk_scale_by_rig := {}
+
+## Walking playback speed that makes the planted foot travel back as fast as the
+## view translates the unit (stride matched to the fixed gameplay glide speed).
+## Measured once per rig from the clip in the current world scale: the median
+## horizontal speed of the lower foot over one cycle at playback 1.0. In the tree;
+## leaves the player on the clip it had.
+static func walk_speed_scale(sk: Skeleton3D, player: AnimationPlayer, rig_path: String, translation_speed: float) -> float:
+	if _walk_scale_by_rig.has(rig_path):
+		return float(_walk_scale_by_rig[rig_path])
+	var had := str(player.assigned_animation)
+	var anim := player.get_animation("Walking")
+	var scale := 1.0
+	if anim != null:
+		player.play("Walking")
+		var steps := 120
+		var dt := anim.length / steps
+		var lf := sk.find_bone("LeftFoot")
+		var rf := sk.find_bone("RightFoot")
+		var speeds: Array[float] = []
+		var prev_side := -1
+		var prev := Vector3.ZERO
+		for i in steps + 1:
+			player.seek(i * dt, true)
+			sk.force_update_all_bone_transforms()
+			var l := sk.to_global(sk.get_bone_global_pose(lf).origin)
+			var r := sk.to_global(sk.get_bone_global_pose(rf).origin)
+			var side := 0 if l.y < r.y else 1
+			var low := l if side == 0 else r
+			if side == prev_side:
+				speeds.append(Vector2(low.x - prev.x, low.z - prev.z).length() / dt)
+			prev_side = side
+			prev = low
+		speeds.sort()
+		var stance := speeds[speeds.size() / 2] if not speeds.is_empty() else 0.0
+		if stance > 1e-4:
+			scale = clampf(translation_speed / stance, 0.5, 2.5)
+	player.play(had if not had.is_empty() else IDLE_CLIP)
+	player.seek(0.0, true)
+	sk.force_update_all_bone_transforms()
+	_walk_scale_by_rig[rig_path] = scale
+	return scale
+
+
 ## The grounder settings these figures use (before setup()): measured rest sole
 ## height, stance steps, and blends/steps advanced by engine frames only.
 static func configure_grounder(grounder, rest_sole_height_skel: float) -> void:

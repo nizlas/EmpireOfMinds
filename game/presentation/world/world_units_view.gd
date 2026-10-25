@@ -510,6 +510,9 @@ func _finish_basic_warrior(
 		_warn_type_once(type_id, "Basic Warrior MVP grip failed: %s" % str(grip.get("reason", "")))
 	BasicWarriorVisualScript.place_grip_last(skeleton)
 	_basic_warrior_by_unit_id[unit_id]["grip"] = grip
+	_basic_warrior_by_unit_id[unit_id]["walk_speed"] = BasicWarriorVisualScript.walk_speed_scale(
+		skeleton, bw["player"], rig, locomotion_translation_speed()
+	)
 	# Dev test label: which generated outcome (A-E) this unit shows.
 	var letter := BasicWarriorVisualScript.letter_for_rig(rig)
 	_basic_warrior_by_unit_id[unit_id]["letter"] = letter
@@ -2133,7 +2136,12 @@ func _play_remapped_semantic(unit_id: int, semantic: String, one_shot: bool) -> 
 	# one-shots still begin at frame 0. Completion = clip.length from now.
 	# Reset speed_scale in case a prior Dead freeze left custom_speed 0.
 	player.speed_scale = 1.0
-	player.play(clip, blend_sec, 1.0, false)
+	# Basic Warrior figures: Walking plays at the rate that matches their stride
+	# to the fixed glide speed (timing only; every other clip stays at 1.0).
+	var custom_speed := 1.0
+	if semantic == SEMANTIC_WALK_CLIP and _basic_warrior_by_unit_id.has(unit_id):
+		custom_speed = float(_basic_warrior_by_unit_id[unit_id].get("walk_speed", 1.0))
+	player.play(clip, blend_sec, custom_speed, false)
 	_last_play_unit_id = unit_id
 	_last_play_semantic = semantic
 	_last_play_blend_sec = blend_sec
