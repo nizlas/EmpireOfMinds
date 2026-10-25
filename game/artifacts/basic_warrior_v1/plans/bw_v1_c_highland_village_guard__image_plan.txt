@@ -1,0 +1,152 @@
+{
+  "command": "character-image",
+  "confirm_with": "--confirm-plan f8a9c205229eaa646fb4278761606b1d35da5c8592648f1ef09c58e703d1a585",
+  "mode": "dry-run",
+  "plan": {
+    "blocked": "BLOCKED_MISSING_CREDENTIAL",
+    "contract_version": "assetgen-provider-contract-v1",
+    "credential_env_var": "MESHY_API_KEY",
+    "credential_present": false,
+    "idempotency_key": "20ff3bba553705d0cdb172630bba74a8779ccdb9daf3b56dd716e26b1387aca0",
+    "inputs": [],
+    "job_id": "meshy_character_image_a1_20ff3bba5537",
+    "prompt_hash": "6d7123b801fc6c77ba865f984321878dd7380195bd02ae770914f115f1a067f8",
+    "provider": "meshy",
+    "provider_endpoint": "/openapi/v1/text-to-image",
+    "provider_model_version": "gpt-image-2",
+    "submission": {
+      "auth": "Bearer <MESHY_API_KEY>",
+      "body": {
+        "ai_model": "gpt-image-2",
+        "aspect_ratio": "3:4",
+        "pose_mode": "a-pose",
+        "prompt": "Create one full-body character reference image for Empire of Minds, a historical strategy game.\n\nROLE\nA Basic Warrior: the first available fighting troop, modestly equipped early melee infantry. A believable ordinary adult warrior, not an elite champion, fantasy hero or heavily armoured late-era soldier. The character will later carry a separate one-handed wooden club; do not depict the club or any other held equipment in this image.\n\nHISTORICAL AND VISUAL IDENTITY\nHistorical context: A highland herding village at the very start of its history; cold winters, stony pastures; sheep, wool and timber; a few strong villagers stand guard over the herds. Permitted materials: coarse wool, felt, leather, wood; no metal.\nBody build and musculature: Medium height, heavily built, clearly muscular upper arms and shoulders, a thick neck and a deep chest; powerful but believable.\nClothing and silhouette: A short coarse woven wool tunic ending above the knee with free bare wrists, simple fitted wool leg garments, sturdy laced leather shoes, and a wide plain leather belt. Sleeves end above the elbow.\nPermitted materials and protection: Coarse wool and felt, thick leather. No armour of any kind: no metal, no helmet, no shield, no padded or quilted protective layer, no bracers or gloves. Ordinary clothing only, matching the warrior definition, which grants no protection beyond its stats.\nFace, hair and individual identity: Adult man in his forties, square face with a broad nose, short reddish-brown beard, short wavy hair, fair ruddy skin.\nPalette and restrained decoration: Muted grey wool as the large field with rust-red bands at the tunic hem and sleeve ends; a dark brown belt; no metal fittings.\nGameplay-informed visual intention: Physically powerful but still simply equipped: strength shows in the body, not in gear, and confers no stat advantage over the warrior definition.\n\nExpress these characteristics coherently without adding unlisted armour, advanced technology, prestige equipment or magical elements. Keep human proportions believable. Preserve the intended build rather than turning every warrior into the same muscular superhero.\n\nFIXED CHARACTER REFERENCE CONTRACT\nUse the shared art direction: painted-realistic game character style consistent with a stylised-realistic 3D strategy game, matte worn plain materials, camera at chest height, the whole figure inside the frame with margin, plain uniform light grey background, no ground shadow, no watermark.\nShow exactly one character, head to feet fully visible, centred, front-facing, with little perspective distortion. Use the project's neutral A-pose: arms straight and held away from the body at about 40 degrees, elbows not bent, legs straight and separated about hip-width, feet flat, head level, facing the camera, both hands open and relaxed with palms facing the thighs and slightly forward, thumbs held away from the palms. Keep arms away from the torso, legs visibly separated and feet unobscured. No action pose or clenched fists.\nShow both bare hands and wrists clearly. Each hand has exactly five anatomically plausible digits, including a distinct thumb. Fingers should be relaxed and visibly separated, with clear thumb-to-index separation, not mitten-like or fused. Avoid extreme finger splaying.\nClothing may include a short tunic with appropriate slits or other simple period-appropriate garments. It must allow independent leg movement and must not bridge the limbs or conceal the hands. Do not replace culturally appropriate clothing with identical generic trousers on every character.\nUse even neutral lighting and a plain background suitable for image-to-3D extraction. No environment, text, labels, borders, dramatic shadows, motion blur, weapons, shields or accessories held in the hands. No cape or long dangling cloth in this initial test batch.\nPrioritise a readable silhouette and coherent large material/colour areas at strategy-game scale. Keep enough hand clarity for rigging without making the hands disproportionately large.",
+        "remove_background": true
+      },
+      "estimated_credits": 9,
+      "method": "POST",
+      "paid": true,
+      "url": "https://api.meshy.ai/openapi/v1/text-to-image"
+    },
+    "task_type": "text_to_image",
+    "validation": "OK",
+    "would_submit": false
+  },
+  "provider_plan": {
+    "cost": {
+      "known": true,
+      "note": "adapter estimate from the documented list price; the provider's consumed_credits on the task is authoritative",
+      "unit": "credits",
+      "value": 9
+    },
+    "credentials": {
+      "env_vars": [
+        "MESHY_API_KEY"
+      ],
+      "required": true
+    },
+    "digest_covers": [
+      "schema",
+      "provider",
+      "operation",
+      "operation_parameters",
+      "paid",
+      "input",
+      "output_destination",
+      "limits",
+      "timeouts",
+      "credentials",
+      "cost",
+      "local_steps_after_download",
+      "preflight_verdict",
+      "executable",
+      "endpoint",
+      "input_classification",
+      "human_confirmations"
+    ],
+    "endpoint": {
+      "base_path": "",
+      "canonical": "meshy|https://api.meshy.ai:443",
+      "host": "api.meshy.ai",
+      "port": 443,
+      "provider": "meshy",
+      "scheme": "https"
+    },
+    "executable": true,
+    "human_confirmations": [],
+    "input": {
+      "path": "game/artifacts/basic_warrior_v1/prompts/bw_v1_c_highland_village_guard__prompt.txt",
+      "provenance_sha256": null,
+      "sha256": "7bad72de769099cc56d572b1987c869a1f1f42ea5ca0db86bc2cbb494750668c",
+      "size_bytes": 4038
+    },
+    "input_classification": {
+      "certified": false,
+      "derived_from": null,
+      "production_representative_batch_evidence": false,
+      "provenance_path": null,
+      "role": "text_prompt_file"
+    },
+    "limits": {
+      "create_retries_allowed": 0,
+      "max_download_attempts": 3,
+      "max_poll_attempts": 60,
+      "max_submissions": 1
+    },
+    "local_steps_after_download": [
+      "download",
+      "human_visual_review_of_the_image",
+      "character_3d_plan"
+    ],
+    "not_executable_because": [],
+    "notes": [
+      "paid image task; the estimate is the documented list price and the provider's consumed_credits is authoritative",
+      "the image must pass the visual checks by eye before the 3D step is planned"
+    ],
+    "operation": "character_text_to_image",
+    "operation_parameters": {
+      "ai_model": "gpt-image-2",
+      "aspect_ratio": "3:4",
+      "pose_mode": "a-pose",
+      "prompt_chars": 4037,
+      "prompt_file": "bw_v1_c_highland_village_guard__prompt.txt",
+      "prompt_sha256": "7bad72de769099cc56d572b1987c869a1f1f42ea5ca0db86bc2cbb494750668c",
+      "prompt_version": "basic-warrior-template-v1/bw_v1_c_highland_village_guard",
+      "remove_background": true
+    },
+    "output_destination": "artifacts/assetgen/jobs/<job_id>/outputs/<job_id>__image_view_1.png",
+    "paid": true,
+    "plan_sha256": "f8a9c205229eaa646fb4278761606b1d35da5c8592648f1ef09c58e703d1a585",
+    "preflight": {
+      "blocking_checks": [],
+      "upload_allowed": true,
+      "verdict": "MESHY_IMAGE_CONTRACT_OK"
+    },
+    "preflight_verdict": {
+      "blocking_checks": [],
+      "upload_allowed": true,
+      "verdict": "MESHY_IMAGE_CONTRACT_OK"
+    },
+    "provider": "meshy",
+    "request_description": {
+      "auth": "Bearer <MESHY_API_KEY>",
+      "body": {
+        "ai_model": "gpt-image-2",
+        "aspect_ratio": "3:4",
+        "pose_mode": "a-pose",
+        "prompt": "Create one full-body character reference image for Empire of Minds, a historical strategy game.\n\nROLE\nA Basic Warrior: the first available fighting troop, modestly equipped early melee infantry. A believable ordinary adult warrior, not an elite champion, fantasy hero or heavily armoured late-era soldier. The character will later carry a separate one-handed wooden club; do not depict the club or any other held equipment in this image.\n\nHISTORICAL AND VISUAL IDENTITY\nHistorical context: A highland herding village at the very start of its history; cold winters, stony pastures; sheep, wool and timber; a few strong villagers stand guard over the herds. Permitted materials: coarse wool, felt, leather, wood; no metal.\nBody build and musculature: Medium height, heavily built, clearly muscular upper arms and shoulders, a thick neck and a deep chest; powerful but believable.\nClothing and silhouette: A short coarse woven wool tunic ending above the knee with free bare wrists, simple fitted wool leg garments, sturdy laced leather shoes, and a wide plain leather belt. Sleeves end above the elbow.\nPermitted materials and protection: Coarse wool and felt, thick leather. No armour of any kind: no metal, no helmet, no shield, no padded or quilted protective layer, no bracers or gloves. Ordinary clothing only, matching the warrior definition, which grants no protection beyond its stats.\nFace, hair and individual identity: Adult man in his forties, square face with a broad nose, short reddish-brown beard, short wavy hair, fair ruddy skin.\nPalette and restrained decoration: Muted grey wool as the large field with rust-red bands at the tunic hem and sleeve ends; a dark brown belt; no metal fittings.\nGameplay-informed visual intention: Physically powerful but still simply equipped: strength shows in the body, not in gear, and confers no stat advantage over the warrior definition.\n\nExpress these characteristics coherently without adding unlisted armour, advanced technology, prestige equipment or magical elements. Keep human proportions believable. Preserve the intended build rather than turning every warrior into the same muscular superhero.\n\nFIXED CHARACTER REFERENCE CONTRACT\nUse the shared art direction: painted-realistic game character style consistent with a stylised-realistic 3D strategy game, matte worn plain materials, camera at chest height, the whole figure inside the frame with margin, plain uniform light grey background, no ground shadow, no watermark.\nShow exactly one character, head to feet fully visible, centred, front-facing, with little perspective distortion. Use the project's neutral A-pose: arms straight and held away from the body at about 40 degrees, elbows not bent, legs straight and separated about hip-width, feet flat, head level, facing the camera, both hands open and relaxed with palms facing the thighs and slightly forward, thumbs held away from the palms. Keep arms away from the torso, legs visibly separated and feet unobscured. No action pose or clenched fists.\nShow both bare hands and wrists clearly. Each hand has exactly five anatomically plausible digits, including a distinct thumb. Fingers should be relaxed and visibly separated, with clear thumb-to-index separation, not mitten-like or fused. Avoid extreme finger splaying.\nClothing may include a short tunic with appropriate slits or other simple period-appropriate garments. It must allow independent leg movement and must not bridge the limbs or conceal the hands. Do not replace culturally appropriate clothing with identical generic trousers on every character.\nUse even neutral lighting and a plain background suitable for image-to-3D extraction. No environment, text, labels, borders, dramatic shadows, motion blur, weapons, shields or accessories held in the hands. No cape or long dangling cloth in this initial test batch.\nPrioritise a readable silhouette and coherent large material/colour areas at strategy-game scale. Keep enough hand clarity for rigging without making the hands disproportionately large.",
+        "remove_background": true
+      },
+      "estimated_credits": 9,
+      "method": "POST",
+      "paid": true,
+      "url": "https://api.meshy.ai/openapi/v1/text-to-image"
+    },
+    "schema": "provider_plan_v2",
+    "timeouts": {
+      "download_s": 600.0,
+      "poll_total_s": 1800.0,
+      "submit_s": 600.0
+    }
+  }
+}

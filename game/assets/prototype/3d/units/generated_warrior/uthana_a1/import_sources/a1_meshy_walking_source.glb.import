@@ -52,7 +52,7 @@ _subresources={
 "retarget/rest_fixer/apply_node_transforms": true,
 "retarget/rest_fixer/fix_silhouette/base_height_adjustment": 0.0,
 "retarget/rest_fixer/fix_silhouette/enable": true,
-"retarget/rest_fixer/fix_silhouette/filter": [],
+"retarget/rest_fixer/fix_silhouette/filter": [&"LeftFoot", &"RightFoot", &"LeftToes", &"RightToes"],
 "retarget/rest_fixer/fix_silhouette/threshold": 15.0,
 "retarget/rest_fixer/keep_global_rest_on_leftovers": true,
 "retarget/rest_fixer/normalize_position_tracks": true,

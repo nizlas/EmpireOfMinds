@@ -1,0 +1,69 @@
+{
+  "accepted": false,
+  "asset": "res://artifacts/basic_warrior_v1/rigs/bw_v1_a_river_valley_militia.glb",
+  "certification": {
+    "acceptance_report_digest": null,
+    "accepted": false,
+    "artifact_path": "res://artifacts/fixtures/staging/bw_v1_a_hand_fixture.tres",
+    "calibration_id": "hand_fixture_compiler_calibration_uthana_a2_7",
+    "certification_hash": null,
+    "certified": false,
+    "certified_artifact_path": "res://artifacts/fixtures/staging/bw_v1_a_hand_fixture_certified.tres",
+    "certified_sides": [],
+    "chain": [
+      "import",
+      "family_resolution",
+      "humanoid_normalization"
+    ],
+    "classified_sides": {
+      "left": "NAIL_PATCH_AMBIGUOUS",
+      "right": "PAD_PATCH_AMBIGUOUS"
+    },
+    "compiler_pass": false,
+    "compiler_version": "hand_fixture_compiler_v4",
+    "content_hash": "96F20E02CB9E234041A3542524DE257CEE700109C1AEBB7411DDB4A81EBC8A30",
+    "detail": "margin 0.0655 below 0.08 (worst kept 0.4958, best rejected 0.4303)",
+    "error_class": "PAD_PATCH_AMBIGUOUS",
+    "exit_code": 2,
+    "family_id": "mixamo_52_humanoid",
+    "family_version": "3",
+    "grip_ground_truth": {},
+    "import_representation": "godot_humanoid_retarget",
+    "process_exit_code": 2,
+    "sides": {
+      "left": {
+        "compiled": false,
+        "confidence": {},
+        "detail": "margin -0.0736 below 0.08 (worst kept 0.4835, best rejected 0.5570)",
+        "error_class": "NAIL_PATCH_AMBIGUOUS",
+        "nail_tris": 0,
+        "pad_tris": 0
+      },
+      "right": {
+        "compiled": false,
+        "confidence": {},
+        "detail": "margin 0.0655 below 0.08 (worst kept 0.4958, best rejected 0.4303)",
+        "error_class": "PAD_PATCH_AMBIGUOUS",
+        "nail_tris": 0,
+        "pad_tris": 0
+      }
+    },
+    "skeleton_bone_count": 52,
+    "source_geometry_sha256": "61BA3D7331DB6EE4A0F07745937D5AB24352E8F4CF85EE4BA7B29E2502A7C99A",
+    "source_rig_sha256": "31125DCEFA3319D12614B27B94AE29C8D785B8663349F50154A71BF0ECAB84EC",
+    "stage": "fixture_compilation",
+    "verdict": "CLASSIFIED"
+  },
+  "command": "ingest-rig",
+  "detail": "margin 0.0655 below 0.08 (worst kept 0.4958, best rejected 0.4303)",
+  "exit_code": 2,
+  "import_step": {
+    "skipped": true
+  },
+  "published": false,
+  "published_artifact": null,
+  "report_path": "artifacts/assetgen/rig_ingest/bw_v1_a.json",
+  "staged_artifact": "res://artifacts/fixtures/staging/bw_v1_a_hand_fixture.tres",
+  "staged_certified_artifact": "res://artifacts/fixtures/staging/bw_v1_a_hand_fixture_certified.tres",
+  "verdict": "CLASSIFIED"
+}

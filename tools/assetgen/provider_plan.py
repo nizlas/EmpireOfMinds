@@ -496,6 +496,215 @@ def build_meshy_shield_3d_plan(
     )
 
 
+def _with_local_steps(plan: dict, steps: tuple[str, ...]) -> dict:
+    """Replace the rig-chain default with the steps that really follow this job.
+
+    `local_steps_after_download` is inside the digest, so it is recomputed here and
+    the credential check is repeated; the executor recomputes the digest from the
+    content again anyway, so nothing can rely on the stored value.
+    """
+    plan["local_steps_after_download"] = list(steps)
+    plan[PLAN_DIGEST_KEY] = plan_digest(plan)
+    assert_no_credential_values(plan)
+    return plan
+
+
+def build_meshy_character_image_plan(
+    *,
+    repo_root: Path,
+    prompt_path: Path,
+    prompt_version: str = "",
+    parameters: dict | None = None,
+    base_url: str = "",
+    output_destination: str = "",
+) -> dict:
+    """Plan for the paid text-to-image job that produces one unit's reference image.
+
+    The plan's input is the PROMPT FILE: its bytes are exactly what is sent, so
+    the digest binds the text an operator read. The image parameters, the pose
+    mode among them, are `operation_parameters` and therefore inside the digest
+    as well.
+    """
+    from .character_pipeline import build_character_image_request, prompt_identity
+    from .errors import ProviderError
+    from .providers.meshy import CREDENTIAL_ENV_VAR as MESHY_CREDENTIAL
+    from .providers.meshy import PROVIDER_NAME as MESHY
+    from .providers.meshy import MeshyProvider, paid_operation_name
+
+    resolved = Path(prompt_path)
+    endpoint = _resolve_endpoint_or_none(MESHY, explicit_base_url=base_url)
+    blocking: list[str] = []
+    operation = "character_text_to_image"
+    op_params: dict = dict(parameters or {})
+    description: dict = {}
+    estimate = None
+    try:
+        request = build_character_image_request(
+            provider=MESHY,
+            prompt_path=resolved,
+            prompt_version=prompt_version,
+            parameters=parameters,
+        )
+        operation = paid_operation_name(request)
+        op_params = dict(request.parameters)
+        op_params.update(prompt_identity(resolved))
+        op_params["prompt_version"] = str(prompt_version or "")
+        adapter = MeshyProvider(
+            transport=_NoTransport(), require_credential=False, base_url=base_url
+        )
+        adapter.validate_request(request)
+        description = adapter.describe_submission(request)
+        estimate = description.get("estimated_credits")
+    except (ProviderError, ValueError, OSError) as exc:  # a refusal is a plan outcome
+        description = {"describe_failed": type(exc).__name__, "detail": str(exc)[:300]}
+        blocking.append("provider_contract_validation")
+    preflight = {
+        "upload_allowed": not blocking,
+        "verdict": "MESHY_IMAGE_CONTRACT_OK" if not blocking else "MESHY_IMAGE_CONTRACT_REFUSED",
+        "blocking_checks": blocking,
+    }
+    plan = build_plan(
+        provider=MESHY,
+        operation=operation,
+        input_path=resolved,
+        repo_root=repo_root,
+        output_destination=output_destination
+        or "artifacts/assetgen/jobs/<job_id>/outputs/<job_id>__image_view_1.png",
+        paid=True,
+        credential_env_vars=(MESHY_CREDENTIAL,),
+        endpoint=endpoint,
+        operation_parameters=op_params,
+        preflight=preflight,
+        declared_cost=(
+            {
+                "value": estimate,
+                "unit": "credits",
+                "note": (
+                    "adapter estimate from the documented list price; the provider's "
+                    "consumed_credits on the task is authoritative"
+                ),
+            }
+            if estimate is not None
+            else None
+        ),
+        request_description=description,
+        input_classification={
+            "role": "text_prompt_file",
+            "certified": False,
+            "production_representative_batch_evidence": False,
+            "derived_from": None,
+            "provenance_path": None,
+        },
+        notes=(
+            "paid image task; the estimate is the documented list price and the provider's "
+            "consumed_credits is authoritative",
+            "the image must pass the visual checks by eye before the 3D step is planned",
+        ),
+    )
+    return _with_local_steps(
+        plan, ("download", "human_visual_review_of_the_image", "character_3d_plan")
+    )
+
+
+def build_meshy_character_3d_plan(
+    *,
+    repo_root: Path,
+    image_path: Path,
+    input_task_id: str | None = None,
+    parameters: dict | None = None,
+    base_url: str = "",
+    output_destination: str = "",
+) -> dict:
+    """Plan for the paid single-image-to-3D job of a reviewed reference image.
+
+    The input is the local image a person reviewed, whether or not the provider is
+    asked to chain from its own copy through `input_task_id`; the chained id is in
+    `operation_parameters`, so swapping it changes the digest.
+    """
+    from .character_pipeline import build_character_3d_request, preflight_character_image
+    from .errors import ProviderError
+    from .providers.meshy import CREDENTIAL_ENV_VAR as MESHY_CREDENTIAL
+    from .providers.meshy import PROVIDER_NAME as MESHY
+    from .providers.meshy import MeshyProvider, paid_operation_name
+
+    resolved = Path(image_path)
+    endpoint = _resolve_endpoint_or_none(MESHY, explicit_base_url=base_url)
+    gate = preflight_character_image(resolved)
+    blocking: list[str] = list(gate["blocking_checks"])
+    request = build_character_3d_request(
+        provider=MESHY,
+        image_path=resolved,
+        input_task_id=input_task_id,
+        parameters=parameters,
+    )
+    adapter = MeshyProvider(transport=_NoTransport(), require_credential=False, base_url=base_url)
+    estimate = None
+    try:
+        adapter.validate_request(request)
+        description = adapter.describe_submission(request)
+        estimate = description.get("estimated_credits")
+    except ProviderError as exc:
+        description = {"describe_failed": type(exc).__name__, "detail": str(exc)[:300]}
+        blocking.append("provider_contract_validation")
+    preflight = {
+        "upload_allowed": not blocking,
+        "verdict": "MESHY_3D_CONTRACT_OK" if not blocking else "MESHY_3D_CONTRACT_REFUSED",
+        "blocking_checks": blocking,
+        "checks": gate["checks"],
+        "visual_checks_requiring_human": gate["visual_checks_requiring_human"],
+    }
+    op_params = dict(request.parameters)
+    op_params["input_task_id"] = str(input_task_id or "")
+    plan = build_plan(
+        provider=MESHY,
+        operation=paid_operation_name(request),
+        input_path=resolved,
+        repo_root=repo_root,
+        output_destination=output_destination
+        or "artifacts/assetgen/jobs/<job_id>/outputs/<job_id>__model_glb.glb",
+        paid=True,
+        credential_env_vars=(MESHY_CREDENTIAL,),
+        endpoint=endpoint,
+        operation_parameters=op_params,
+        preflight=preflight,
+        declared_cost=(
+            {
+                "value": estimate,
+                "unit": "credits",
+                "note": (
+                    "adapter estimate for a textured reconstruction; the provider's "
+                    "consumed_credits on the task is authoritative"
+                ),
+            }
+            if estimate is not None
+            else None
+        ),
+        request_description=description,
+        input_classification={
+            "role": "generated_reference_image",
+            "certified": False,
+            "production_representative_batch_evidence": False,
+            "derived_from": None,
+            "provenance_path": None,
+        },
+        notes=(
+            "paid 3D task; a person must have verified the visual checks on the image by eye",
+            "the pre-remeshed mesh is kept so a remesh that fuses fingers can be told from a "
+            "reconstruction that never separated them",
+        ),
+    )
+    return _with_local_steps(
+        plan,
+        (
+            "download",
+            "independent_glb_inspection",
+            "humanoid_gate",
+            "human_confirmations",
+            "autorig_plan",
+        ),
+    )
+
+
 class _NoTransport:
     """A transport that proves the plan path is offline by refusing to send."""
 

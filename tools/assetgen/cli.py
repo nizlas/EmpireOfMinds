@@ -38,15 +38,23 @@ from .live_gate import (
 from .manifest import JobStatus
 from .orchestrator import JobOrchestrator, LiveCallNotAuthorized, provider_factory_for
 from .paid_executor import PaidSubmission, execute_paid_submission
+from .character_pipeline import (
+    build_character_3d_request,
+    build_character_image_request,
+    preflight_character_image,
+)
 from .provider_plan import (
     PLAN_DIGEST_KEY,
     build_autorig_plan,
+    build_meshy_character_3d_plan,
+    build_meshy_character_image_plan,
     build_meshy_multiview_plan,
     build_meshy_shield_3d_plan,
 )
 from .provider_plan import write_plan as write_provider_plan
 from .providers import KNOWN_PROVIDERS, PROVIDER_MESHY, PROVIDER_UTHANA
 from .providers.base import TaskType
+from .providers.meshy import IMAGE_MODELS
 from .rig_ingest import (
     CERTIFICATION_WEAPON,
     DEFAULT_POLICY_ID,
@@ -382,8 +390,8 @@ def cmd_shield_3d(args) -> int:
 def cmd_submit(args) -> int:
     raise SystemExit(
         "Generic submit is intentionally unavailable: a paid job must go through a "
-        "task-specific command (shield-multiview, shield-3d, autorig) that carries its "
-        "own preflight. Use dry-run to inspect a request."
+        "task-specific command (shield-multiview, shield-3d, autorig, character-image, "
+        "character-3d) that carries its own preflight. Use dry-run to inspect a request."
     )
 
 
@@ -771,6 +779,152 @@ def cmd_autorig(args) -> int:
     )
 
 
+# ------------------------------------------------------- character chain (C2t.5)
+
+
+def _character_image_overrides(args) -> dict:
+    """CLI overrides for the character image. `pose-mode none` removes the key."""
+    overrides: dict = {}
+    if getattr(args, "ai_model", None):
+        overrides["ai_model"] = str(args.ai_model)
+    if getattr(args, "aspect_ratio", None):
+        overrides["aspect_ratio"] = str(args.aspect_ratio)
+    pose = getattr(args, "pose_mode", None)
+    if pose:
+        overrides["pose_mode"] = None if pose == "none" else str(pose)
+    return overrides
+
+
+def _character_3d_overrides(args) -> dict:
+    overrides: dict = {}
+    pose = getattr(args, "pose_mode", None)
+    if pose:
+        overrides["pose_mode"] = None if pose == "none" else str(pose)
+    if getattr(args, "target_polycount", None):
+        overrides["target_polycount"] = int(args.target_polycount)
+    return overrides
+
+
+def cmd_character_image(args) -> int:
+    """Dry-run or submit the paid text-to-image job for one unit's reference image.
+
+    The prompt is a file. Its exact bytes are the plan's input, so the digest an
+    operator confirms binds the text that is sent and the pose mode it is sent with.
+    """
+    orchestrator = build_orchestrator(args)
+    repo_root = orchestrator.store.repo_root
+    prompt_path = (
+        Path(args.prompt_file)
+        if Path(args.prompt_file).is_absolute()
+        else repo_root / args.prompt_file
+    )
+    overrides = _character_image_overrides(args)
+    version = str(args.prompt_version or "")
+    try:
+        request = build_character_image_request(
+            provider=PROVIDER_MESHY,
+            prompt_path=prompt_path,
+            prompt_version=version,
+            parameters=overrides,
+        )
+    except ValueError as exc:
+        emit({"command": "character-image", "blocked": "EMPTY_PROMPT", "reason": str(exc)})
+        return 3
+
+    def build_plan() -> dict:
+        return build_meshy_character_image_plan(
+            repo_root=repo_root,
+            prompt_path=prompt_path,
+            prompt_version=version,
+            parameters=overrides,
+        )
+
+    if args.submit:
+        return run_paid_command(
+            args,
+            command="character-image",
+            provider=PROVIDER_MESHY,
+            build_plan=build_plan,
+            build_request=lambda: request,
+        )
+    plan = build_plan()
+    emit(
+        {
+            "command": "character-image",
+            "mode": "dry-run",
+            "plan": orchestrator.dry_run(request),
+            "provider_plan": plan,
+            "confirm_with": f"--confirm-plan {plan[PLAN_DIGEST_KEY]}",
+        }
+    )
+    return 0
+
+
+def cmd_character_3d(args) -> int:
+    """Dry-run or submit the paid single-image-to-3D job for a reviewed image.
+
+    Mirrors `shield-3d`: without `--confirm-visual-review` the command reports the
+    mechanical preflight and the visual checks a person must make, and shows no
+    digest, so nothing can be confirmed that nobody looked at.
+    """
+    orchestrator = build_orchestrator(args)
+    repo_root = orchestrator.store.repo_root
+    image = Path(args.image) if Path(args.image).is_absolute() else repo_root / args.image
+    overrides = _character_3d_overrides(args)
+    preflight = preflight_character_image(image)
+    request = build_character_3d_request(
+        provider=PROVIDER_MESHY,
+        image_path=image,
+        input_task_id=args.input_task_id,
+        parameters=overrides,
+    )
+    if not args.confirm_visual_review:
+        emit(
+            {
+                "command": "character-3d",
+                "mode": "dry-run",
+                "image_preflight": preflight,
+                "plan": orchestrator.dry_run(request),
+                "blocked": "AWAITING_HUMAN_VISUAL_CONFIRMATION",
+                "reason": (
+                    "The paid 3D job needs a person to confirm the visual checks on the "
+                    "image first. Re-run with --confirm-visual-review once every listed "
+                    "check has been verified by eye; the plan digest is shown only then."
+                ),
+            }
+        )
+        return 0
+
+    def build_plan() -> dict:
+        return build_meshy_character_3d_plan(
+            repo_root=repo_root,
+            image_path=image,
+            input_task_id=args.input_task_id,
+            parameters=overrides,
+        )
+
+    if not args.submit:
+        plan = build_plan()
+        emit(
+            {
+                "command": "character-3d",
+                "mode": "dry-run",
+                "image_preflight": preflight,
+                "plan": orchestrator.dry_run(request),
+                "provider_plan": plan,
+                "confirm_with": f"--confirm-plan {plan[PLAN_DIGEST_KEY]}",
+            }
+        )
+        return 0
+    return run_paid_command(
+        args,
+        command="character-3d",
+        provider=PROVIDER_MESHY,
+        build_plan=build_plan,
+        build_request=lambda: request,
+    )
+
+
 # ----------------------------------------------------------------------- parser
 
 
@@ -855,6 +1009,65 @@ def build_parser() -> argparse.ArgumentParser:
     _add_confirm_plan_flag(autorig)
     autorig.add_argument("--force-new-attempt", action="store_true")
     autorig.set_defaults(func=cmd_autorig)
+
+    character_image = sub.add_parser(
+        "character-image",
+        help=(
+            "one text-to-image reference for a humanoid unit under the fixed A-pose/hand "
+            "contract; a dry run without --submit"
+        ),
+    )
+    character_image.add_argument(
+        "--prompt-file",
+        required=True,
+        help="text file whose exact bytes are the prompt; its SHA-256 is inside the plan digest",
+    )
+    character_image.add_argument(
+        "--prompt-version",
+        default="",
+        help="prompt identity recorded in the manifest, e.g. c2t5-n1-prompt-v1",
+    )
+    character_image.add_argument(
+        "--ai-model", choices=list(IMAGE_MODELS), help="documented image model; default gpt-image-2"
+    )
+    character_image.add_argument(
+        "--aspect-ratio", help="documented value such as 3:4 (default), 1:1, 16:9, 9:16, 4:3"
+    )
+    character_image.add_argument(
+        "--pose-mode",
+        choices=["a-pose", "t-pose", "none"],
+        help="a-pose (default), t-pose, or none to omit the field",
+    )
+    character_image.add_argument("--submit", action="store_true", help="PAID: create the image task")
+    _add_confirm_plan_flag(character_image)
+    character_image.set_defaults(func=cmd_character_image)
+
+    character_3d = sub.add_parser(
+        "character-3d",
+        help="single-image-to-3D of a reviewed character reference image; a dry run without --submit",
+    )
+    character_3d.add_argument("--image", required=True, help="the reviewed reference image")
+    character_3d.add_argument(
+        "--input-task-id",
+        help="chain from the SUCCEEDED text-to-image task instead of re-uploading the image",
+    )
+    character_3d.add_argument(
+        "--pose-mode",
+        choices=["a-pose", "t-pose", "none"],
+        help="a-pose (default), t-pose, or none to omit the field",
+    )
+    character_3d.add_argument("--target-polycount", type=int, help="remesh target; default 30000")
+    character_3d.add_argument(
+        "--confirm-visual-review",
+        action="store_true",
+        help=(
+            "a person verified every visual check on the image; required before the "
+            "digest is shown or anything is submitted"
+        ),
+    )
+    character_3d.add_argument("--submit", action="store_true", help="PAID: create the 3D task")
+    _add_confirm_plan_flag(character_3d)
+    character_3d.set_defaults(func=cmd_character_3d)
 
     for name, func, helptext in (
         ("poll", cmd_poll, "poll an existing task, then download immediately"),

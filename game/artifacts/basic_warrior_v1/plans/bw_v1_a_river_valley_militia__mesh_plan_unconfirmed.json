@@ -1,0 +1,89 @@
+{
+  "blocked": "AWAITING_HUMAN_VISUAL_CONFIRMATION",
+  "command": "character-3d",
+  "image_preflight": {
+    "blocking_checks": [],
+    "checks": [
+      {
+        "detail": "C:\\Users\\nicla\\development\\EmpireOfMinds-basic-warrior\\artifacts\\assetgen\\jobs\\meshy_character_image_a1_bf5a3592a954\\outputs\\meshy_character_image_a1_bf5a3592a954__image_view_1.png",
+        "name": "image_exists",
+        "verdict": "PASS"
+      },
+      {
+        "detail": ".png (accepted: .png, .jpg, .jpeg)",
+        "name": "image_format",
+        "verdict": "PASS"
+      },
+      {
+        "detail": "(1152, 1536) vs minimum 512 px on the short side",
+        "measured": {
+          "has_alpha": true,
+          "pixel_size": [
+            1152,
+            1536
+          ]
+        },
+        "name": "image_resolution",
+        "verdict": "PASS"
+      }
+    ],
+    "mechanical_verdict": "PASS",
+    "upload_allowed": true,
+    "visual_checks_requiring_human": [
+      "one full-body humanoid, front view, nothing cropped",
+      "neutral A-pose: straight arms held away from the body, legs separated",
+      "all ten fingers visible and separated, thumbs held away from the palms",
+      "bare hands and bare wrists on both arms; no gloves, bracers or held objects",
+      "clothing, hair and straps do not prevent the separation the rig needs: arms clear of the torso, legs separable at hip and knee, bare separated fingers and wrists",
+      "plain background, no ground shadow, no text"
+    ]
+  },
+  "mode": "dry-run",
+  "plan": {
+    "contract_version": "assetgen-provider-contract-v1",
+    "credential_env_var": "MESHY_API_KEY",
+    "credential_present": true,
+    "idempotency_key": "e36ef0860172277ab83c54eb31cd51a56f9b7267b6074a2cea9102a2ba1bbd33",
+    "inputs": [
+      {
+        "order": 0,
+        "path": "artifacts/assetgen/jobs/meshy_character_image_a1_bf5a3592a954/outputs/meshy_character_image_a1_bf5a3592a954__image_view_1.png",
+        "role": "character_reference",
+        "sha256": "252ec0fd735d96308b52756309180b94e3f9b41911f25aa2d459fb5c80b1150b"
+      }
+    ],
+    "job_id": "meshy_character_3d_a1_e36ef0860172",
+    "prompt_hash": "",
+    "provider": "meshy",
+    "provider_endpoint": "/openapi/v1/image-to-3d",
+    "provider_model_version": "latest",
+    "submission": {
+      "auth": "Bearer <MESHY_API_KEY>",
+      "body": {
+        "ai_model": "latest",
+        "enable_pbr": false,
+        "input_task_id": "01a16f56-a163-7082-9218-20e3af69a0ff",
+        "multi_view_thumbnails": true,
+        "origin_at": "bottom",
+        "pose_mode": "a-pose",
+        "save_pre_remeshed_model": true,
+        "should_remesh": true,
+        "should_texture": true,
+        "target_formats": [
+          "glb"
+        ],
+        "target_polycount": 30000,
+        "texture_resolution": "2k",
+        "topology": "triangle"
+      },
+      "estimated_credits": 30,
+      "method": "POST",
+      "paid": true,
+      "url": "https://api.meshy.ai/openapi/v1/image-to-3d"
+    },
+    "task_type": "image_to_3d",
+    "validation": "OK",
+    "would_submit": true
+  },
+  "reason": "The paid 3D job needs a person to confirm the visual checks on the image first. Re-run with --confirm-visual-review once every listed check has been verified by eye; the plan digest is shown only then."
+}

@@ -1,0 +1,21 @@
+{
+  "approved_plan_sha256": "f8a9c205229eaa646fb4278761606b1d35da5c8592648f1ef09c58e703d1a585",
+  "artifacts": [],
+  "contract_version": "assetgen-provider-contract-v1",
+  "error": null,
+  "idempotency_key": "20ff3bba553705d0cdb172630bba74a8779ccdb9daf3b56dd716e26b1387aca0",
+  "job_id": "meshy_character_image_a1_20ff3bba5537",
+  "manifest_path": "artifacts/assetgen/jobs/meshy_character_image_a1_20ff3bba5537/manifest.json",
+  "progress": 0,
+  "provider": "meshy",
+  "provider_model_version": "gpt-image-2",
+  "provider_task_id": "01a16f57-0775-73e7-ab74-fe13e92f3667",
+  "reported_credits": null,
+  "resumable": true,
+  "retry_count": 0,
+  "status": "SUBMITTED",
+  "structural_validation": {},
+  "submission_outcome": "CREATED",
+  "task_type": "text_to_image",
+  "visual_status": "PENDING_USER_REVIEW"
+}

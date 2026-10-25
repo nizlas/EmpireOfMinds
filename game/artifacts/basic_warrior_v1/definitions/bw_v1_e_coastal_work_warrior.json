@@ -1,0 +1,46 @@
+{
+  "definitions_version": "basic-warrior-definitions-v1",
+  "template_version": "basic-warrior-template-v1",
+  "locked_on": "2026-10-24",
+  "status": "LOCKED BEFORE IMAGE GENERATION. MVP trial; not a production unit.",
+  "unit_id": "bw_v1_e_coastal_work_warrior",
+  "profile": "E",
+  "name": "Coastal settlement work-warrior",
+  "role": "Basic Warrior: first fighting troop, early melee infantry with a separate one-handed wooden club.",
+  "gameplay_stats": {
+    "source": "game/domain/content/unit_definitions.gd unit_warrior (client); server/app/domain/content/unit_definitions.py warrior",
+    "id_reused_for_stats": "unit_warrior",
+    "hp": 100,
+    "production_cost": 40,
+    "production_cost_server": 2,
+    "movement": 2,
+    "melee_strength": 20,
+    "ranged_strength": 0,
+    "attack_range": 0,
+    "cargo_capacity": 0,
+    "tags": [
+      "military",
+      "land",
+      "melee",
+      "baseline"
+    ],
+    "variation_frame": null,
+    "gap": "No power-band or stat-variation mechanism exists in client or server on 2026-10-24. All five keep the warrior stats unchanged; the profiles are visual design intentions only and gameplay variation remains open. The client/server production_cost difference (40 vs 2) is pre-existing and not touched here."
+  },
+  "protection_level": "none beyond ordinary clothing",
+  "sex_and_age": "adult man (first trial keeps all five adult men to limit rig variables; not a limit of the archetype)",
+  "fields": {
+    "historical_context": "A small coastal fishing and boat-building settlement at the very start of its history; wind and salt; fish, rope and timber; ordinary workers are mobilised when raiders come. Permitted materials: woven wool and plant fibre, rope, leather, wood; no metal.",
+    "body_build": "Medium height, fuller torso with a slight belly, robust heavy forearms from rope and oar work, less defined muscles than a trained fighter, sturdy legs.",
+    "clothing_design": "A short blue-grey woven tunic ending above the knee with sleeves rolled up above the elbow, simple knee-length leg garments, and practical low leather shoes. Forearms and wrists bare.",
+    "materials_and_protection": "Woven wool and plant fibre, leather shoes. No armour of any kind: no metal, no helmet, no shield, no padded or quilted protective layer, no bracers or gloves. Ordinary clothing only, matching the warrior definition, which grants no protection beyond its stats.",
+    "identity_details": "Adult man in his late thirties, broad weathered face, curly dark-blond hair, a full short beard, tanned light skin.",
+    "palette_and_details": "Blue-grey tunic as the large field with one simple woven border pattern along the hem; undyed knee-length leg garments; a rope belt.",
+    "visual_stat_rationale": "An everyday worker mobilised for battle, shown respectfully through practical work clothes and a working body, not a caricature or a lesser class of person."
+  },
+  "body_contract": "riggable neutral A-pose, five separated fingers per hand, bare wrists, limbs separated in silhouette; height varies only within the normal adult range and is not normalised away",
+  "shared_profiles": {
+    "animation": "Meshy Left_Slash (swing) and Idle_3, retargeted by Godot import to the shared humanoid skeleton",
+    "weapon": "res://assets/prototype/3d/equipment/wooden_club/wooden_club.glb with the one-handed palm-socket fallback"
+  }
+}

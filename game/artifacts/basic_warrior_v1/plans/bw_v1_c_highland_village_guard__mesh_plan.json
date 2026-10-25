@@ -1,0 +1,256 @@
+{
+  "command": "character-3d",
+  "confirm_with": "--confirm-plan 41c207eb021a7ac59621ab8b8fb657a79214c0d9fede0390b47435645d459194",
+  "image_preflight": {
+    "blocking_checks": [],
+    "checks": [
+      {
+        "detail": "C:\\Users\\nicla\\development\\EmpireOfMinds-basic-warrior\\artifacts\\assetgen\\jobs\\meshy_character_image_a1_20ff3bba5537\\outputs\\meshy_character_image_a1_20ff3bba5537__image_view_1.png",
+        "name": "image_exists",
+        "verdict": "PASS"
+      },
+      {
+        "detail": ".png (accepted: .png, .jpg, .jpeg)",
+        "name": "image_format",
+        "verdict": "PASS"
+      },
+      {
+        "detail": "(1152, 1536) vs minimum 512 px on the short side",
+        "measured": {
+          "has_alpha": true,
+          "pixel_size": [
+            1152,
+            1536
+          ]
+        },
+        "name": "image_resolution",
+        "verdict": "PASS"
+      }
+    ],
+    "mechanical_verdict": "PASS",
+    "upload_allowed": true,
+    "visual_checks_requiring_human": [
+      "one full-body humanoid, front view, nothing cropped",
+      "neutral A-pose: straight arms held away from the body, legs separated",
+      "all ten fingers visible and separated, thumbs held away from the palms",
+      "bare hands and bare wrists on both arms; no gloves, bracers or held objects",
+      "clothing, hair and straps do not prevent the separation the rig needs: arms clear of the torso, legs separable at hip and knee, bare separated fingers and wrists",
+      "plain background, no ground shadow, no text"
+    ]
+  },
+  "mode": "dry-run",
+  "plan": {
+    "contract_version": "assetgen-provider-contract-v1",
+    "credential_env_var": "MESHY_API_KEY",
+    "credential_present": true,
+    "idempotency_key": "1b49429a918202032ee9303191a20fb531b04a3400a1e2ade2f7b71a0d2583cd",
+    "inputs": [
+      {
+        "order": 0,
+        "path": "artifacts/assetgen/jobs/meshy_character_image_a1_20ff3bba5537/outputs/meshy_character_image_a1_20ff3bba5537__image_view_1.png",
+        "role": "character_reference",
+        "sha256": "8cc891c5d9dff68e0c9b32aba3272bd826724241f879c89b7d4cb9948ccc7a39"
+      }
+    ],
+    "job_id": "meshy_character_3d_a1_1b49429a9182",
+    "prompt_hash": "",
+    "provider": "meshy",
+    "provider_endpoint": "/openapi/v1/image-to-3d",
+    "provider_model_version": "latest",
+    "submission": {
+      "auth": "Bearer <MESHY_API_KEY>",
+      "body": {
+        "ai_model": "latest",
+        "enable_pbr": false,
+        "input_task_id": "01a16f57-0775-73e7-ab74-fe13e92f3667",
+        "multi_view_thumbnails": true,
+        "origin_at": "bottom",
+        "pose_mode": "a-pose",
+        "save_pre_remeshed_model": true,
+        "should_remesh": true,
+        "should_texture": true,
+        "target_formats": [
+          "glb"
+        ],
+        "target_polycount": 30000,
+        "texture_resolution": "2k",
+        "topology": "triangle"
+      },
+      "estimated_credits": 30,
+      "method": "POST",
+      "paid": true,
+      "url": "https://api.meshy.ai/openapi/v1/image-to-3d"
+    },
+    "task_type": "image_to_3d",
+    "validation": "OK",
+    "would_submit": true
+  },
+  "provider_plan": {
+    "cost": {
+      "known": true,
+      "note": "adapter estimate for a textured reconstruction; the provider's consumed_credits on the task is authoritative",
+      "unit": "credits",
+      "value": 30
+    },
+    "credentials": {
+      "env_vars": [
+        "MESHY_API_KEY"
+      ],
+      "required": true
+    },
+    "digest_covers": [
+      "schema",
+      "provider",
+      "operation",
+      "operation_parameters",
+      "paid",
+      "input",
+      "output_destination",
+      "limits",
+      "timeouts",
+      "credentials",
+      "cost",
+      "local_steps_after_download",
+      "preflight_verdict",
+      "executable",
+      "endpoint",
+      "input_classification",
+      "human_confirmations"
+    ],
+    "endpoint": {
+      "base_path": "",
+      "canonical": "meshy|https://api.meshy.ai:443",
+      "host": "api.meshy.ai",
+      "port": 443,
+      "provider": "meshy",
+      "scheme": "https"
+    },
+    "executable": true,
+    "human_confirmations": [],
+    "input": {
+      "path": "artifacts/assetgen/jobs/meshy_character_image_a1_20ff3bba5537/outputs/meshy_character_image_a1_20ff3bba5537__image_view_1.png",
+      "provenance_sha256": null,
+      "sha256": "8cc891c5d9dff68e0c9b32aba3272bd826724241f879c89b7d4cb9948ccc7a39",
+      "size_bytes": 1224330
+    },
+    "input_classification": {
+      "certified": false,
+      "derived_from": null,
+      "production_representative_batch_evidence": false,
+      "provenance_path": null,
+      "role": "generated_reference_image"
+    },
+    "limits": {
+      "create_retries_allowed": 0,
+      "max_download_attempts": 3,
+      "max_poll_attempts": 60,
+      "max_submissions": 1
+    },
+    "local_steps_after_download": [
+      "download",
+      "independent_glb_inspection",
+      "humanoid_gate",
+      "human_confirmations",
+      "autorig_plan"
+    ],
+    "not_executable_because": [],
+    "notes": [
+      "paid 3D task; a person must have verified the visual checks on the image by eye",
+      "the pre-remeshed mesh is kept so a remesh that fuses fingers can be told from a reconstruction that never separated them"
+    ],
+    "operation": "character_image_to_3d",
+    "operation_parameters": {
+      "ai_model": "latest",
+      "enable_pbr": false,
+      "input_task_id": "01a16f57-0775-73e7-ab74-fe13e92f3667",
+      "multi_view_thumbnails": true,
+      "origin_at": "bottom",
+      "pose_mode": "a-pose",
+      "save_pre_remeshed_model": true,
+      "should_remesh": true,
+      "should_texture": true,
+      "target_formats": [
+        "glb"
+      ],
+      "target_polycount": 30000,
+      "texture_resolution": "2k",
+      "topology": "triangle"
+    },
+    "output_destination": "artifacts/assetgen/jobs/<job_id>/outputs/<job_id>__model_glb.glb",
+    "paid": true,
+    "plan_sha256": "41c207eb021a7ac59621ab8b8fb657a79214c0d9fede0390b47435645d459194",
+    "preflight": {
+      "blocking_checks": [],
+      "checks": [
+        {
+          "detail": "C:\\Users\\nicla\\development\\EmpireOfMinds-basic-warrior\\artifacts\\assetgen\\jobs\\meshy_character_image_a1_20ff3bba5537\\outputs\\meshy_character_image_a1_20ff3bba5537__image_view_1.png",
+          "name": "image_exists",
+          "verdict": "PASS"
+        },
+        {
+          "detail": ".png (accepted: .png, .jpg, .jpeg)",
+          "name": "image_format",
+          "verdict": "PASS"
+        },
+        {
+          "detail": "(1152, 1536) vs minimum 512 px on the short side",
+          "measured": {
+            "has_alpha": true,
+            "pixel_size": [
+              1152,
+              1536
+            ]
+          },
+          "name": "image_resolution",
+          "verdict": "PASS"
+        }
+      ],
+      "upload_allowed": true,
+      "verdict": "MESHY_3D_CONTRACT_OK",
+      "visual_checks_requiring_human": [
+        "one full-body humanoid, front view, nothing cropped",
+        "neutral A-pose: straight arms held away from the body, legs separated",
+        "all ten fingers visible and separated, thumbs held away from the palms",
+        "bare hands and bare wrists on both arms; no gloves, bracers or held objects",
+        "clothing, hair and straps do not prevent the separation the rig needs: arms clear of the torso, legs separable at hip and knee, bare separated fingers and wrists",
+        "plain background, no ground shadow, no text"
+      ]
+    },
+    "preflight_verdict": {
+      "blocking_checks": [],
+      "upload_allowed": true,
+      "verdict": "MESHY_3D_CONTRACT_OK"
+    },
+    "provider": "meshy",
+    "request_description": {
+      "auth": "Bearer <MESHY_API_KEY>",
+      "body": {
+        "ai_model": "latest",
+        "enable_pbr": false,
+        "input_task_id": "01a16f57-0775-73e7-ab74-fe13e92f3667",
+        "multi_view_thumbnails": true,
+        "origin_at": "bottom",
+        "pose_mode": "a-pose",
+        "save_pre_remeshed_model": true,
+        "should_remesh": true,
+        "should_texture": true,
+        "target_formats": [
+          "glb"
+        ],
+        "target_polycount": 30000,
+        "texture_resolution": "2k",
+        "topology": "triangle"
+      },
+      "estimated_credits": 30,
+      "method": "POST",
+      "paid": true,
+      "url": "https://api.meshy.ai/openapi/v1/image-to-3d"
+    },
+    "schema": "provider_plan_v2",
+    "timeouts": {
+      "download_s": 600.0,
+      "poll_total_s": 1800.0,
+      "submit_s": 600.0
+    }
+  }
+}

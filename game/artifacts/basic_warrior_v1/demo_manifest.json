@@ -1,0 +1,92 @@
+{
+  "package_version": "basic-warrior-package-v1",
+  "template_version": "basic-warrior-template-v1",
+  "note": "Local MVP demo package. The demo reads only this file and the res:// paths it names; it never calls a provider. A slot whose generated rig is missing shows its labelled placeholder, or a red MISSING marker when that is missing too.",
+  "animation": {
+    "library": "res://artifacts/basic_warrior_v1/animation/bw_shared_swing_library.res",
+    "source": "res://assets/prototype/3d/units/generated_warrior/uthana_a1/import_sources/a1_meshy_walking_source.glb",
+    "retarget": "godot_import_humanoid_retarget (shared GeneralSkeleton names), extracted by res://dev/basic_warrior_demo/bw_prepare.gd",
+    "swing_clip": "Left_Slash",
+    "playback": "Idle_3 -> Left_Slash -> Idle_3 with the game blend (0.28 s), one shared clock",
+    "idle_between_swings_sec": 1.6
+  },
+  "weapon": {
+    "club": "res://assets/prototype/3d/equipment/wooden_club/wooden_club.glb",
+    "grip": "Certified A2 power grip where the strict ingest certifies the rig (reference a1). Otherwise the LABELLED MVP grip res://dev/basic_warrior_demo/mvp_club_grip.gd (basic-warrior-mvp-grip-v1): family bone map, HumanoidHandProfile frame, canonical power-grip finger flexion scaled per hand to the shaft radius, shaft through the curled fingers, bounded thumb closure. NOT certified; the strict refusal stays recorded per slot (grip_blocker).",
+    "grip_mode_per_slot": {
+      "A": "MVP (not certified)",
+      "B": "MVP (not certified)",
+      "C": "MVP (not certified)",
+      "D": "none (no rig)",
+      "E": "MVP (not certified)"
+    }
+  },
+  "slots": [
+    {
+      "profile": "A",
+      "unit_id": "bw_v1_a_river_valley_militia",
+      "label": "A Floddalens milis",
+      "rig": "res://artifacts/basic_warrior_v1/rigs/bw_v1_a_river_valley_militia.glb",
+      "intended_relative_height": "average",
+      "grip_blocker": "grepp blockerat: PAD_PATCH_AMBIGUOUS (margin 0.0655 below 0.08 (worst kept 0.4958, best rejected 0.4303))",
+      "grip_ingest_report": "ingest/bw_v1_a_river_valley_militia__ingest.json"
+    },
+    {
+      "profile": "B",
+      "unit_id": "bw_v1_b_forest_hunter_warrior",
+      "label": "B Skogsbygdens jägarkrigare",
+      "rig": "res://artifacts/basic_warrior_v1/rigs/bw_v1_b_forest_hunter_warrior.glb",
+      "intended_relative_height": "average",
+      "grip_blocker": "grepp blockerat: THUMB_SURFACE_CANDIDATES_MISSING (no component carries both an opposed nail and a volar pad)",
+      "grip_ingest_report": "ingest/bw_v1_b_forest_hunter_warrior__ingest.json"
+    },
+    {
+      "profile": "C",
+      "unit_id": "bw_v1_c_highland_village_guard",
+      "label": "C Höglandets byvakt",
+      "rig": "res://artifacts/basic_warrior_v1/rigs/bw_v1_c_highland_village_guard.glb",
+      "intended_relative_height": "medium",
+      "grip_blocker": "grepp blockerat: NAIL_PATCH_AMBIGUOUS (margin -0.1534 below 0.08 (worst kept 0.3862, best rejected 0.5397))",
+      "grip_ingest_report": "ingest/bw_v1_c_highland_village_guard__ingest.json"
+    },
+    {
+      "profile": "D",
+      "unit_id": "bw_v1_d_dry_plains_wanderer",
+      "label": "D Slättens vandrande krigare",
+      "rig": "res://artifacts/basic_warrior_v1/rigs/bw_v1_d_dry_plains_wanderer.glb",
+      "intended_relative_height": "taller than the others within the normal adult range",
+      "failed_reason": "stoppad före riggning\nhumanoidgrindens poskontroll\narmspann/höjd 0,80"
+    },
+    {
+      "profile": "E",
+      "unit_id": "bw_v1_e_coastal_work_warrior",
+      "label": "E Kustens arbetskrigare",
+      "rig": "res://artifacts/basic_warrior_v1/rigs/bw_v1_e_coastal_work_warrior.glb",
+      "intended_relative_height": "medium",
+      "grip_blocker": "grepp blockerat: NAIL_PATCH_AMBIGUOUS (margin -0.2119 below 0.08 (worst kept 0.3902, best rejected 0.6020))",
+      "grip_ingest_report": "ingest/bw_v1_e_coastal_work_warrior__ingest.json"
+    }
+  ],
+  "placement": {
+    "map": "handdrawn_test_map_full_01",
+    "row_centre_tile": [
+      1,
+      13
+    ],
+    "spacing_heights": 1.2,
+    "height_reference": "game generated_warrior_3d.glb at ModelRoot scale 0.30"
+  },
+  "height_note": "intended_relative_height is copied from each locked definition body_build (unchanged files) for later use; this first trial renders every figure at the same normalised A1 reference height, as the owner accepted on 2026-10-24.",
+  "references": [
+    {
+      "kind": "a2_certified",
+      "label": "Referens a1: certifierat A2-grepp",
+      "rig": "res://assets/prototype/3d/units/generated_warrior/uthana_a1/import_sources/a1_uthana_target.glb"
+    },
+    {
+      "kind": "game_path",
+      "label": "Referens: spelets krigare (spelvägen)",
+      "rig": "res://assets/prototype/3d/units/generated_warrior/generated_warrior_3d.glb"
+    }
+  ]
+}

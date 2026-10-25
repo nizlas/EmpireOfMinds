@@ -1,0 +1,29 @@
+{
+  "artifacts": [
+    {
+      "hash_matches": true,
+      "kind": "image_view_1",
+      "present_on_disk": true,
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_image_a1_20ff3bba5537/outputs/meshy_character_image_a1_20ff3bba5537__image_view_1.png",
+      "sha256": "8cc891c5d9dff68e0c9b32aba3272bd826724241f879c89b7d4cb9948ccc7a39",
+      "size_bytes": 1224330
+    }
+  ],
+  "contract_version": "assetgen-provider-contract-v1",
+  "error": null,
+  "idempotency_key": "20ff3bba553705d0cdb172630bba74a8779ccdb9daf3b56dd716e26b1387aca0",
+  "job_id": "meshy_character_image_a1_20ff3bba5537",
+  "manifest_path": "artifacts/assetgen/jobs/meshy_character_image_a1_20ff3bba5537/manifest.json",
+  "progress": 100,
+  "provider": "meshy",
+  "provider_model_version": "gpt-image-2",
+  "provider_task_id": "01a16f57-0775-73e7-ab74-fe13e92f3667",
+  "reported_credits": 9,
+  "resumable": false,
+  "retry_count": 0,
+  "status": "DOWNLOADED",
+  "structural_validation": {},
+  "submission_outcome": "CREATED",
+  "task_type": "text_to_image",
+  "visual_status": "PENDING_USER_REVIEW"
+}

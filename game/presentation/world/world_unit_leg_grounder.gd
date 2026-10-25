@@ -119,6 +119,13 @@ const BONES_LEFT: Array[String] = ["LeftUpLeg", "LeftLeg", "LeftFoot"]
 const BONES_RIGHT: Array[String] = ["RightUpLeg", "RightLeg", "RightFoot"]
 const BONE_TOE_LEFT := "LeftToeBase"
 const BONE_TOE_RIGHT := "RightToeBase"
+# Same chain under Godot's SkeletonProfileHumanoid names, as produced by the
+# import-time humanoid retarget (bone renamer). Tried only when the audited
+# Meshy names are absent; the chain and its use are identical.
+const BONES_LEFT_HUMANOID: Array[String] = ["LeftUpperLeg", "LeftLowerLeg", "LeftFoot"]
+const BONES_RIGHT_HUMANOID: Array[String] = ["RightUpperLeg", "RightLowerLeg", "RightFoot"]
+const BONE_TOE_LEFT_HUMANOID := "LeftToes"
+const BONE_TOE_RIGHT_HUMANOID := "RightToes"
 
 # --- tuning constants (ratios of leg length l1+l2, or absolute radians) ---
 # Safe adjustment bounds.
@@ -177,6 +184,23 @@ var _rest_fwd_local: Array[Vector3] = [Vector3.FORWARD, Vector3.FORWARD]
 # units) — the audited bind-pose soles sit EXACTLY on that plane, so this
 # is the rig-derived signed ankle-to-sole-plane distance d.
 var _rest_foot_height: Array[float] = [0.0, 0.0]
+# Height of the bind sole plane in skeleton space. 0 for the audited rigs, which
+# stand on the skeleton's origin plane; a rig whose skeleton origin is elsewhere
+# (the Uthana provider rigs) passes its measured sole height before setup().
+var _rest_sole_height_skel := 0.0
+# Smoothed combat-support contact per foot (presentation state).
+var _support_s: Array[float] = [0.0, 0.0]
+# Combat stance-change steps (presentation state).
+var _stepping: Array[bool] = [false, false]
+var _step_t: Array[float] = [0.0, 0.0]
+var _step_from: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
+var _step_lift: Array[float] = [0.0, 0.0]
+const STEP_TRIGGER := 0.2
+const STEP_SEC := 0.30
+const STEP_HEIGHT := 0.06
+# Opt-in (Basic Warrior demo): the game path keeps its existing stance behaviour.
+var stance_steps_enabled := false
+const SUPPORT_BLEND_RATE := 8.0
 # Per-foot temporally smoothed world-frame correction (presentation state).
 var _foot_corr: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
 
@@ -209,21 +233,24 @@ func setup(sampler, plane_node: Node3D) -> bool:
 	if skel == null:
 		return false
 	_hips = skel.find_bone(BONE_HIPS)
+	var humanoid_names := skel.find_bone(BONES_LEFT[0]) < 0 and skel.find_bone(BONES_LEFT_HUMANOID[0]) >= 0
+	var names_left: Array[String] = BONES_LEFT_HUMANOID if humanoid_names else BONES_LEFT
+	var names_right: Array[String] = BONES_RIGHT_HUMANOID if humanoid_names else BONES_RIGHT
 	for i in 3:
-		_left[i] = skel.find_bone(BONES_LEFT[i])
-		_right[i] = skel.find_bone(BONES_RIGHT[i])
+		_left[i] = skel.find_bone(names_left[i])
+		_right[i] = skel.find_bone(names_right[i])
 	_bound = _hips >= 0 and not _left.has(-1) and not _right.has(-1)
 	if not _bound:
 		return false
 	_spine_pivot = skel.find_bone(BONE_ATTACK_PIVOT)
 	_spine_pivot_upper = skel.find_bone(BONE_ATTACK_PIVOT_UPPER)
-	var toe_left := skel.find_bone(BONE_TOE_LEFT)
-	var toe_right := skel.find_bone(BONE_TOE_RIGHT)
+	var toe_left := skel.find_bone(BONE_TOE_LEFT_HUMANOID if humanoid_names else BONE_TOE_LEFT)
+	var toe_right := skel.find_bone(BONE_TOE_RIGHT_HUMANOID if humanoid_names else BONE_TOE_RIGHT)
 	for side in 2:
 		var foot_i: int = (_left if side == 0 else _right)[2]
 		var toe_i: int = toe_left if side == 0 else toe_right
 		var foot_rest: Transform3D = skel.get_bone_global_rest(foot_i)
-		_rest_foot_height[side] = foot_rest.origin.y
+		_rest_foot_height[side] = foot_rest.origin.y - _rest_sole_height_skel
 		# Anatomical forward from the audited rest toe-vs-ankle direction
 		# (ToeBase is a rest-frame direction reference only — never assumed
 		# to be a weighted toe control). Fallback: skeleton +Z, which the
@@ -241,6 +268,11 @@ func setup(sampler, plane_node: Node3D) -> bool:
 		_rest_up_local[side] = inv * Vector3.UP
 		_rest_fwd_local[side] = inv * fwd
 	return _bound
+
+
+## Bind sole plane height in skeleton space (call before setup()). Default 0.
+func set_rest_sole_height(height_skel: float) -> void:
+	_rest_sole_height_skel = height_skel
 
 
 func set_surface_sampler(sampler) -> void:
@@ -309,8 +341,9 @@ func set_combat_support_grounding(active: bool) -> void:
 	if active:
 		_paused = false
 		_locomotion_active = false
-		_planted = [false, false]
-		_plant_weight = [0.0, 0.0]
+		# Existing plants carry over; _update_plant releases a foot only while
+		# the attack animation lifts it.
+		pass
 	else:
 		_upper_body_pitch = 0.0
 		_upper_body_right_w = Vector3.RIGHT
@@ -404,6 +437,27 @@ func _apply_grounding_pass(delta: float) -> void:
 		var bones: Array[int] = legs[side]
 		var c_g: Transform3D = skel.get_bone_global_pose(bones[2])
 		foot_w[side] = to_world * c_g.origin
+		# Animated groundedness of this foot (same contact rule as below, on
+		# the animated lift), used by combat-support planting.
+		var leg_s: float = (
+			(skel.get_bone_global_pose(bones[1]).origin - skel.get_bone_global_pose(bones[0]).origin).length()
+			+ (c_g.origin - skel.get_bone_global_pose(bones[1]).origin).length()
+		)
+		var lift_pre: float = (foot_w[side].y - plane_y) - _rest_foot_height[side] / k
+		var grounded: float = contact_weight(lift_pre, leg_s / k)
+		if _combat_support:
+			# Retargeted attack clips hold both feet above rest; groundedness is
+			# then judged against the other foot (the support rule below).
+			var other_c: Vector3 = to_world * skel.get_bone_global_pose((legs[1 - side] as Array[int])[2]).origin
+			var rel_pre: float = maxf(foot_w[side].y - other_c.y, 0.0)
+			grounded = 1.0 - smoothstep(
+				COMBAT_SUPPORT_RELATIVE_SWING * 0.75, COMBAT_SUPPORT_RELATIVE_SWING * 1.25, rel_pre
+			)
+			# Lift above the other foot, not above rest: a clip that holds BOTH
+			# feet above rest is a common float, not a swing.
+			grounded *= 1.0 - smoothstep(
+				COMBAT_SUPPORT_ABS_SWING_RATIO * 0.9, COMBAT_SUPPORT_ABS_SWING_RATIO * 1.1, rel_pre / maxf(leg_s / k, EPS)
+			)
 		# Plant bookkeeping BEFORE sampling: the sample point blends toward
 		# the planted ground-space anchor with the plant weight.
 		_update_plant(
@@ -411,6 +465,8 @@ func _apply_grounding_pass(delta: float) -> void:
 			foot_w[side],
 			Quaternion((to_world.basis * c_g.basis).orthonormalized()),
 			delta,
+			grounded,
+			leg_s / k,
 		)
 		var pw: float = _plant_weight[side]
 		var res: Dictionary = _sampler.sample(
@@ -457,16 +513,44 @@ func _apply_grounding_pass(delta: float) -> void:
 	# hovering. Force full contact on every foot that is NOT a clear
 	# authored swing/react relative to the lower support foot.
 	if _combat_support:
+		# Same support rule as before, but graded across a band around each
+		# threshold instead of switching 0/1: a hard switch made the foot
+		# target jump by the whole lift in one frame, which snapped the knee
+		# (measured 1700-2500 deg/s on the Basic Warrior rigs, 2026-10-25).
 		var lower_side := 0 if foot_w[0].y <= foot_w[1].y else 1
 		var lower_y: float = foot_w[lower_side].y
 		for side in 2:
 			var rel: float = foot_w[side].y - lower_y
-			var abs_swing: bool = (
-				lifts_w[side] > leg_len_w[side] * COMBAT_SUPPORT_ABS_SWING_RATIO
+			var rel_w: float = 1.0 - smoothstep(
+				COMBAT_SUPPORT_RELATIVE_SWING * 0.75, COMBAT_SUPPORT_RELATIVE_SWING * 1.25, rel
 			)
-			if rel < COMBAT_SUPPORT_RELATIVE_SWING and not abs_swing:
-				contact[side] = 1.0
-		contact[lower_side] = 1.0
+			# Lift above the lower foot (2026-10-25): measured from rest, a clip
+			# that floats BOTH feet marked the front foot a swing foot, the pelvis
+			# dropped for the other foot and the front knee rose at the strike and
+			# in the follow-through (Basic Warrior rigs, all four).
+			var abs_ratio: float = maxf(lifts_w[side] - lifts_w[lower_side], 0.0) / maxf(leg_len_w[side], EPS)
+			var abs_w: float = 1.0 - smoothstep(
+				COMBAT_SUPPORT_ABS_SWING_RATIO * 0.9, COMBAT_SUPPORT_ABS_SWING_RATIO * 1.1, abs_ratio
+			)
+			var support: float = rel_w if side == lower_side else rel_w * abs_w
+			# Rate-limited so a foot the clip lifts is released over ~0.15 s,
+			# not in the 3-4 frames its lift crosses the band.
+			if delta >= 0.0:
+				var a_s: float = 1.0 - exp(-SUPPORT_BLEND_RATE * maxf(delta, 0.0))
+				_support_s[side] = lerpf(_support_s[side], support, a_s)
+			else:
+				_support_s[side] = support
+			contact[side] = maxf(contact[side], _support_s[side])
+	else:
+		# Leaving an attack: the forced support fades out instead of ending in
+		# one frame (that ended every swing with a knee snap).
+		for side in 2:
+			if delta >= 0.0:
+				var a_o: float = 1.0 - exp(-SUPPORT_BLEND_RATE * maxf(delta, 0.0))
+				_support_s[side] = lerpf(_support_s[side], 0.0, a_o)
+			else:
+				_support_s[side] = 0.0
+			contact[side] = maxf(contact[side], _support_s[side])
 	for side in 2:
 		var extra_w: float = swing_clearance(
 			lifts_w[side], deltas[side] - deltas[1 - side], leg_len_w[side]
@@ -478,7 +562,7 @@ func _apply_grounding_pass(delta: float) -> void:
 		var base_y: float = foot_w[side].y + deltas[side] + extra_w
 		targets_w[side] = Vector3(
 			lerpf(foot_w[side].x, _plant_xz[side].x, pw),
-			lerpf(lerpf(base_y, calib_y, contact[side]), calib_y, pw),
+			lerpf(lerpf(base_y, calib_y, contact[side]), calib_y, pw) + _step_lift[side],
 			lerpf(foot_w[side].z, _plant_xz[side].y, pw),
 		)
 
@@ -625,11 +709,46 @@ func _apply_upper_body_pitch(skel: Skeleton3D) -> void:
 # for direct/test calls (delta < 0), keeping them deterministic.
 # Combat-support one-shots suppress plants so only contact_weight grounds
 # support feet (lifted/swing feet stay authored).
-func _update_plant(side: int, foot_world: Vector3, animated_rot: Quaternion, delta: float) -> void:
+func _update_plant(
+	side: int, foot_world: Vector3, animated_rot: Quaternion, delta: float, grounded: float = 0.0,
+	leg_w: float = 0.0
+) -> void:
 	if _combat_support:
-		_planted[side] = false
-		_plant_weight[side] = 0.0
+		# Support-foot planting during combat one-shots (Basic Warrior MVP,
+		# 2026-10-25): a foot the animation keeps on the ground stays on its
+		# anchor; it is released (blended) only while the animation lifts it,
+		# and re-planted where it lands. Previously plants were dropped at once
+		# on attack start (a one-frame foot teleport) and grounded feet then
+		# followed the idle->attack crossfade across the ground (glide).
+		if _planted[side] and grounded < 0.1:
+			_planted[side] = false
+		elif not _planted[side] and grounded > 0.9 and _plant_weight[side] < 0.05:
+			_planted[side] = true
+			_plant_xz[side] = Vector2(foot_world.x, foot_world.z)
+			_plant_base_rot[side] = animated_rot
+			_plant_weight[side] = 0.0
+		# Stance change as a STEP: when the animation moves a planted foot more
+		# than STEP_TRIGGER of the leg length away horizontally (the attack's
+		# slide-step), the anchor travels to the animated spot over STEP_SEC with
+		# a small lift arc, one foot at a time; it never glides and never stays
+		# locked while the clip widens the stance.
+		_step_update(side, Vector2(foot_world.x, foot_world.z), delta, leg_w)
+		var goal_c: float = grounded if _planted[side] else 0.0
+		if _stepping[side]:
+			goal_c = 1.0
+		if delta >= 0.0:
+			var alpha_r: float = 1.0 - exp(-PLANT_BLEND_RATE * maxf(delta, 0.0))
+			_plant_weight[side] = lerpf(_plant_weight[side], goal_c, alpha_r)
+		else:
+			_plant_weight[side] = goal_c
 		return
+	if _locomotion_active:
+		_stepping[side] = false
+		_step_lift[side] = 0.0
+	elif _planted[side]:
+		# A held stance that the idle pose no longer matches (after an attack
+		# widened it) is corrected by the same step, not held apart forever.
+		_step_update(side, Vector2(foot_world.x, foot_world.z), delta, leg_w)
 	if not _locomotion_active and not _planted[side]:
 		_planted[side] = true
 		_plant_xz[side] = Vector2(foot_world.x, foot_world.z)
@@ -644,6 +763,30 @@ func _update_plant(side: int, foot_world: Vector3, animated_rot: Quaternion, del
 		_plant_weight[side] = lerpf(_plant_weight[side], goal, alpha)
 	else:
 		_plant_weight[side] = goal
+
+
+## One planted foot's stance-change step: when the animated foot is more than
+## STEP_TRIGGER leg lengths from the anchor, the anchor travels there over
+## STEP_SEC with a sin lift arc, one foot at a time. No-op without a leg length
+## (direct/test calls), so existing callers are unchanged.
+func _step_update(side: int, anim_xz: Vector2, delta: float, leg_w: float) -> void:
+	if leg_w <= 0.0 or not stance_steps_enabled:
+		return
+	if _stepping[side]:
+		_step_t[side] = minf(_step_t[side] + maxf(delta, 0.0) / STEP_SEC, 1.0) if delta >= 0.0 else 1.0
+		var s: float = smoothstep(0.0, 1.0, _step_t[side])
+		_plant_xz[side] = _step_from[side].lerp(anim_xz, s)
+		_step_lift[side] = sin(PI * _step_t[side]) * STEP_HEIGHT * leg_w
+		if _step_t[side] >= 1.0:
+			_stepping[side] = false
+			_step_lift[side] = 0.0
+	elif (
+		not _stepping[1 - side] and _plant_weight[side] > 0.5
+		and anim_xz.distance_to(_plant_xz[side]) > STEP_TRIGGER * leg_w
+	):
+		_stepping[side] = true
+		_step_t[side] = 0.0
+		_step_from[side] = _plant_xz[side]
 
 
 # --- deterministic math (static, unit-tested) --------------------------------

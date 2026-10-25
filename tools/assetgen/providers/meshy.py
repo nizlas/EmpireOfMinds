@@ -15,6 +15,14 @@ Contract facts this adapter depends on:
   * Generated assets are retained for 3 days, and output URLs are signed, so
     everything must be downloaded immediately.
   * Every GET carries `consumed_credits`, which is the only honest credit figure.
+
+Re-read on 2026-10-24 for the character chain (C2t.5):
+  https://docs.meshy.ai/en/api/text-to-image
+  https://docs.meshy.ai/en/api/image-to-3d
+  * `pose_mode` (`a-pose` | `t-pose`, omitted otherwise) is documented for
+    text-to-image and for single-image-to-3D. It is refused for the other task
+    types rather than assumed.
+  * `remove_background` (boolean) is documented for text-to-image only.
 """
 
 from __future__ import annotations
@@ -62,6 +70,9 @@ BASE_URL_ENV_VAR = "MESHY_API_BASE"
 PAID_OPERATIONS: dict[str, str] = {
     "shield_multiview": "shield_multiview_image",
     "shield_candidate_3d": "shield_multi_image_to_3d",
+    # The character chain (C2t.5): one reference image, one reconstruction.
+    "character_image": "character_text_to_image",
+    "character_3d": "character_image_to_3d",
 }
 
 
@@ -90,6 +101,9 @@ MODERN_3D_MODELS = frozenset({"meshy-6", "meshy-7", "latest"})
 TEXTURE_RESOLUTIONS = ("2k", "4k", "8k")
 TOPOLOGIES = ("quad", "triangle")
 SUPPORTED_IMAGE_SUFFIXES = frozenset({".jpg", ".jpeg", ".png"})
+#: `pose_mode` as documented on 2026-10-24: text-to-image and image-to-3d only.
+POSE_MODES = ("a-pose", "t-pose")
+POSE_MODE_TASK_TYPES = frozenset({TaskType.TEXT_TO_IMAGE, TaskType.IMAGE_TO_3D})
 
 STATUS_MAP: dict[str, TaskStatus] = {
     "PENDING": TaskStatus.PENDING,
@@ -185,6 +199,26 @@ class MeshyProvider:
         self._require_supported(request.task_type)
         model = self._effective_model(request)
         params = dict(request.parameters)
+
+        # Fields that entered the contract after the first verification. Each is
+        # accepted only for the task types whose documentation lists it; anywhere
+        # else it is refused before spending rather than sent on a guess.
+        if "pose_mode" in params:
+            pose = params["pose_mode"]
+            if request.task_type not in POSE_MODE_TASK_TYPES:
+                self._invalid(
+                    "pose_mode is documented only for text_to_image and image_to_3d, "
+                    f"not for {request.task_type.value}"
+                )
+            if pose not in POSE_MODES:
+                self._invalid(
+                    f"pose_mode {pose!r} invalid; expected one of {', '.join(POSE_MODES)}"
+                )
+        if "remove_background" in params:
+            if request.task_type is not TaskType.TEXT_TO_IMAGE:
+                self._invalid("remove_background is documented only for text_to_image")
+            if not isinstance(params["remove_background"], bool):
+                self._invalid("remove_background must be a boolean")
 
         if request.task_type in IMAGE_TASK_TYPES:
             if model not in IMAGE_MODELS:

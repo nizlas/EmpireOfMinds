@@ -1,0 +1,114 @@
+{
+  "version": "basic-warrior-budget-v1",
+  "approved_on": "2026-10-24",
+  "caps": {
+    "meshy_credits": 195.0,
+    "uthana_usd": 4.5
+  },
+  "max_jobs": {
+    "image": 5,
+    "mesh": 5,
+    "rig": 5
+  },
+  "retries_allowed": 0,
+  "entries": [
+    {
+      "step": "image",
+      "unit_id": "bw_v1_a_river_valley_militia",
+      "job_id": "meshy_character_image_a1_bf5a3592a954",
+      "estimate": 9.0,
+      "consumed": 9.0
+    },
+    {
+      "step": "image",
+      "unit_id": "bw_v1_b_forest_hunter_warrior",
+      "job_id": "meshy_character_image_a1_da243bfcf4b2",
+      "estimate": 9.0,
+      "consumed": 9.0
+    },
+    {
+      "step": "image",
+      "unit_id": "bw_v1_c_highland_village_guard",
+      "job_id": "meshy_character_image_a1_20ff3bba5537",
+      "estimate": 9.0,
+      "consumed": 9.0
+    },
+    {
+      "step": "image",
+      "unit_id": "bw_v1_d_dry_plains_wanderer",
+      "job_id": "meshy_character_image_a1_080fffb0c90f",
+      "estimate": 9.0,
+      "consumed": 9.0
+    },
+    {
+      "step": "image",
+      "unit_id": "bw_v1_e_coastal_work_warrior",
+      "job_id": "meshy_character_image_a1_017d04d39caa",
+      "estimate": 9.0,
+      "consumed": 9.0
+    },
+    {
+      "step": "mesh",
+      "unit_id": "bw_v1_a_river_valley_militia",
+      "job_id": "meshy_character_3d_a1_e36ef0860172",
+      "estimate": 30.0,
+      "consumed": 30.0
+    },
+    {
+      "step": "mesh",
+      "unit_id": "bw_v1_b_forest_hunter_warrior",
+      "job_id": "meshy_character_3d_a1_a71170935fce",
+      "estimate": 30.0,
+      "consumed": 30.0
+    },
+    {
+      "step": "mesh",
+      "unit_id": "bw_v1_c_highland_village_guard",
+      "job_id": "meshy_character_3d_a1_1b49429a9182",
+      "estimate": 30.0,
+      "consumed": 30.0
+    },
+    {
+      "step": "mesh",
+      "unit_id": "bw_v1_d_dry_plains_wanderer",
+      "job_id": "meshy_character_3d_a1_9b72293b22b9",
+      "estimate": 30.0,
+      "consumed": 30.0
+    },
+    {
+      "step": "mesh",
+      "unit_id": "bw_v1_e_coastal_work_warrior",
+      "job_id": "meshy_character_3d_a1_0b76b4311a74",
+      "estimate": 30.0,
+      "consumed": 30.0
+    },
+    {
+      "step": "rig",
+      "unit_id": "bw_v1_a_river_valley_militia",
+      "job_id": "uthana_humanoid_autorig_a1_39cad1c1b8f7",
+      "estimate": 0.9,
+      "consumed": null
+    },
+    {
+      "step": "rig",
+      "unit_id": "bw_v1_b_forest_hunter_warrior",
+      "job_id": "uthana_humanoid_autorig_a1_f95bf98d702a",
+      "estimate": 0.9,
+      "consumed": null
+    },
+    {
+      "step": "rig",
+      "unit_id": "bw_v1_c_highland_village_guard",
+      "job_id": "uthana_humanoid_autorig_a1_79d3249d410d",
+      "estimate": 0.9,
+      "consumed": null
+    },
+    {
+      "step": "rig",
+      "unit_id": "bw_v1_e_coastal_work_warrior",
+      "job_id": "uthana_humanoid_autorig_a1_b827271d8ded",
+      "estimate": 0.9,
+      "consumed": null
+    }
+  ]
+}

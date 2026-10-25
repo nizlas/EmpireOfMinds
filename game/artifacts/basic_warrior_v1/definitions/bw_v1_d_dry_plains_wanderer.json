@@ -1,0 +1,46 @@
+{
+  "definitions_version": "basic-warrior-definitions-v1",
+  "template_version": "basic-warrior-template-v1",
+  "locked_on": "2026-10-24",
+  "status": "LOCKED BEFORE IMAGE GENERATION. MVP trial; not a production unit.",
+  "unit_id": "bw_v1_d_dry_plains_wanderer",
+  "profile": "D",
+  "name": "Dry-plains wandering warrior",
+  "role": "Basic Warrior: first fighting troop, early melee infantry with a separate one-handed wooden club.",
+  "gameplay_stats": {
+    "source": "game/domain/content/unit_definitions.gd unit_warrior (client); server/app/domain/content/unit_definitions.py warrior",
+    "id_reused_for_stats": "unit_warrior",
+    "hp": 100,
+    "production_cost": 40,
+    "production_cost_server": 2,
+    "movement": 2,
+    "melee_strength": 20,
+    "ranged_strength": 0,
+    "attack_range": 0,
+    "cargo_capacity": 0,
+    "tags": [
+      "military",
+      "land",
+      "melee",
+      "baseline"
+    ],
+    "variation_frame": null,
+    "gap": "No power-band or stat-variation mechanism exists in client or server on 2026-10-24. All five keep the warrior stats unchanged; the profiles are visual design intentions only and gameplay variation remains open. The client/server production_cost difference (40 vs 2) is pre-existing and not touched here."
+  },
+  "protection_level": "none beyond ordinary clothing",
+  "sex_and_age": "adult man (first trial keeps all five adult men to limit rig variables; not a limit of the archetype)",
+  "fields": {
+    "historical_context": "A semi-nomadic people of dry grassy plains at the very start of its history; hot sun, scarce water; herds and woven grass and wool; fighters travel light between seasonal camps. Permitted materials: light woven wool and plant fibre, leather, wood; no metal.",
+    "body_build": "Taller than the others within the normal adult range, slim and long-limbed with modest muscle mass, narrow hips, long shins and forearms.",
+    "clothing_design": "A light short tunic with side slits ending above the knee, airy simple loose leg garments gathered at the ankle, and sandals. Sleeveless or very short sleeves, bare arms. No long fluttering cloth, no head cloth tails.",
+    "materials_and_protection": "Light woven wool and plant fibre, leather sandals. No armour of any kind: no metal, no helmet, no shield, no padded or quilted protective layer, no bracers or gloves. Ordinary clothing only, matching the warrior definition, which grants no protection beyond its stats.",
+    "identity_details": "Adult man in his late twenties, long narrow face, close-cropped black hair, a thin moustache, deep brown skin.",
+    "palette_and_details": "Sand-coloured tunic and leg garments as the large field with one limited red-brown band across the chest; a narrow woven belt; no jewellery.",
+    "visual_stat_rationale": "Low equipment burden and adaptation to a warm climate, shown through long bare limbs and pale light cloth, with the warrior's stats unchanged."
+  },
+  "body_contract": "riggable neutral A-pose, five separated fingers per hand, bare wrists, limbs separated in silhouette; height varies only within the normal adult range and is not normalised away",
+  "shared_profiles": {
+    "animation": "Meshy Left_Slash (swing) and Idle_3, retargeted by Godot import to the shared humanoid skeleton",
+    "weapon": "res://assets/prototype/3d/equipment/wooden_club/wooden_club.glb with the one-handed palm-socket fallback"
+  }
+}

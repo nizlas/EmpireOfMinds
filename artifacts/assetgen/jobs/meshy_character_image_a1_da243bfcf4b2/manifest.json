@@ -1,0 +1,54 @@
+{
+  "attempt_id": "a1",
+  "contract_version": "assetgen-provider-contract-v1",
+  "created_at": "2026-10-24T19:15:32Z",
+  "error": null,
+  "finished_at": "2026-10-24T19:16:14Z",
+  "idempotency_key": "da243bfcf4b21d0c8e1359538985fefa07fcc152ea64a48104adf80b71299289",
+  "inputs": [],
+  "job_id": "meshy_character_image_a1_da243bfcf4b2",
+  "notes": [
+    "2026-10-24T19:15:33Z provider task created: 01a16f56-fdb8-7540-b9e9-99fe5e335e24",
+    "2026-10-24T19:16:14Z stored 1 artifact(s) locally with SHA-256 recorded"
+  ],
+  "output_urls": {
+    "image_view_1": {
+      "provider_suggested_filename": "view_1.png",
+      "url": "https://assets.meshy.ai/faa52150-ae00-4931-b83d-cb23c95974cd/uploads/image_01a16f56-fdb8-7540-b9e9-99fe5e335e24_0.png?***REDACTED***"
+    }
+  },
+  "outputs": [
+    {
+      "kind": "image_view_1",
+      "provider_suggested_filename": "view_1.png",
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_image_a1_da243bfcf4b2/outputs/meshy_character_image_a1_da243bfcf4b2__image_view_1.png",
+      "sha256": "f2adc76ff1326aab8497af6bb1c34875cb6db79d1846a2eb873705eb1d3bae0d",
+      "size_bytes": 969787,
+      "source_url_host": "assets.meshy.ai"
+    }
+  ],
+  "progress": 100,
+  "prompt_hash": "3b23bf64a06dfbeac6e7615fdb25307aa25690aae3fc18c7c22a2d214528199e",
+  "prompt_text": "Create one full-body character reference image for Empire of Minds, a historical strategy game.\n\nROLE\nA Basic Warrior: the first available fighting troop, modestly equipped early melee infantry. A believable ordinary adult warrior, not an elite champion, fantasy hero or heavily armoured late-era soldier. The character will later carry a separate one-handed wooden club; do not depict the club or any other held equipment in this image.\n\nHISTORICAL AND VISUAL IDENTITY\nHistorical context: A forest-edge hunting and gathering people at the very start of its history; cool damp woodland; game, wood and plant fibres; fighters are hunters who also defend the band. Permitted materials: soft leather, woven plant fibre and wool, wood, bone; no metal.\nBody build and musculature: Average height, slim and sinewy with lean defined muscles, narrower shoulders, long lean forearms and calves.\nClothing and silhouette: A short close-fitting green-brown tunic ending at mid-thigh, simple fitted trousers or leg wraps tied below the knee, and soft leather shoes. Short sleeves leave the forearms and wrists bare. No cloak, no fur over the shoulders or hands.\nPermitted materials and protection: Soft tanned leather, woven plant fibre and wool. No armour of any kind: no metal, no helmet, no shield, no padded or quilted protective layer, no bracers or gloves. Ordinary clothing only, matching the warrior definition, which grants no protection beyond its stats.\nFace, hair and individual identity: Adult man in his twenties, narrow face with high cheekbones, shoulder-length straight black hair tied back at the nape, no beard, light olive skin.\nPalette and restrained decoration: Mossy green-brown tunic as the large field, darker brown leg wraps, a thin leather cord belt; one plain bone toggle at the neck; nothing shiny.\nGameplay-informed visual intention: Light gear and freedom of movement read through a lean build and close-fitting clothes; this does not imply higher gameplay mobility, the stats are the warrior's.\n\nExpress these characteristics coherently without adding unlisted armour, advanced technology, prestige equipment or magical elements. Keep human proportions believable. Preserve the intended build rather than turning every warrior into the same muscular superhero.\n\nFIXED CHARACTER REFERENCE CONTRACT\nUse the shared art direction: painted-realistic game character style consistent with a stylised-realistic 3D strategy game, matte worn plain materials, camera at chest height, the whole figure inside the frame with margin, plain uniform light grey background, no ground shadow, no watermark.\nShow exactly one character, head to feet fully visible, centred, front-facing, with little perspective distortion. Use the project's neutral A-pose: arms straight and held away from the body at about 40 degrees, elbows not bent, legs straight and separated about hip-width, feet flat, head level, facing the camera, both hands open and relaxed with palms facing the thighs and slightly forward, thumbs held away from the palms. Keep arms away from the torso, legs visibly separated and feet unobscured. No action pose or clenched fists.\nShow both bare hands and wrists clearly. Each hand has exactly five anatomically plausible digits, including a distinct thumb. Fingers should be relaxed and visibly separated, with clear thumb-to-index separation, not mitten-like or fused. Avoid extreme finger splaying.\nClothing may include a short tunic with appropriate slits or other simple period-appropriate garments. It must allow independent leg movement and must not bridge the limbs or conceal the hands. Do not replace culturally appropriate clothing with identical generic trousers on every character.\nUse even neutral lighting and a plain background suitable for image-to-3D extraction. No environment, text, labels, borders, dramatic shadows, motion blur, weapons, shields or accessories held in the hands. No cape or long dangling cloth in this initial test batch.\nPrioritise a readable silhouette and coherent large material/colour areas at strategy-game scale. Keep enough hand clarity for rigging without making the hands disproportionately large.",
+  "prompt_version": "basic-warrior-template-v1/bw_v1_b_forest_hunter_warrior",
+  "provider": "meshy",
+  "provider_endpoint": "/openapi/v1/text-to-image",
+  "provider_model_version": "gpt-image-2",
+  "provider_task_id": "01a16f56-fdb8-7540-b9e9-99fe5e335e24",
+  "reported_credits": 9,
+  "request_parameters": {
+    "ai_model": "gpt-image-2",
+    "aspect_ratio": "3:4",
+    "pose_mode": "a-pose",
+    "remove_background": true
+  },
+  "retry_count": 0,
+  "schema_version": 2,
+  "started_at": "2026-10-24T19:15:32Z",
+  "status": "DOWNLOADED",
+  "structural_validation": {},
+  "submission_outcome": "CREATED",
+  "task_type": "text_to_image",
+  "updated_at": "2026-10-24T19:16:14Z",
+  "visual_status": "PENDING_USER_REVIEW"
+}

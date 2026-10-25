@@ -1,0 +1,171 @@
+{
+  "provenance_version": "basic-warrior-provenance-v1",
+  "package_version": "basic-warrior-package-v1",
+  "created_on": "2026-10-24",
+  "status": {
+    "bw_v1_a_river_valley_militia": "rigged, in demo",
+    "bw_v1_b_forest_hunter_warrior": "rigged, in demo",
+    "bw_v1_c_highland_village_guard": "rigged, in demo",
+    "bw_v1_d_dry_plains_wanderer": "FAILED: humanoid gate neutral_a_or_t_pose (arm span/height 0.80, between the A-pose 0.38-0.72 and T-pose 0.85-1.25 bands); not rigged, no retry",
+    "bw_v1_e_coastal_work_warrior": "rigged, in demo"
+  },
+  "units": {
+    "bw_v1_a_river_valley_militia": {
+      "image": {
+        "job_id": "meshy_character_image_a1_bf5a3592a954",
+        "cost": 9.0,
+        "cost_basis": "provider-reported"
+      },
+      "mesh": {
+        "job_id": "meshy_character_3d_a1_e36ef0860172",
+        "cost": 30.0,
+        "cost_basis": "provider-reported"
+      },
+      "rig": {
+        "job_id": "uthana_humanoid_autorig_a1_39cad1c1b8f7",
+        "cost": 0.9,
+        "cost_basis": "worst-case estimate (Uthana reports no cost; the invoice decides)"
+      }
+    },
+    "bw_v1_b_forest_hunter_warrior": {
+      "image": {
+        "job_id": "meshy_character_image_a1_da243bfcf4b2",
+        "cost": 9.0,
+        "cost_basis": "provider-reported"
+      },
+      "mesh": {
+        "job_id": "meshy_character_3d_a1_a71170935fce",
+        "cost": 30.0,
+        "cost_basis": "provider-reported"
+      },
+      "rig": {
+        "job_id": "uthana_humanoid_autorig_a1_f95bf98d702a",
+        "cost": 0.9,
+        "cost_basis": "worst-case estimate (Uthana reports no cost; the invoice decides)"
+      }
+    },
+    "bw_v1_c_highland_village_guard": {
+      "image": {
+        "job_id": "meshy_character_image_a1_20ff3bba5537",
+        "cost": 9.0,
+        "cost_basis": "provider-reported"
+      },
+      "mesh": {
+        "job_id": "meshy_character_3d_a1_1b49429a9182",
+        "cost": 30.0,
+        "cost_basis": "provider-reported"
+      },
+      "rig": {
+        "job_id": "uthana_humanoid_autorig_a1_79d3249d410d",
+        "cost": 0.9,
+        "cost_basis": "worst-case estimate (Uthana reports no cost; the invoice decides)"
+      }
+    },
+    "bw_v1_d_dry_plains_wanderer": {
+      "image": {
+        "job_id": "meshy_character_image_a1_080fffb0c90f",
+        "cost": 9.0,
+        "cost_basis": "provider-reported"
+      },
+      "mesh": {
+        "job_id": "meshy_character_3d_a1_9b72293b22b9",
+        "cost": 30.0,
+        "cost_basis": "provider-reported"
+      }
+    },
+    "bw_v1_e_coastal_work_warrior": {
+      "image": {
+        "job_id": "meshy_character_image_a1_017d04d39caa",
+        "cost": 9.0,
+        "cost_basis": "provider-reported"
+      },
+      "mesh": {
+        "job_id": "meshy_character_3d_a1_0b76b4311a74",
+        "cost": 30.0,
+        "cost_basis": "provider-reported"
+      },
+      "rig": {
+        "job_id": "uthana_humanoid_autorig_a1_b827271d8ded",
+        "cost": 0.9,
+        "cost_basis": "worst-case estimate (Uthana reports no cost; the invoice decides)"
+      }
+    }
+  },
+  "totals": {
+    "meshy_credits": 195.0,
+    "uthana_usd_worst_case": 3.6
+  },
+  "references": {
+    "animation_source": "res://assets/prototype/3d/units/generated_warrior/uthana_a1/import_sources/a1_meshy_walking_source.glb",
+    "club": "res://assets/prototype/3d/equipment/wooden_club/wooden_club.glb",
+    "attachment": "res://presentation/world/generated_warrior_equipment.gd (MVP palm-socket fallback)"
+  },
+  "files_sha256": {
+    "images/bw_v1_a_river_valley_militia__image.png": "252ec0fd735d96308b52756309180b94e3f9b41911f25aa2d459fb5c80b1150b",
+    "images/bw_v1_b_forest_hunter_warrior__image.png": "f2adc76ff1326aab8497af6bb1c34875cb6db79d1846a2eb873705eb1d3bae0d",
+    "images/bw_v1_c_highland_village_guard__image.png": "8cc891c5d9dff68e0c9b32aba3272bd826724241f879c89b7d4cb9948ccc7a39",
+    "images/bw_v1_d_dry_plains_wanderer__image.png": "f3b45b746c074d541074c0dd97694aa179ade70f7dd95c852253c6b4e6f0d457",
+    "images/bw_v1_e_coastal_work_warrior__image.png": "ae9b569f1be78450fd50e80c63b03fb82298e16a498be5d75a9e7c3e4845c146",
+    "meshes/bw_v1_a_river_valley_militia/meshy_character_3d_a1_e36ef0860172__model_glb.glb": "bd5f65507078c987b1bd370e8235e7f24762d9bd72617d58049eb266e0ee4345",
+    "meshes/bw_v1_a_river_valley_militia/meshy_character_3d_a1_e36ef0860172__model_glb.glb.import": "a7c92355ed9f330c970ef1948dc0f3bc2fd41fca280e9aa2697e4d311a76a519",
+    "meshes/bw_v1_a_river_valley_militia/meshy_character_3d_a1_e36ef0860172__model_glb_0.jpg": "42ef11681cc72ae09f4624e203d0b572fe0f267f4dd4062a99b986cd085b9f9c",
+    "meshes/bw_v1_a_river_valley_militia/meshy_character_3d_a1_e36ef0860172__model_glb_0.jpg.import": "62e99a3052be4063bda729324d18633883473ac073bedf39c42e66928aa133ec",
+    "meshes/bw_v1_a_river_valley_militia/meshy_character_3d_a1_e36ef0860172__texture_base_color_0.png": "02e527587f210e425b203a95ceefb5c67520186187b463eaa6c2a57efb474872",
+    "meshes/bw_v1_a_river_valley_militia/meshy_character_3d_a1_e36ef0860172__texture_base_color_0.png.import": "a720008df6d6e7b5cbca6264e3b12e3b2398b65814c1ed3b749ddff285a29dee",
+    "meshes/bw_v1_a_river_valley_militia/meshy_character_3d_a1_e36ef0860172__thumbnail_front.png": "baa6ff05f18b8b5d400c6c8396f5692f5a379a6a3e7bc0891f153704e98e2c6c",
+    "meshes/bw_v1_a_river_valley_militia/meshy_character_3d_a1_e36ef0860172__thumbnail_front.png.import": "a57713d2f65b3c2e375d74912d53ce371a9aa6ca8a1fce0b31893a23d73c440e",
+    "meshes/bw_v1_b_forest_hunter_warrior/meshy_character_3d_a1_a71170935fce__model_glb.glb": "f0d9956860cc37ebc67bec741d4850e8aafb4328dfc0595736db2e688468c78f",
+    "meshes/bw_v1_b_forest_hunter_warrior/meshy_character_3d_a1_a71170935fce__model_glb.glb.import": "155d0dec78958a7a57a00e032a1e777604a3fa590f1e81369b0c782f98f9cf0c",
+    "meshes/bw_v1_b_forest_hunter_warrior/meshy_character_3d_a1_a71170935fce__model_glb_0.jpg": "071618d34c1939d3f1e290ee4a23610d0d93c80c6021803176b180c1926f9319",
+    "meshes/bw_v1_b_forest_hunter_warrior/meshy_character_3d_a1_a71170935fce__model_glb_0.jpg.import": "f514ef7bd1a6f10dacead76802da148a795108f2811945d94aac3fd02150dd61",
+    "meshes/bw_v1_b_forest_hunter_warrior/meshy_character_3d_a1_a71170935fce__texture_base_color_0.png": "712f61d0bc75655b37fb63555fe21f786bfa6ab6e1fa187d21898bf62cc50d3b",
+    "meshes/bw_v1_b_forest_hunter_warrior/meshy_character_3d_a1_a71170935fce__texture_base_color_0.png.import": "78104c01fd3056f4b86aeecdfa940647b46be795e14723501af43a8627158089",
+    "meshes/bw_v1_b_forest_hunter_warrior/meshy_character_3d_a1_a71170935fce__thumbnail_front.png": "e7ac6d2c779b9703e4bb5ffa876c0d7833b8a028d54916ca003ad247b078f628",
+    "meshes/bw_v1_b_forest_hunter_warrior/meshy_character_3d_a1_a71170935fce__thumbnail_front.png.import": "76bf6046f1b489814900fa23dee4d33d78f8056ece1159093ddf61afe26de9e7",
+    "meshes/bw_v1_c_highland_village_guard/meshy_character_3d_a1_1b49429a9182__model_glb.glb": "be1644617d9297367bfc16b5e64e2f298d5961715a0b74671e309c3e23b952b2",
+    "meshes/bw_v1_c_highland_village_guard/meshy_character_3d_a1_1b49429a9182__model_glb.glb.import": "12f54466230184f1b064b5d4e357849a2f0b500729d149fbc178cfbd77b37cf6",
+    "meshes/bw_v1_c_highland_village_guard/meshy_character_3d_a1_1b49429a9182__model_glb_0.jpg": "de53b6675c5ac0922a5c5889a0b521959176fbe1b847af98614c7b31851aeac4",
+    "meshes/bw_v1_c_highland_village_guard/meshy_character_3d_a1_1b49429a9182__model_glb_0.jpg.import": "26beaa25dde161715a7cba71db92594920b156250820d355d893e06421aa5934",
+    "meshes/bw_v1_c_highland_village_guard/meshy_character_3d_a1_1b49429a9182__texture_base_color_0.png": "ada7c35502726fa3b55dfab8297e87f648cfd4489605fe53eade2e634a939d6a",
+    "meshes/bw_v1_c_highland_village_guard/meshy_character_3d_a1_1b49429a9182__texture_base_color_0.png.import": "27b19316466b6118a2d5d55ed836359ae0942811b78a1a5ed6d5e277813a3585",
+    "meshes/bw_v1_c_highland_village_guard/meshy_character_3d_a1_1b49429a9182__thumbnail_front.png": "b6523bc82f111aa5627147e06f96aeab51f71dec6adc1802df849bc34a8ea004",
+    "meshes/bw_v1_c_highland_village_guard/meshy_character_3d_a1_1b49429a9182__thumbnail_front.png.import": "4982cb6ff6536308d614d0a22d81387a804a8b6be42c785b1b4208a5dea54ff6",
+    "meshes/bw_v1_d_dry_plains_wanderer/meshy_character_3d_a1_9b72293b22b9__model_glb.glb": "c619b2df516b51b39bdf813c6c9664c89ca626b31e284cb3a9050a7c9d4e3aa8",
+    "meshes/bw_v1_d_dry_plains_wanderer/meshy_character_3d_a1_9b72293b22b9__model_glb.glb.import": "712bb59cf96f5fb0137e586a5af53fc8fbf2b752e9c2c51c958adaf92b0a4dad",
+    "meshes/bw_v1_d_dry_plains_wanderer/meshy_character_3d_a1_9b72293b22b9__model_glb_0.jpg": "ed080e79c6bb63746c34c0baca529f36c063e9f0049a51f4c3af9a8dbaab4606",
+    "meshes/bw_v1_d_dry_plains_wanderer/meshy_character_3d_a1_9b72293b22b9__model_glb_0.jpg.import": "35e247b0a43f6926f872a2d53a4260d22b77cf9fed1dcba24e5b3a7dd9ad8d11",
+    "meshes/bw_v1_d_dry_plains_wanderer/meshy_character_3d_a1_9b72293b22b9__texture_base_color_0.png": "98c6f9d2b4bb9c3cb64e7ca0a400c11298963107a774d23c4043e042b3d2a22c",
+    "meshes/bw_v1_d_dry_plains_wanderer/meshy_character_3d_a1_9b72293b22b9__texture_base_color_0.png.import": "bf513b22d10f2d3d6789898c8cd47fbd84fcfc1854e15fd1136667a3ef41f01b",
+    "meshes/bw_v1_d_dry_plains_wanderer/meshy_character_3d_a1_9b72293b22b9__thumbnail_front.png": "54f43e51089e96032d3e564aea4a420cf55e47460a1926265862a549335cfddf",
+    "meshes/bw_v1_d_dry_plains_wanderer/meshy_character_3d_a1_9b72293b22b9__thumbnail_front.png.import": "e54a002c9bfe4ef833ba71337ec3c8574e7c3e03c85ec63a263f32a5c65d992e",
+    "meshes/bw_v1_e_coastal_work_warrior/meshy_character_3d_a1_0b76b4311a74__model_glb.glb": "e5579d1e94f04febab9e5497163eb622d6b8a7048042696755be28bb536276ef",
+    "meshes/bw_v1_e_coastal_work_warrior/meshy_character_3d_a1_0b76b4311a74__model_glb.glb.import": "f6d902fc83568b91e1c2e7e73ddbabed0b1e72972a654ffe683e10cbb2dcbc55",
+    "meshes/bw_v1_e_coastal_work_warrior/meshy_character_3d_a1_0b76b4311a74__model_glb_0.jpg": "7ab345e743b3c5cd8ad7ea5acd468fe7ee9eff12c29eaf8ddb7d7e41f190d253",
+    "meshes/bw_v1_e_coastal_work_warrior/meshy_character_3d_a1_0b76b4311a74__model_glb_0.jpg.import": "fc40c166bb7f72e19fc9910c59a5e075f2b13ec5a508937010ced8a2e48da44c",
+    "meshes/bw_v1_e_coastal_work_warrior/meshy_character_3d_a1_0b76b4311a74__texture_base_color_0.png": "b881be12361db1045d251bca55ba2b1a5611b20fb49c8de0474bf9486680fba2",
+    "meshes/bw_v1_e_coastal_work_warrior/meshy_character_3d_a1_0b76b4311a74__texture_base_color_0.png.import": "8493d94af3f049fc0c17965e9ff698f98d9db3fb1fd6653b500380513cc538ce",
+    "meshes/bw_v1_e_coastal_work_warrior/meshy_character_3d_a1_0b76b4311a74__thumbnail_front.png": "e11d90fab52f5023a7c35f1f9363d86e1a5a5189e93b2742ef6643e76824a9a5",
+    "meshes/bw_v1_e_coastal_work_warrior/meshy_character_3d_a1_0b76b4311a74__thumbnail_front.png.import": "bfc8ada72f4d31910fb3823b0fe57acf22cd3b925f14c8e143e486222753104a",
+    "rigs/bw_v1_a_river_valley_militia.glb": "4ebd17d139805715b2beab7db364ababfd2797b175f38469ad51e365cf5e1b13",
+    "rigs/bw_v1_b_forest_hunter_warrior.glb": "43b57ee1fad82e230b0eb9eab1bb255b8e8502ff84fea8ec12a57b2497c176c6",
+    "rigs/bw_v1_c_highland_village_guard.glb": "d2cec70efa7cc77aa37edc629dc5a408677a2ac4eb6135fde9f3ebd515ddf8b4",
+    "rigs/bw_v1_e_coastal_work_warrior.glb": "ed31dcdbbb95f9d6f391e28363980e9c566d236d9ebb90909face1bcc3b87834",
+    "rigs/bw_v1_a_river_valley_militia_Image_0.jpg": "42ef11681cc72ae09f4624e203d0b572fe0f267f4dd4062a99b986cd085b9f9c",
+    "rigs/bw_v1_b_forest_hunter_warrior_Image_0.jpg": "071618d34c1939d3f1e290ee4a23610d0d93c80c6021803176b180c1926f9319",
+    "rigs/bw_v1_c_highland_village_guard_Image_0.jpg": "de53b6675c5ac0922a5c5889a0b521959176fbe1b847af98614c7b31851aeac4",
+    "rigs/bw_v1_e_coastal_work_warrior_Image_0.jpg": "7ab345e743b3c5cd8ad7ea5acd468fe7ee9eff12c29eaf8ddb7d7e41f190d253",
+    "definitions/bw_v1_a_river_valley_militia.json": "14e982de06d6c5f0b01b32dd3af27d8f1bd072f5b4777439e265afbf50508001",
+    "definitions/bw_v1_b_forest_hunter_warrior.json": "f8fac462e9878c61e0395d9b7ad46a0688add77548dc97c4d135598d03e6baa3",
+    "definitions/bw_v1_c_highland_village_guard.json": "2f39e59c0914664e1b483e1e9c44348a09e40eeb66ef9b990f5f1d6c1f3b1795",
+    "definitions/bw_v1_d_dry_plains_wanderer.json": "f321e9934471375c87388dd0727823f56b610cdf978b9c2fa39bc3ad8a2ab83e",
+    "definitions/bw_v1_e_coastal_work_warrior.json": "7cd26fbbf604a6644135f7ea60621ee0cd8e487204ddc0ce9e4f19ada9f54421",
+    "prompts/bw_v1_a_river_valley_militia__prompt.txt": "6e8d365a04e8a51dd70cd8636454a973e0b40ea06f05613398d4436ff673d138",
+    "prompts/bw_v1_b_forest_hunter_warrior__prompt.txt": "cf00ffbd364bafe1634703147ca926755e156d828aae88820efa180ebf57d641",
+    "prompts/bw_v1_c_highland_village_guard__prompt.txt": "7bad72de769099cc56d572b1987c869a1f1f42ea5ca0db86bc2cbb494750668c",
+    "prompts/bw_v1_d_dry_plains_wanderer__prompt.txt": "89a927544ac88e6a5f67b4f7da4ec2440530a819409bffaaf92d70e3573e085f",
+    "prompts/bw_v1_e_coastal_work_warrior__prompt.txt": "0a237aee004d788045db7da81d4caff200ef4e552fb2ca6e7b3733ee8c8a0fdf",
+    "prompts/prompt_lock_manifest.json": "bccdbaa71542188c520e713cf2546ee347e653a3142a86ba1b69835c1a93ec05",
+    "animation/bw_shared_swing_library.res": "c14e02606b95ce1162691a440c0b0cd293f2edf6e38d2fc6d3d4f5039ecd5a3b"
+  },
+  "note": "No credentials or signed URLs. Raw provider job folders stay under artifacts/assetgen/jobs/ in this worktree."
+}

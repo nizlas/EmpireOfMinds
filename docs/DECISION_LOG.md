@@ -2561,3 +2561,18 @@ Caveat:
 - The external process document *Empire of Minds — Prompt-, skill- och styrdokumentsflöde* is not tracked in this repository and must be updated by hand to match.
 - Earlier entries that mention the Cursor rule or skill, and the Phase 0 deliverable list in [PHASE_PLAN.md](PHASE_PLAN.md), are historical records and were left as written.
 
+
+## 2026-10-24 - Basic Warrior MVP: a five-figure visual trial, separate from strict hand-fixture certification
+
+Context: the owner moved priority from detailed hand-grip certification (C2t.x) to a visually usable MVP: five generated Basic Warrior figures standing in a row on the real map and swinging their clubs in sync, to judge varied starting warriors at game scale.
+
+Decision:
+
+- **The trial is an MVP, not certification.** It uses the existing image → static mesh → Uthana rig chain, the existing animation library and the existing club asset. The club is attached with the existing non-certified palm-socket path (`presentation/world/generated_warrior_equipment.gd`), labelled as an MVP fallback. The strict hand-fixture certification track stays a future track and is not a condition for the trial; no certificate is minted or faked and no validity check (invalid resources, NaN, missing required bones) is switched off.
+- **Basic Warrior is a generative archetype, not five classes.** The owner's template is introduced as [ASSET_REQUEST_PACKS/BASIC_WARRIOR_V1.md](ASSET_REQUEST_PACKS/BASIC_WARRIOR_V1.md) with five profiles as test points in the variation space. Definitions are locked before any image is generated; stats are the existing warrior stats, never derived from an image. No power-band mechanism exists yet, so gameplay variation is recorded as an open gap.
+- **Paid generation needs its own budget approval.** The C2t.5 budget does not carry over; no subscription, top-up or paid retry without separate approval.
+
+Caveat:
+
+- Image-to-3D normalises absolute size and provider rigs arrive in different units, so the demo normalises every figure to the A1 reference height; intended height variation does not survive to the game in this trial.
+- The demo is a development view (`game/dev/basic_warrior_demo/`); its in-phase loop is a viewing mode, not gameplay.

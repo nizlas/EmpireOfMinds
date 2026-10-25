@@ -864,6 +864,12 @@ and those two failures need opposite fixes.
 
 ## 7. Character auto-rig chain (Meshy → Uthana)
 
+Character image prompts for this chain are versioned request packs: the first is
+the Basic Warrior MVP template, [ASSET_REQUEST_PACKS/BASIC_WARRIOR_V1.md](ASSET_REQUEST_PACKS/BASIC_WARRIOR_V1.md)
+(locked definitions and rendered prompts under `game/artifacts/basic_warrior_v1/`,
+rendered by `tools/basic_warrior/render_prompts.py`). It is an MVP trial, separate
+from strict hand-fixture certification.
+
 The intended chain for a new humanoid:
 
 1. Generate or author a **static, textured, unrigged** humanoid mesh in a
