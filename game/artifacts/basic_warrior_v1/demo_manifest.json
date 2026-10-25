@@ -12,7 +12,7 @@
   },
   "weapon": {
     "club": "res://assets/prototype/3d/equipment/wooden_club/wooden_club.glb",
-    "grip": "Certified A2 power grip where the strict ingest certifies the rig (reference a1). Otherwise the LABELLED MVP grip res://dev/basic_warrior_demo/mvp_club_grip.gd (basic-warrior-mvp-grip-v1): family bone map, HumanoidHandProfile frame, canonical power-grip finger flexion scaled per hand to the shaft radius, shaft through the curled fingers, bounded thumb closure. NOT certified; the strict refusal stays recorded per slot (grip_blocker).",
+    "grip": "Certified A2 power grip where the strict ingest certifies the rig (reference a1). Otherwise the LABELLED MVP grip res://presentation/world/basic_warrior_mvp_club_grip.gd (basic-warrior-mvp-grip-v1): family bone map, HumanoidHandProfile frame, canonical power-grip finger flexion scaled per hand to the shaft radius, shaft through the curled fingers, bounded thumb closure. NOT certified; the strict refusal stays recorded per slot (grip_blocker).",
     "grip_mode_per_slot": {
       "A": "MVP (not certified)",
       "B": "MVP (not certified)",

@@ -169,3 +169,65 @@ game time): `review/v23_sheet_*.png`.
 * The native terrain extension (`game/bin/`, git-ignored build output) is copied
   from the main checkout; without it the demo solves the terrain in GDScript
   (about a minute slower), no provider involved.
+
+## Game integration (2026-10-25, dev override)
+
+The accepted MVP behaviour runs in the game's real unit path, from one shared
+implementation:
+
+* `presentation/world/basic_warrior_visual.gd` (`basic-warrior-visual-v1`) sets
+  up a figure for both the demo (v3) and `WorldUnitsView`: rig, the package clip
+  library (`animation/bw_shared_swing_library.res`, now all six game clips:
+  Idle_3, Walking, Running, Left_Slash, Hit_Reaction_1, Dead, extracted from the
+  same A1 retargeted source; names equal the generated_warrior GLB, so the game's
+  remap is the identity), hip-height normalisation, facing -Z, the sole plane,
+  the MVP club and the grounder settings.
+* `presentation/world/basic_warrior_mvp_club_grip.gd`: the MVP grip, moved out of
+  `dev/` (the generic `presentation/equipment/` directory holds no unit-specific
+  file). Still labelled MVP, never certified.
+* `WorldUnitsView`: with `EOM_BASIC_WARRIOR_MODELS=1` the humanoid melee types
+  `warrior` and `generated_warrior` render as figures A, B, C, E cycled by unit
+  id (a string of slot letters, e.g. `E`, cycles only those). The view's own
+  clips, locomotion, combat stages, cancel and death drive them; nothing uses the
+  demo clock. Other types are unchanged; generated_warrior equipment is not added
+  to an overridden unit. Presentation only: no stats, snapshot, server or UI change.
+* Leg grounder: stance steps and `hold_state_on_direct_pass` are on only for these
+  figures. The second was needed in the game: the view runs direct grounding
+  passes (delta < 0) every combat tick for its aim measurement, and those finished
+  a stance step and jumped every blend in one frame (knee snaps of 2000+ deg/s at
+  attack start). Now only engine frames advance that state.
+
+Verification: `presentation/tests/test_basic_warrior_game_path.gd` (headless,
+`--fixed-fps 60`) runs the four figures through the real view on flat and sloped
+ground: idle -> attack -> idle three times, attack -> walk, walk -> attack
+(melee approach and an attack right after arrival), an attack cancelled
+mid-swing followed by a walk. It reads the final pose every frame. `--baseline`
+and `--game-models` give the clip-only and the game's own models for comparison.
+
+Limits of this integration: the figures have no Spine02/Spine01, so the view's
+slope attack pitch is not applied to them; `strike_endpoint_world` still uses the
+game warrior's hand constant (diagnostic only); intended height variation is not
+carried (all figures at the game warrior's hip height).
+
+### Try the figures in the game (no provider access)
+
+PowerShell, terminal 1 (local server; the debug flag adds the generated_warrior
+unit 5 next to warrior unit 2):
+
+```
+cd C:\Users\nicla\development\EmpireOfMinds-basic-warrior\server
+$env:EOM_DEBUG_EXTRA_3D_CHARACTERS="1"
+py -3.12 -m uvicorn app.main:app --port 8000
+```
+
+Terminal 2 (one window controls both players):
+
+```
+$env:EOM_CLOUD_CLIENT="1"; $env:EOM_CLOUD_MATCH_KIND="world_map"; $env:EOM_CLOUD_BASE_URL="http://127.0.0.1:8000"; $env:EOM_CLOUD_ONE_PC_DEBUG="1"
+$env:EOM_BASIC_WARRIOR_MODELS="1"
+& "C:\Users\nicla\tools\Godot_v4.6.2-stable_win64.exe\Godot_v4.6.2-stable_win64.exe" --path C:\Users\nicla\development\EmpireOfMinds-basic-warrior\game
+```
+
+With `1` the melee units show C (unit 2), A (unit 4, player 1) and B (unit 5);
+`E` shows E on all of them. Walk a unit, or bring the two players' warriors
+together and attack, to see walk, attack, hit and death on the real path.

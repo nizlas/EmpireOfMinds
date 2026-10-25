@@ -2576,3 +2576,19 @@ Caveat:
 
 - Image-to-3D normalises absolute size and provider rigs arrive in different units, so the demo normalises every figure to the A1 reference height; intended height variation does not survive to the game in this trial.
 - The demo is a development view (`game/dev/basic_warrior_demo/`); its in-phase loop is a viewing mode, not gameplay.
+
+## 2026-10-25 - Basic Warrior MVP accepted; integrated into the game path behind a dev override
+
+Context: the owner accepted the Basic Warrior demo as the MVP (small finger gaps and some foot sliding included) and asked for its working behaviour in the game's real unit, movement and combat flow, with one implementation shared by demo and game.
+
+Decision:
+
+- **MVP grip, not the palm socket.** The club is held by the labelled MVP grip (`presentation/world/basic_warrior_mvp_club_grip.gd`, owner mandate 2026-10-25), which supersedes the palm-socket fallback named in the 2026-10-24 entry. It is never a certificate; the strict ingest refusals of all four rigs stay recorded.
+- **One setup module.** `presentation/world/basic_warrior_visual.gd` sets up a Basic Warrior figure (rig, package clip library, hip-height normalisation, sole plane, MVP club, grounder settings) for both the demo and `WorldUnitsView`.
+- **Dev override only.** `EOM_BASIC_WARRIOR_MODELS=1` (or slot letters) renders the humanoid melee types `warrior` and `generated_warrior` with figures A, B, C and E, cycled by unit id. Presentation only: no stats, no snapshot or server change, no UI; other types are unchanged and the override is off by default.
+- **Grounder opt-ins stay opt-in.** Stance steps and `hold_state_on_direct_pass` (the view's per-tick combat passes no longer finish steps or blends in one frame) are enabled only for these figures; every existing rig keeps its behaviour.
+
+Caveat:
+
+- The figures have no Spine02/Spine01, so the view's slope attack pitch is not applied to them; the strike aim stays the authored swing.
+- D stays failed (humanoid gate, before rigging); no retry.

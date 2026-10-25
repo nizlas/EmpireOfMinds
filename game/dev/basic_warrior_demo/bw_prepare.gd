@@ -2,7 +2,7 @@
 # Version basic-warrior-prepare-v1.
 #
 #   --extract-anim
-#       Extract the shared swing loop clips (Left_Slash, Idle_3) from the A1
+#       Extract the shared clips (the game's six semantic clips) from the A1
 #       Meshy source, which Godot already imports with the humanoid retarget
 #       (GeneralSkeleton bone names), into the package's animation library.
 #   --write-rig-import=<res://...glb>
@@ -17,7 +17,7 @@ extends SceneTree
 const Native = preload("res://assets/prototype/3d/units/generated_warrior/uthana_a1/uthana_a1_native_import.gd")
 const PACKAGE := "res://artifacts/basic_warrior_v1/"
 const LIBRARY_PATH := PACKAGE + "animation/bw_shared_swing_library.res"
-const CLIPS := ["Left_Slash", "Idle_3"]
+const CLIPS := ["Idle_3", "Walking", "Running", "Left_Slash", "Hit_Reaction_1", "Dead"]
 
 
 func _init() -> void:

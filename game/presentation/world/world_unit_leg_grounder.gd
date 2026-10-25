@@ -198,8 +198,14 @@ var _step_lift: Array[float] = [0.0, 0.0]
 const STEP_TRIGGER := 0.2
 const STEP_SEC := 0.30
 const STEP_HEIGHT := 0.06
-# Opt-in (Basic Warrior demo): the game path keeps its existing stance behaviour.
+# Opt-in (Basic Warrior MVP figures): the game path keeps its existing stance behaviour.
 var stance_steps_enabled := false
+# Opt-in (Basic Warrior MVP figures): a direct pass (delta < 0) re-applies the
+# current blend, plant and step state without advancing it, so only engine
+# frames move time. The view's per-tick combat passes (aim measurement) are
+# direct passes; with the default (false) they jump every blend to its goal and
+# finish a step in one frame, which on these figures snapped the knees.
+var hold_state_on_direct_pass := false
 const SUPPORT_BLEND_RATE := 8.0
 # Per-foot temporally smoothed world-frame correction (presentation state).
 var _foot_corr: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
@@ -270,9 +276,14 @@ func setup(sampler, plane_node: Node3D) -> bool:
 	return _bound
 
 
-## Bind sole plane height in skeleton space (call before setup()). Default 0.
+## Bind sole plane height in skeleton space (before or after setup()). Default 0.
 func set_rest_sole_height(height_skel: float) -> void:
 	_rest_sole_height_skel = height_skel
+	var skel := _resolve_skeleton()
+	if _bound and skel != null:
+		for side in 2:
+			var foot_i: int = (_left if side == 0 else _right)[2]
+			_rest_foot_height[side] = skel.get_bone_global_rest(foot_i).origin.y - height_skel
 
 
 func set_surface_sampler(sampler) -> void:
@@ -538,7 +549,7 @@ func _apply_grounding_pass(delta: float) -> void:
 			if delta >= 0.0:
 				var a_s: float = 1.0 - exp(-SUPPORT_BLEND_RATE * maxf(delta, 0.0))
 				_support_s[side] = lerpf(_support_s[side], support, a_s)
-			else:
+			elif not hold_state_on_direct_pass:
 				_support_s[side] = support
 			contact[side] = maxf(contact[side], _support_s[side])
 	else:
@@ -548,7 +559,7 @@ func _apply_grounding_pass(delta: float) -> void:
 			if delta >= 0.0:
 				var a_o: float = 1.0 - exp(-SUPPORT_BLEND_RATE * maxf(delta, 0.0))
 				_support_s[side] = lerpf(_support_s[side], 0.0, a_o)
-			else:
+			elif not hold_state_on_direct_pass:
 				_support_s[side] = 0.0
 			contact[side] = maxf(contact[side], _support_s[side])
 	for side in 2:
@@ -739,7 +750,7 @@ func _update_plant(
 		if delta >= 0.0:
 			var alpha_r: float = 1.0 - exp(-PLANT_BLEND_RATE * maxf(delta, 0.0))
 			_plant_weight[side] = lerpf(_plant_weight[side], goal_c, alpha_r)
-		else:
+		elif not hold_state_on_direct_pass:
 			_plant_weight[side] = goal_c
 		return
 	if _locomotion_active:
@@ -761,7 +772,7 @@ func _update_plant(
 	if delta >= 0.0:
 		var alpha: float = 1.0 - exp(-PLANT_BLEND_RATE * maxf(delta, 0.0))
 		_plant_weight[side] = lerpf(_plant_weight[side], goal, alpha)
-	else:
+	elif not hold_state_on_direct_pass:
 		_plant_weight[side] = goal
 
 
@@ -773,7 +784,10 @@ func _step_update(side: int, anim_xz: Vector2, delta: float, leg_w: float) -> vo
 	if leg_w <= 0.0 or not stance_steps_enabled:
 		return
 	if _stepping[side]:
-		_step_t[side] = minf(_step_t[side] + maxf(delta, 0.0) / STEP_SEC, 1.0) if delta >= 0.0 else 1.0
+		if delta >= 0.0:
+			_step_t[side] = minf(_step_t[side] + delta / STEP_SEC, 1.0)
+		elif not hold_state_on_direct_pass:
+			_step_t[side] = 1.0
 		var s: float = smoothstep(0.0, 1.0, _step_t[side])
 		_plant_xz[side] = _step_from[side].lerp(anim_xz, s)
 		_step_lift[side] = sin(PI * _step_t[side]) * STEP_HEIGHT * leg_w
@@ -1079,7 +1093,7 @@ func _solve_leg(
 	if delta >= 0.0:
 		var alpha: float = 1.0 - exp(-FOOT_BLEND_RATE * maxf(delta, 0.0))
 		_foot_corr[side] = _foot_corr[side].slerp(q_goal, alpha).normalized()
-	else:
+	elif not hold_state_on_direct_pass:
 		_foot_corr[side] = q_goal
 	var corrected: Quaternion = (_foot_corr[side] * world_anim_q).normalized()
 	var planted_rot: Quaternion = (

@@ -157,3 +157,11 @@ The strict hand-fixture certification track (`docs/EQUIPMENT_INTERACTION.md`,
 C2t.x) is kept as a future track and is not a condition for this trial. The
 five-figure trial is a separate MVP decision (`docs/DECISION_LOG.md`, Basic
 Warrior MVP entry).
+
+## 9. Game integration (MVP, 2026-10-25)
+
+The owner accepted the demo as the MVP. Its behaviour runs in the game's unit
+path behind the dev override `EOM_BASIC_WARRIOR_MODELS` from one module shared
+with the demo (`docs/UNITS.md`, Basic Warrior MVP figures; `docs/DECISION_LOG.md`,
+2026-10-25 entry). It is still an MVP: the grip is not certified and D is not
+part of it.

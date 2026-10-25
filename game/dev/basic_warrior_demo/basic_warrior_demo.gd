@@ -1,4 +1,4 @@
-# Basic Warrior MVP demo (version basic-warrior-demo-v2).
+# Basic Warrior MVP demo (version basic-warrior-demo-v3).
 #
 # The Basic Warrior figures and two references stand in a row on a flat part of
 # the real reference map (the game's TerrainWorld and orbit camera) and repeat,
@@ -13,6 +13,9 @@
 #     palm-socket fallback of v1 is withdrawn (owner, 2026-10-25);
 #   * the game reference: generated_warrior_3d.glb through the game path
 #     (native Meshy clips, leg grounder, generated_warrior_equipment).
+# v3: the figures are set up by res://presentation/world/basic_warrior_visual.gd,
+# the same module the game's WorldUnitsView uses (env EOM_BASIC_WARRIOR_MODELS);
+# only the shared clock and the row layout are demo-specific.
 # Development/demo view only: no gameplay state, no provider calls. Everything
 # comes from res://artifacts/basic_warrior_v1/demo_manifest.json.
 #
@@ -28,16 +31,11 @@ const Grounder = preload("res://presentation/world/world_unit_leg_grounder.gd")
 const Sampler = preload("res://presentation/world/world_surface_sampler.gd")
 const GameEquipment = preload("res://presentation/world/generated_warrior_equipment.gd")
 const Composition = preload("res://assets/prototype/3d/units/generated_warrior/uthana_a2/uthana_a2_equipment_composition.gd")
-const MvpGrip = preload("res://dev/basic_warrior_demo/mvp_club_grip.gd")
-const WeaponNormalize = preload("res://presentation/world/one_handed_weapon_normalize.gd")
-const WeaponProfile = preload("res://presentation/world/one_handed_weapon_equipment_profile.gd")
-const CLUB_GLB := "res://assets/prototype/3d/equipment/wooden_club/wooden_club.glb"
+const BasicWarrior = preload("res://presentation/world/basic_warrior_visual.gd")
 
-const VERSION := "basic-warrior-demo-v2"
+const VERSION := "basic-warrior-demo-v3"
 const MANIFEST_PATH := "res://artifacts/basic_warrior_v1/demo_manifest.json"
 const NATIVE_DESCRIPTOR_PATH := "res://bin/eom_native.gdextension"
-const GAME_GLB := "res://assets/prototype/3d/units/generated_warrior/generated_warrior_3d.glb"
-const LIB_NAME := "bw"
 const MODEL_SCALE := 0.30
 const MODEL_FORWARD_CORRECTION_YAW := PI  # same convention as world_units_view
 const BLEND_SEC := 0.28  # game idle/attack blend (world_units_view)
@@ -48,7 +46,6 @@ var world = null
 var sampler = null
 var figures: Array = []
 var manifest: Dictionary = {}
-var lib: AnimationLibrary = null
 var swing_length := 3.167
 var idle_sec := 1.6
 var clock := 0.0
@@ -83,12 +80,11 @@ func _ready() -> void:
 		return
 	var anim: Dictionary = manifest.get("animation", {})
 	idle_sec = float(anim.get("idle_between_swings_sec", 1.6))
-	var lib_path := str(anim.get("library", ""))
-	if not ResourceLoader.exists(lib_path):
-		push_error("basic_warrior_demo: animation library missing: %s (bw_prepare.gd --extract-anim; no provider involved)" % lib_path)
+	var lib := BasicWarrior.library()
+	if lib == null:
+		push_error("basic_warrior_demo: animation library missing: %s (bw_prepare.gd --extract-anim; no provider involved)" % BasicWarrior.LIBRARY_PATH)
 		get_tree().quit(1)
 		return
-	lib = load(lib_path) as AnimationLibrary
 	swing_length = lib.get_animation("Left_Slash").length
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -211,7 +207,7 @@ func _build_row() -> void:
 	var place: Dictionary = manifest.get("placement", {})
 	var tile_arr: Array = place.get("row_centre_tile", [1, 13])
 	row_centre = world.tile_anchors.get(Vector2i(int(tile_arr[0]), int(tile_arr[1])), Vector3.ZERO)
-	ref_hip = _game_reference_height()
+	ref_hip = BasicWarrior.reference_hip_model() * MODEL_SCALE
 	ref_height = ref_hip * 1.9  # approximate full height, layout only
 	var entries: Array = []
 	for s in manifest.get("slots", []):
@@ -231,32 +227,6 @@ func _build_row() -> void:
 	await get_tree().process_frame
 	for f in figures:
 		_equip_and_ground(f)
-
-
-## The game warrior's world height at the game's ModelRoot scale (the height every
-## figure is normalised to; intended height variation is kept in the manifest).
-func _game_reference_height() -> float:
-	var holder := Node3D.new()
-	holder.scale = Vector3.ONE * MODEL_SCALE
-	add_child(holder)
-	var model := (load(GAME_GLB) as PackedScene).instantiate() as Node3D
-	holder.add_child(model)
-	var h := _hip_height(Native.find_skeleton(model))
-	holder.queue_free()
-	return h
-
-
-## Rest hip height above the lower ankle, in world units.
-func _hip_height(sk: Skeleton3D) -> float:
-	if sk == null:
-		return 0.0
-	var hips := sk.find_bone("Hips")
-	var lf := sk.find_bone("LeftFoot")
-	var rf := sk.find_bone("RightFoot")
-	if hips < 0 or lf < 0 or rf < 0:
-		return 0.0
-	var y := func(b: int) -> float: return (sk.global_transform * sk.get_bone_global_rest(b)).origin.y
-	return float(y.call(hips)) - minf(float(y.call(lf)), float(y.call(rf)))
 
 
 func _make_figure(e: Dictionary, pos: Vector3) -> Dictionary:
@@ -282,45 +252,33 @@ func _make_figure(e: Dictionary, pos: Vector3) -> Dictionary:
 	model_root.name = "ModelRoot"
 	model_root.scale = Vector3.ONE * MODEL_SCALE
 	unit_root.add_child(model_root)
-	var model := (load(rig) as PackedScene).instantiate() as Node3D
-	model_root.add_child(model)
-	var sk: Skeleton3D = Native.find_skeleton(model)
-	if sk == null or sk.find_bone("Hips") < 0:
-		model_root.queue_free()
-		return _mark_missing(f, "MISSLYCKAD", "riggen saknar humanoidskelett")
-	# Facing: the game rigs face +Z (world_units_view's convention-level yaw);
-	# retargeted rigs are turned by their own rest feet. No per-figure value.
-	if kind == "game_path":
-		unit_root.rotation.y = atan2(facing.x, facing.z) + PI
-		model.rotation.y = MODEL_FORWARD_CORRECTION_YAW
-	else:
-		var fwd: Vector3 = (model.global_transform.basis.inverse() * sk.global_transform.basis) * Native.measure_forward_xz(sk)
-		fwd.y = 0.0
-		if fwd.length_squared() > 1e-8:
-			model.rotation.y = atan2(facing.x, facing.z) - atan2(fwd.x, fwd.z)
-	# Height: normalise the rest hip height (hips above ankles, from the skeleton,
-	# so it is in rendered units on every rig family) to the game warrior's. The
-	# skinned-mesh AABB is not usable here: the Uthana meshes report bind units
-	# while their skeleton scales by 0.01. The model origin is the sole plane
-	# (both rig families are authored standing on it); the leg grounder owns
-	# contact from there.
-	var hh := _hip_height(sk)
-	if hh > 1e-6:
-		model_root.scale *= ref_hip / hh
-	model_root.global_position.y = pos.y
-	# Animation player with the shared clips (native clips for the game path).
+	# Every figure faces -Z under its ModelRoot like a game unit; the unit root
+	# turns the row toward the camera. The game reference is the game warrior GLB
+	# with the game's convention-level yaw and its native clips; every other rig
+	# comes from the shared Basic Warrior module (hip-height normalised, its own
+	# forward from the rest feet, the package clip library).
+	unit_root.rotation.y = atan2(facing.x, facing.z) + PI
+	var model: Node3D
+	var sk: Skeleton3D
 	var player: AnimationPlayer
 	if kind == "game_path":
+		model = (load(rig) as PackedScene).instantiate() as Node3D
+		model.rotation.y = MODEL_FORWARD_CORRECTION_YAW
+		sk = Native.find_skeleton(model)
 		player = Native.find_animation_player(model)
-		f["idle"] = "Idle_3"
-		f["swing"] = "Left_Slash"
 	else:
-		player = AnimationPlayer.new()
-		player.name = "DemoAnimationPlayer"
-		model.add_child(player)
-		player.add_animation_library(LIB_NAME, lib)
-		f["idle"] = LIB_NAME + "/Idle_3"
-		f["swing"] = LIB_NAME + "/Left_Slash"
+		var inst: Dictionary = BasicWarrior.instantiate(rig)
+		if not bool(inst.get("ok", false)):
+			model_root.queue_free()
+			return _mark_missing(f, "MISSLYCKAD", str(inst.get("reason", "riggen saknar humanoidskelett")))
+		model = inst["model"]
+		sk = inst["skeleton"]
+		player = inst["player"]
+	model_root.add_child(model)
+	model_root.global_position.y = pos.y
+	f["idle"] = "Idle_3"
+	f["swing"] = "Left_Slash"
+	f["rig"] = rig
 	f["player"] = player
 	f["skeleton"] = sk
 	f["model"] = model
@@ -339,25 +297,10 @@ func _equip_and_ground(f: Dictionary) -> void:
 	if f.get("player") == null:
 		return
 	var sk: Skeleton3D = f["skeleton"]
-	# Stand the skinned soles of the idle start pose on the ground (one sample of
-	# the existing sole sampler). Uthana rig origins are not at the soles.
-	# The model moves inside its ModelRoot, so ModelRoot stays on the ground as in
-	# the game and its origin is the sole plane the leg grounder works from.
-	var model: Node3D = f["model"]
-	var ground_y := float((f["pos"] as Vector3).y)
-	var ts := Time.get_ticks_msec()
-	print("basic_warrior_demo: step sole sample %s" % f["label"])
-	var c: Dictionary = Native.sample_sole_ground_contact(model, sk, f["player"], f["idle"], 1)
-	print("basic_warrior_demo: step sole sampled %s in %d ms" % [f["label"], Time.get_ticks_msec() - ts])
-	var sole_skel := 0.0
-	if bool(c.get("ok", false)):
-		model.global_position.y += ground_y - float(c["lowest_sole_y"])
-		var p: Vector3 = (f["root"] as Node3D).global_position
-		sole_skel = (sk.global_transform.affine_inverse() * Vector3(p.x, ground_y, p.z)).y
-	f["sole_skel"] = sole_skel
-	(f["player"] as AnimationPlayer).play(f["idle"])
-	(f["player"] as AnimationPlayer).seek(0.0, true)
-	sk.force_update_all_bone_transforms()
+	# Stand the skinned soles of the idle start pose on ModelRoot's origin plane,
+	# which stays on the ground as in the game (shared module, also for the
+	# references). Uthana rig origins are not at the soles.
+	f["sole_skel"] = BasicWarrior.ground_model(f["model"], sk, f["player"], f["model_root"], str(f["rig"]))
 	_equip(f, f["entry"], str(f["kind"]), f["root"], f["model"])
 	print("basic_warrior_demo: step equipped %s" % f["label"])
 	if _args.has("no-grounder"):
@@ -367,17 +310,13 @@ func _equip_and_ground(f: Dictionary) -> void:
 	var g = Grounder.new()
 	g.name = "LegGrounder"
 	sk.add_child(g)
-	g.set_rest_sole_height(float(f["sole_skel"]))
-	g.stance_steps_enabled = true
+	BasicWarrior.configure_grounder(g, float(f["sole_skel"]))
 	f["grounder_bound"] = g.setup(sampler, f["model_root"])
 	if f["grounder_bound"]:
 		f["grounder"] = g
 	else:
 		g.queue_free()
-	# The MVP grip reads the final hand pose, so it runs after the grounder.
-	var grip := sk.get_node_or_null("MvpClubGrip")
-	if grip != null:
-		sk.move_child(grip, -1)
+	BasicWarrior.place_grip_last(sk)
 	_validate(f)
 	_add_label(f, f["pos"])
 
@@ -408,65 +347,12 @@ func _equip(f: Dictionary, e: Dictionary, kind: String, unit_root: Node3D, model
 
 
 func _equip_mvp(f: Dictionary, unit_root: Node3D) -> void:
-	var sk: Skeleton3D = f["skeleton"]
-	var socket := Node3D.new()
-	socket.name = "MvpClubSocket"
-	unit_root.add_child(socket)
-	var club := (load(CLUB_GLB) as PackedScene).instantiate() as Node3D
-	club.name = "WoodenClub"
-	socket.add_child(club)
-	var analysis: Dictionary = WeaponNormalize.analyze(club, ref_height * WeaponProfile.TARGET_LENGTH_RATIO)
-	if not bool(analysis.get("ok", false)):
-		socket.queue_free()
-		f["grip"] = "MVP-grepp misslyckades: klubbnormalisering"
-		return
-	WeaponNormalize.apply_normalize(club, analysis)
-	var t0 := Time.get_ticks_msec()
-	var radius := _club_grip_radius(socket, float(analysis.get("target_length", 0.2)))
-	var t1 := Time.get_ticks_msec()
-	var grip = MvpGrip.new()
-	grip.name = "MvpClubGrip"
-	sk.add_child(grip)
-	var r: Dictionary = grip.bind(sk, socket, radius)
-	print("basic_warrior_demo: mvp grip %s radius %.4f (%d ms) bind %d ms" % [f["label"], radius, t1 - t0, Time.get_ticks_msec() - t1])
+	var r: Dictionary = BasicWarrior.attach_mvp_club(f["skeleton"], unit_root, ref_height)
 	f["grip_report"] = r
 	if bool(r.get("ok", false)):
 		f["grip"] = "MVP-grepp (ej certifierat)"
 	else:
-		grip.queue_free()
-		socket.queue_free()
 		f["grip"] = "MVP-grepp misslyckades: %s" % str(r.get("reason", "?"))
-
-
-## Median distance of the club's vertices around the grip point from the shaft
-## axis (+Y of the socket), within 10% of the club length.
-func _club_grip_radius(socket: Node3D, length: float) -> float:
-	var radii: Array[float] = []
-	var to_socket := socket.global_transform.affine_inverse()
-	for node in socket.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		var xf: Transform3D = to_socket * mi.global_transform
-		for s in mi.mesh.get_surface_count():
-			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
-			for v in verts:
-				var p: Vector3 = xf * v
-				if absf(p.y) < 0.1 * length:
-					radii.append(Vector2(p.x, p.z).length())
-	if radii.is_empty():
-		return 0.012 * length / 0.2
-	radii.sort()
-	return radii[radii.size() / 2]
-
-
-func _rest_extent(model: Node) -> AABB:
-	var box := AABB()
-	var first := true
-	for node in model.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		var b: AABB = mi.global_transform * mi.get_aabb()
-		box = b if first else box.merge(b)
-		first = false
-	return box
 
 
 func _ground_y(pos: Vector3) -> float:
@@ -540,7 +426,6 @@ func _process(delta: float) -> void:
 		_start_swing()
 	elif not want_swing and _swinging:
 		_start_idle(BLEND_SEC)
-	_update_plant_gate()
 
 
 func _start_swing() -> void:
@@ -566,17 +451,6 @@ func _start_idle(blend: float) -> void:
 			# Feet planted during the swing stay planted into Idle (the grounder
 			# releases a foot only while an animation lifts it).
 			f["grounder"].set_combat_support_grounding(false)
-
-
-var _plant_release_at := -1.0
-
-
-func _update_plant_gate() -> void:
-	if _plant_release_at >= 0.0 and clock >= _plant_release_at and not _swinging:
-		_plant_release_at = -1.0
-		for f in figures:
-			if f.get("grounder") != null:
-				f["grounder"].set_locomotion_active(false)
 
 
 func set_paused(value: bool) -> void:

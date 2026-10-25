@@ -1,0 +1,254 @@
+# Basic Warrior v1 MVP visual (basic-warrior-visual-v1): the one setup of the
+# rigged Basic Warrior v1 figures, shared by the Basic Warrior demo and the game's
+# WorldUnitsView (dev override, see ENV_FLAG). Presentation only: no stats, no
+# gameplay state, no provider access.
+#
+# What it reuses (one implementation each):
+#   * the rigs' humanoid retarget imports (bw_prepare.gd --write-rig-import) and the
+#     package clip library extracted from the A1 retargeted Meshy source, whose
+#     clip names equal the generated_warrior GLB names (identity remap);
+#   * the existing skinned-sole sampler (uthana_a1_native_import.gd) for the
+#     model's sole plane;
+#   * WorldUnitLegGrounder with the measured rest sole height and the opt-in
+#     procedural stance steps;
+#   * MvpClubGrip (presentation/world/basic_warrior_mvp_club_grip.gd), a LABELLED MVP grip,
+#     never a certificate: the strict hand-fixture ingest refused all four rigs and
+#     that refusal stays recorded per slot in the package manifest.
+#
+# The model node is normalised to the game warrior's rest hip height and turned to
+# the game's effective forward (-Z under ModelRoot), so the caller keeps its own
+# ModelRoot scale and yaw.
+extends RefCounted
+
+const Native = preload("res://assets/prototype/3d/units/generated_warrior/uthana_a1/uthana_a1_native_import.gd")
+const Grounder = preload("res://presentation/world/world_unit_leg_grounder.gd")
+const MvpGrip = preload("res://presentation/world/basic_warrior_mvp_club_grip.gd")
+const WeaponNormalize = preload("res://presentation/world/one_handed_weapon_normalize.gd")
+const WeaponProfile = preload("res://presentation/world/one_handed_weapon_equipment_profile.gd")
+
+const VERSION := "basic-warrior-visual-v1"
+## Dev override for WorldUnitsView. "1" cycles the rigged figures (A, B, C, E) by
+## unit id; a string of slot letters (e.g. "E" or "BE") cycles only those.
+const ENV_FLAG := "EOM_BASIC_WARRIOR_MODELS"
+const MANIFEST_PATH := "res://artifacts/basic_warrior_v1/demo_manifest.json"
+const LIBRARY_PATH := "res://artifacts/basic_warrior_v1/animation/bw_shared_swing_library.res"
+const GAME_GLB := "res://assets/prototype/3d/units/generated_warrior/generated_warrior_3d.glb"
+const CLUB_GLB := "res://assets/prototype/3d/equipment/wooden_club/wooden_club.glb"
+## The humanoid one-handed melee unit types (server role basic_melee) the dev
+## override may render with these figures. Every other type keeps its own model.
+const MELEE_HUMANOID_TYPES: Array[String] = ["warrior", "generated_warrior"]
+## The library's clip names are the generated_warrior GLB names, so the game's
+## remap for this type is the identity table.
+const CLIP_REMAP_TYPE := "generated_warrior"
+const IDLE_CLIP := "Idle_3"
+const LOOPING_CLIPS: Array[String] = ["Idle_3", "Walking", "Running"]
+const PLAYER_NAME := "BasicWarriorAnimationPlayer"
+const SOCKET_NAME := "MvpClubSocket"
+const GRIP_NAME := "MvpClubGrip"
+## Figure height per rest hip height (layout and club length; the demo's ratio).
+const HEIGHT_OF_HIP := 1.9
+
+static var _library: AnimationLibrary = null
+static var _ref_hip_model := -1.0
+static var _slots: Array = []
+static var _sole_y_by_rig := {}  # rig path -> model y offset under ModelRoot
+
+
+## Rig path per slot letter for the env value (empty when the override is off or
+## names no rigged slot).
+static func env_rig_paths() -> Array[String]:
+	var raw := OS.get_environment(ENV_FLAG).strip_edges().to_upper()
+	var out: Array[String] = []
+	if raw.is_empty() or raw == "0":
+		return out
+	for s in slots():
+		if raw == "1" or raw.contains(str(s["letter"])):
+			out.append(str(s["rig"]))
+	return out
+
+
+static func applies_to_type(type_id: String) -> bool:
+	return MELEE_HUMANOID_TYPES.has(type_id)
+
+
+## The package's rigged slots: [{letter, unit_id, rig, grip_blocker}], manifest order.
+static func slots() -> Array:
+	if not _slots.is_empty():
+		return _slots
+	if not FileAccess.file_exists(MANIFEST_PATH):
+		return _slots
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
+	if not parsed is Dictionary:
+		return _slots
+	for e in (parsed as Dictionary).get("slots", []):
+		var rig := str(e.get("rig", ""))
+		if e.has("failed_reason") or rig.is_empty() or not ResourceLoader.exists(rig):
+			continue
+		_slots.append({
+			"letter": str(e.get("label", "?")).substr(0, 1),
+			"unit_id": str(e.get("unit_id", "")),
+			"rig": rig,
+			"grip_blocker": str(e.get("grip_blocker", "")),
+		})
+	return _slots
+
+
+static func library() -> AnimationLibrary:
+	if _library == null and ResourceLoader.exists(LIBRARY_PATH):
+		_library = load(LIBRARY_PATH) as AnimationLibrary
+		if _library != null:
+			for clip in LOOPING_CLIPS:
+				if _library.has_animation(clip):
+					_library.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	return _library
+
+
+## The game warrior's rest hip height in its own model space (scale 1).
+static func reference_hip_model() -> float:
+	if _ref_hip_model < 0.0:
+		var model := (load(GAME_GLB) as PackedScene).instantiate() as Node3D
+		_ref_hip_model = hip_height_model(model, Native.find_skeleton(model))
+		model.free()
+	return _ref_hip_model
+
+
+## Rest hip height above the lower ankle in the model node's own space.
+static func hip_height_model(model: Node3D, sk: Skeleton3D) -> float:
+	if sk == null:
+		return 0.0
+	var hips := sk.find_bone("Hips")
+	var lf := sk.find_bone("LeftFoot")
+	var rf := sk.find_bone("RightFoot")
+	if hips < 0 or lf < 0 or rf < 0:
+		return 0.0
+	var to_model := _skeleton_in_model(model, sk)
+	var y := func(b: int) -> float: return (to_model * sk.get_bone_global_rest(b)).origin.y
+	return float(y.call(hips)) - minf(float(y.call(lf)), float(y.call(rf)))
+
+
+static func _skeleton_in_model(model: Node3D, sk: Skeleton3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var n: Node = sk
+	while n != null and n != model:
+		if n is Node3D:
+			xf = (n as Node3D).transform * xf
+		n = n.get_parent()
+	return xf
+
+
+## Instantiates one rig as an unparented model node: the clip library on its own
+## AnimationPlayer, scale normalised to the game warrior's hip height, facing -Z.
+## Returns {ok, model, skeleton, player} or {ok: false, reason}.
+static func instantiate(rig_path: String) -> Dictionary:
+	var lib := library()
+	if lib == null:
+		return {"ok": false, "reason": "clip library missing: %s" % LIBRARY_PATH}
+	var packed := load(rig_path) as PackedScene
+	if packed == null:
+		return {"ok": false, "reason": "rig missing: %s" % rig_path}
+	var model := packed.instantiate() as Node3D
+	var sk: Skeleton3D = Native.find_skeleton(model)
+	var hh := hip_height_model(model, sk)
+	if sk == null or hh <= 1e-6:
+		model.free()
+		return {"ok": false, "reason": "rig has no humanoid skeleton: %s" % rig_path}
+	var fwd: Vector3 = _skeleton_in_model(model, sk).basis * Native.measure_forward_xz(sk)
+	fwd.y = 0.0
+	model.scale = Vector3.ONE * (reference_hip_model() / hh)
+	if fwd.length_squared() > 1e-8:
+		model.rotation.y = PI - atan2(fwd.x, fwd.z)
+	var player := AnimationPlayer.new()
+	player.name = PLAYER_NAME
+	model.add_child(player)
+	player.add_animation_library("", lib)
+	return {"ok": true, "model": model, "skeleton": sk, "player": player}
+
+
+## In the tree, below `model_root`: stands the idle start pose's skinned soles on
+## ModelRoot's origin plane (cached per rig) and returns the sole plane height in
+## skeleton space for WorldUnitLegGrounder.set_rest_sole_height(). Afterwards the
+## player is back on the clip it had (from its start), or on Idle_3.
+static func ground_model(model: Node3D, sk: Skeleton3D, player: AnimationPlayer, model_root: Node3D, rig_path: String) -> float:
+	var had := str(player.assigned_animation)
+	if _sole_y_by_rig.has(rig_path):
+		model.position.y = float(_sole_y_by_rig[rig_path])
+	else:
+		var c: Dictionary = Native.sample_sole_ground_contact(model, sk, player, IDLE_CLIP, 1)
+		if bool(c.get("ok", false)):
+			var o := model_root.global_position
+			model.position.y -= model_root.to_local(Vector3(o.x, float(c["lowest_sole_y"]), o.z)).y
+		_sole_y_by_rig[rig_path] = model.position.y
+	player.play(had if not had.is_empty() else IDLE_CLIP)
+	player.seek(0.0, true)
+	sk.force_update_all_bone_transforms()
+	return (sk.global_transform.affine_inverse() * model_root.global_position).y
+
+
+## The grounder settings these figures use (before setup()): measured rest sole
+## height, stance steps, and blends/steps advanced by engine frames only.
+static func configure_grounder(grounder, rest_sole_height_skel: float) -> void:
+	grounder.set_rest_sole_height(rest_sole_height_skel)
+	grounder.stance_steps_enabled = true
+	grounder.hold_state_on_direct_pass = true
+
+
+## Builds the club socket under `holder` and binds the MVP grip on `sk`'s right
+## hand. Returns the grip report (mvp: true, certified: false). Call
+## place_grip_last() after every other modifier has been added.
+static func attach_mvp_club(sk: Skeleton3D, holder: Node3D, figure_height_world: float) -> Dictionary:
+	var socket := Node3D.new()
+	socket.name = SOCKET_NAME
+	holder.add_child(socket)
+	var club := (load(CLUB_GLB) as PackedScene).instantiate() as Node3D
+	club.name = "WoodenClub"
+	socket.add_child(club)
+	var analysis: Dictionary = WeaponNormalize.analyze(club, figure_height_world * WeaponProfile.TARGET_LENGTH_RATIO)
+	if not bool(analysis.get("ok", false)):
+		socket.queue_free()
+		return {"ok": false, "mvp": true, "certified": false, "reason": "club normalisation failed"}
+	WeaponNormalize.apply_normalize(club, analysis)
+	var length := float(analysis.get("target_length", 0.2))
+	socket.set_meta("club_length", length)
+	var grip = MvpGrip.new()
+	grip.name = GRIP_NAME
+	sk.add_child(grip)
+	var r: Dictionary = grip.bind(sk, socket, club_grip_radius(socket, length))
+	if not bool(r.get("ok", false)):
+		grip.queue_free()
+		socket.queue_free()
+	return r
+
+
+## The MVP grip reads the final hand pose, so it must run after the grounder.
+static func place_grip_last(sk: Skeleton3D) -> void:
+	var grip := sk.get_node_or_null(GRIP_NAME)
+	if grip != null:
+		sk.move_child(grip, -1)
+
+
+## Median distance of the club's vertices around the grip point from the shaft
+## axis (+Y of the socket), within 10% of the club length.
+static func club_grip_radius(socket: Node3D, length: float) -> float:
+	var radii: Array[float] = []
+	var to_socket := socket.global_transform.affine_inverse()
+	for node in socket.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var xf: Transform3D = to_socket * mi.global_transform
+		for s in mi.mesh.get_surface_count():
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+			for v in verts:
+				var p: Vector3 = xf * v
+				if absf(p.y) < 0.1 * length:
+					radii.append(Vector2(p.x, p.z).length())
+	if radii.is_empty():
+		return 0.012 * length / 0.2
+	radii.sort()
+	return radii[radii.size() / 2]
+
+
+## World position of the club head (socket +Y at the normalised length), or INF.
+static func club_head_world(unit_root: Node3D) -> Vector3:
+	var socket := unit_root.get_node_or_null(SOCKET_NAME) as Node3D
+	if socket == null:
+		return Vector3.INF
+	return socket.global_transform * Vector3(0.0, float(socket.get_meta("club_length", 0.0)), 0.0)

@@ -168,6 +168,9 @@ static func sync_units_view(units_view) -> void:
 		var unit_id: int = int(unit_id_variant)
 		if str(units_view.type_id_for_unit(unit_id)) != TYPE_ID:
 			continue
+		# Basic Warrior dev override: the figure carries its own MVP club grip.
+		if units_view.has_method("basic_warrior_info") and not units_view.basic_warrior_info(unit_id).is_empty():
+			continue
 		var root: Node3D = units_view.root_for_unit(unit_id) as Node3D
 		ensure_on_unit_root(root, TYPE_ID)
 
