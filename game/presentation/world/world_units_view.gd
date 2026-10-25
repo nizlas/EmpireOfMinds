@@ -295,6 +295,14 @@ static func locomotion_translation_speed() -> float:
 	return LOCOMOTION_SPEED_UNITS_PER_SEC * LOCOMOTION_TRANSLATION_SPEED_SCALE
 
 
+# Visual glide speed for one unit: Basic Warrior figures walk at the shared
+# WALK_TEMPO_FACTOR of it (presentation timing only; never gameplay).
+func _translation_speed_for_unit(unit_id: int) -> float:
+	if _basic_warrior_by_unit_id.has(unit_id):
+		return locomotion_translation_speed() * BasicWarriorVisualScript.WALK_TEMPO_FACTOR
+	return locomotion_translation_speed()
+
+
 func _process(delta: float) -> void:
 	# Public advance_* helpers also step facing for headless tests; the
 	# engine path advances facing once here to avoid double-speed turns.
@@ -511,7 +519,7 @@ func _finish_basic_warrior(
 	BasicWarriorVisualScript.place_grip_last(skeleton)
 	_basic_warrior_by_unit_id[unit_id]["grip"] = grip
 	_basic_warrior_by_unit_id[unit_id]["walk_speed"] = BasicWarriorVisualScript.walk_speed_scale(
-		skeleton, bw["player"], rig, locomotion_translation_speed()
+		skeleton, bw["player"], rig, _translation_speed_for_unit(unit_id)
 	)
 	# Dev test label: which generated outcome (A-E) this unit shows.
 	var letter := BasicWarriorVisualScript.letter_for_rig(rig)
@@ -716,7 +724,7 @@ func _begin_locomotion(unit_id: int, from_pos: Vector3, to_anchor: Vector3) -> v
 		"end": to_anchor,
 		"dir": dir,
 		"elapsed": 0.0,
-		"duration": maxf(dist / locomotion_translation_speed(), LOCOMOTION_MIN_DURATION_SEC),
+		"duration": maxf(dist / _translation_speed_for_unit(unit_id), LOCOMOTION_MIN_DURATION_SEC),
 	}
 	# Visual stays where it was: root moved to the anchor, offset compensates.
 	model_root.position = from_pos - to_anchor
@@ -1348,7 +1356,7 @@ func _make_combat_travel(unit_id: int, from_pos: Vector3, to_pos: Vector3) -> Di
 		"end": to_pos,
 		"dir": dir,
 		"elapsed": 0.0,
-		"duration": maxf(dist / locomotion_translation_speed(), LOCOMOTION_MIN_DURATION_SEC) if dist > 0.0001 else 0.0,
+		"duration": maxf(dist / _translation_speed_for_unit(unit_id), LOCOMOTION_MIN_DURATION_SEC) if dist > 0.0001 else 0.0,
 	}
 
 

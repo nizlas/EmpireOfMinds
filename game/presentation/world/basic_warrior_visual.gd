@@ -51,6 +51,11 @@ const LOOPING_CLIPS: Array[String] = ["Idle_3", "Walking", "Running"]
 const PLAYER_NAME := "BasicWarriorAnimationPlayer"
 const SOCKET_NAME := "MvpClubSocket"
 const GRIP_NAME := "MvpClubGrip"
+## Walk tempo for these figures (owner, 2026-10-25): the visual glide between
+## tiles runs at this factor of the game's translation speed, and the Walking
+## cadence is matched to that slower glide (walk_speed_scale). Presentation only:
+## movement points, range, route, final position and server rules are unchanged.
+const WALK_TEMPO_FACTOR := 0.8
 ## Figure height per rest hip height (layout and club length; the demo's ratio).
 const HEIGHT_OF_HIP := 1.9
 
