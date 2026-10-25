@@ -1,0 +1,208 @@
+{
+  "version": "basic-warrior-v2-provenance-v1",
+  "created_on": "2026-10-25",
+  "package": "basic-warrior-package-v2",
+  "reuses_from_v1": {
+    "definitions": "game/artifacts/basic_warrior_v1/definitions/",
+    "images": "game/artifacts/basic_warrior_v1/images/",
+    "prompts": "game/artifacts/basic_warrior_v1/prompts/"
+  },
+  "review_mandate": "Routine technical intermediate reviews of this batch were done by the agent under the owner's 2026-10-25 mandate; no human review of these models is recorded.",
+  "units": {
+    "A": {
+      "unit_id": "bw_v1_a_river_valley_militia",
+      "image": {
+        "path": "game/artifacts/basic_warrior_v1/images/bw_v1_a_river_valley_militia__image.png",
+        "sha256": "252ec0fd735d96308b52756309180b94e3f9b41911f25aa2d459fb5c80b1150b"
+      },
+      "mesh": {
+        "job_id": "meshy_character_3d_a1_b2a3a036c830",
+        "provider_task_id": "01a17368-a4e1-76a1-ac95-17eb8202ed12",
+        "provider_model_version": "meshy-t2.5",
+        "request_parameters": {
+          "ai_model": "meshy-t2.5",
+          "enable_pbr": false,
+          "model_type": "smart-topology",
+          "multi_view_thumbnails": true,
+          "origin_at": "bottom",
+          "pose_mode": "a-pose",
+          "should_texture": true,
+          "target_formats": [
+            "glb"
+          ],
+          "target_polycount": 6000,
+          "texture_resolution": "2k",
+          "topology": "triangle"
+        },
+        "reported_credits": 15,
+        "glb_sha256": "165a7113d13530507947088909ac931dedde09cefeaf3cf0c5dd71e433aa2b6b",
+        "triangles": 5567,
+        "requested_triangles": 6000
+      },
+      "rig": {
+        "job_id": "uthana_humanoid_autorig_a1_1bf63abfcc32",
+        "provider_task_id": "cpP5oYd9PKwU",
+        "glb": "rigs/bw_v1_a_river_valley_militia.glb",
+        "glb_sha256": "e1617831dac34dbbc546d5e1fde440495fcd679d4a8b2dbf40f80d28fa0a9ee5",
+        "triangles": 5567,
+        "include_fingers": true
+      }
+    },
+    "B": {
+      "unit_id": "bw_v1_b_forest_hunter_warrior",
+      "image": {
+        "path": "game/artifacts/basic_warrior_v1/images/bw_v1_b_forest_hunter_warrior__image.png",
+        "sha256": "f2adc76ff1326aab8497af6bb1c34875cb6db79d1846a2eb873705eb1d3bae0d"
+      },
+      "mesh": {
+        "job_id": "meshy_character_3d_a1_0e1112aa66e5",
+        "provider_task_id": "01a17368-c527-73d5-b10a-e89335f84a10",
+        "provider_model_version": "meshy-t2.5",
+        "request_parameters": {
+          "ai_model": "meshy-t2.5",
+          "enable_pbr": false,
+          "model_type": "smart-topology",
+          "multi_view_thumbnails": true,
+          "origin_at": "bottom",
+          "pose_mode": "a-pose",
+          "should_texture": true,
+          "target_formats": [
+            "glb"
+          ],
+          "target_polycount": 6000,
+          "texture_resolution": "2k",
+          "topology": "triangle"
+        },
+        "reported_credits": 15,
+        "glb_sha256": "1b7f54cf859ff9b62c4659adb92f3d71888b5b6e23f86eaeb11109a41fe7e450",
+        "triangles": 6030,
+        "requested_triangles": 6000
+      },
+      "rig": {
+        "job_id": "uthana_humanoid_autorig_a1_04c0072c4ff6",
+        "provider_task_id": "cYFGrhyAfSeP",
+        "glb": "rigs/bw_v1_b_forest_hunter_warrior.glb",
+        "glb_sha256": "3059b58356e849cdafa275402bc851af82e596e7fea2bbbef91eb0512ffa6157",
+        "triangles": 6030,
+        "include_fingers": true
+      }
+    },
+    "C": {
+      "unit_id": "bw_v1_c_highland_village_guard",
+      "image": {
+        "path": "game/artifacts/basic_warrior_v1/images/bw_v1_c_highland_village_guard__image.png",
+        "sha256": "8cc891c5d9dff68e0c9b32aba3272bd826724241f879c89b7d4cb9948ccc7a39"
+      },
+      "mesh": {
+        "job_id": "meshy_character_3d_a1_9ae28a5397c8",
+        "provider_task_id": "01a17368-d13f-7628-bedb-ed71d7ab8f65",
+        "provider_model_version": "meshy-t2.5",
+        "request_parameters": {
+          "ai_model": "meshy-t2.5",
+          "enable_pbr": false,
+          "model_type": "smart-topology",
+          "multi_view_thumbnails": true,
+          "origin_at": "bottom",
+          "pose_mode": "a-pose",
+          "should_texture": true,
+          "target_formats": [
+            "glb"
+          ],
+          "target_polycount": 6000,
+          "texture_resolution": "2k",
+          "topology": "triangle"
+        },
+        "reported_credits": 15,
+        "glb_sha256": "17bb68149f730f218ddb578d0e8cfc6d75e70c3d634ca0a118dd183ef2df165e",
+        "triangles": 6318,
+        "requested_triangles": 6000
+      },
+      "rig": {
+        "job_id": "uthana_humanoid_autorig_a1_2631cce7de2b",
+        "provider_task_id": "csXm1oUSxQxg",
+        "glb": "rigs/bw_v1_c_highland_village_guard.glb",
+        "glb_sha256": "210e268da34c88f0b264f35e4fdfcc9234050876d879d27e85cfeb0b5c8941c9",
+        "triangles": 6318,
+        "include_fingers": true
+      }
+    },
+    "D": {
+      "unit_id": "bw_v1_d_dry_plains_wanderer",
+      "image": {
+        "path": "game/artifacts/basic_warrior_v1/images/bw_v1_d_dry_plains_wanderer__image.png",
+        "sha256": "f3b45b746c074d541074c0dd97694aa179ade70f7dd95c852253c6b4e6f0d457"
+      },
+      "mesh": {
+        "job_id": "meshy_character_3d_a1_a244975406f6",
+        "provider_task_id": "01a17368-de28-70b6-860f-1e065114bd5a",
+        "provider_model_version": "meshy-t2.5",
+        "request_parameters": {
+          "ai_model": "meshy-t2.5",
+          "enable_pbr": false,
+          "model_type": "smart-topology",
+          "multi_view_thumbnails": true,
+          "origin_at": "bottom",
+          "pose_mode": "a-pose",
+          "should_texture": true,
+          "target_formats": [
+            "glb"
+          ],
+          "target_polycount": 6000,
+          "texture_resolution": "2k",
+          "topology": "triangle"
+        },
+        "reported_credits": 15,
+        "glb_sha256": "d8786559bed99a2f8dce028a5a490c995c3073c27039b399fe7c5f516d9927ba",
+        "triangles": 5861,
+        "requested_triangles": 6000
+      },
+      "rig": {
+        "job_id": "uthana_humanoid_autorig_a1_16055d9bc4a7",
+        "provider_task_id": "cLam3UF3pZKh",
+        "glb": "rigs/bw_v1_d_dry_plains_wanderer.glb",
+        "glb_sha256": "2aa0df9b2b476a86db6f4ca089828599e089bbea9077e6ef6168106d4b7faeb8",
+        "triangles": 5861,
+        "include_fingers": true
+      }
+    },
+    "E": {
+      "unit_id": "bw_v1_e_coastal_work_warrior",
+      "image": {
+        "path": "game/artifacts/basic_warrior_v1/images/bw_v1_e_coastal_work_warrior__image.png",
+        "sha256": "ae9b569f1be78450fd50e80c63b03fb82298e16a498be5d75a9e7c3e4845c146"
+      },
+      "mesh": {
+        "job_id": "meshy_character_3d_a1_145f614f5701",
+        "provider_task_id": "01a17368-e992-714d-ae89-3185c250e883",
+        "provider_model_version": "meshy-t2.5",
+        "request_parameters": {
+          "ai_model": "meshy-t2.5",
+          "enable_pbr": false,
+          "model_type": "smart-topology",
+          "multi_view_thumbnails": true,
+          "origin_at": "bottom",
+          "pose_mode": "a-pose",
+          "should_texture": true,
+          "target_formats": [
+            "glb"
+          ],
+          "target_polycount": 6000,
+          "texture_resolution": "2k",
+          "topology": "triangle"
+        },
+        "reported_credits": 15,
+        "glb_sha256": "ca6e8adf3f451eb13b56dfd161cd8aee12ac061322710f8718f43e9637d52b88",
+        "triangles": 6318,
+        "requested_triangles": 6000
+      },
+      "rig": {
+        "job_id": "uthana_humanoid_autorig_a1_3535d6f83226",
+        "provider_task_id": "cbqt1AYry5eV",
+        "glb": "rigs/bw_v1_e_coastal_work_warrior.glb",
+        "glb_sha256": "b98d1125f510b8b97b0d4c955f77a0e4828e8946d315fa38b5fd6e4c2c6ea2c8",
+        "triangles": 6318,
+        "include_fingers": true
+      }
+    }
+  }
+}

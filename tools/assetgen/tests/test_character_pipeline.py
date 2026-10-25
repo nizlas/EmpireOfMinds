@@ -18,6 +18,7 @@ from tools.assetgen import cli, command_risk
 from tools.assetgen.capability import OperationClass
 from tools.assetgen.character_pipeline import (
     CHARACTER_3D_PARAMETERS,
+    CHARACTER_3D_SMART_TOPOLOGY_OVERRIDES,
     CHARACTER_IMAGE_PARAMETERS,
     CHARACTER_IMAGE_VISUAL_CHECKS,
     build_character_3d_request,
@@ -356,3 +357,93 @@ def test_text_to_image_lifecycle_against_a_fake_transport(monkeypatch, tmp_path,
     assert (tmp_path / final.outputs[0].relative_path).is_file()
     assert final.visual_status == "PENDING_USER_REVIEW"
     assert CHARACTER_3D_PARAMETERS["save_pre_remeshed_model"] is True
+
+
+# ------------------------------------------------- Smart Topology (Basic Warrior v2)
+
+SMART_6K = {**CHARACTER_3D_SMART_TOPOLOGY_OVERRIDES, "ai_model": "meshy-t2.5", "target_polycount": 6000}
+
+
+def test_smart_topology_body_carries_the_locked_settings_and_no_remesh_fields(reference_png):
+    adapter = meshy_adapter()
+    request = build_character_3d_request(provider="meshy", image_path=reference_png, parameters=SMART_6K)
+    adapter.validate_request(request)
+    described = adapter.describe_submission(request)
+    body = described["body"]
+    assert body["model_type"] == "smart-topology"
+    assert body["ai_model"] == "meshy-t2.5"
+    assert body["target_polycount"] == 6000
+    assert body["topology"] == "triangle"
+    assert body["texture_resolution"] == "2k" and body["should_texture"] is True
+    assert body["pose_mode"] == "a-pose"
+    for absent in ("should_remesh", "save_pre_remeshed_model", "decimation_mode", "image_enhancement", "remove_lighting"):
+        assert absent not in body
+    assert described["estimated_credits"] == 15
+    assert request.model_version == "meshy-t2.5"
+
+
+@pytest.mark.parametrize(
+    "change, fragment",
+    [
+        ({"ai_model": "latest"}, "explicit ai_model"),
+        ({"ai_model": "meshy-6"}, "explicit ai_model"),
+        ({"target_polycount": 31000}, "outside the documented meshy-t2.5 range"),
+        ({"target_polycount": None}, "explicit target_polycount"),
+        ({"topology": "quad"}, "only topology triangle"),
+        ({"should_remesh": True}, "should_remesh"),
+        ({"save_pre_remeshed_model": True}, "save_pre_remeshed_model"),
+        ({"remove_lighting": True}, "remove_lighting"),
+    ],
+)
+def test_smart_topology_refuses_a_silent_substitution_before_spending(reference_png, change, fragment):
+    adapter = meshy_adapter()
+    params = dict(SMART_6K)
+    params.update(change)
+    request = build_character_3d_request(provider="meshy", image_path=reference_png, parameters=params)
+    with pytest.raises(ProviderError) as info:
+        adapter.validate_request(request)
+    assert info.value.kind == ErrorKind.INVALID_REQUEST
+    assert fragment in str(info.value)
+
+
+def test_smart_topology_models_are_refused_without_the_model_type(reference_png):
+    request = build_character_3d_request(provider="meshy", image_path=reference_png, parameters={"ai_model": "meshy-t2.5"})
+    with pytest.raises(ProviderError):
+        meshy_adapter().validate_request(request)
+
+
+def test_cli_smart_topology_plan_binds_the_settings(monkeypatch, capsys, reference_png):
+    transport = CountingTransport()
+    monkeypatch.setattr(cli, "UrllibTransport", lambda: transport)
+    argv = ["character-3d", "--image", str(reference_png), "--model-type", "smart-topology",
+            "--ai-model", "meshy-t2.5", "--target-polycount", "6000", "--confirm-visual-review"]
+    code, payload = cli_run(argv, capsys)
+    assert code == 0
+    plan = payload["provider_plan"]
+    assert plan["executable"] is True
+    params = plan["operation_parameters"]
+    assert params["model_type"] == "smart-topology" and params["ai_model"] == "meshy-t2.5"
+    assert params["target_polycount"] == 6000 and "should_remesh" not in params
+    _, standard = cli_run(["character-3d", "--image", str(reference_png), "--confirm-visual-review"], capsys)
+    assert standard["provider_plan"][PLAN_DIGEST_KEY] != plan[PLAN_DIGEST_KEY]
+    assert transport.sent == []
+
+
+def test_smart_topology_serialized_request_reaches_the_wire(monkeypatch, tmp_path, reference_png):
+    monkeypatch.setenv("MESHY_API_KEY", FAKE_MESHY_KEY)
+    monkeypatch.setenv("MESHY_API_BASE", MESHY_BASE)
+    transport = FakeTransport()
+    transport.prime("POST", I23D_ENDPOINT, json_response(202, {"result": "task-st-1"}))
+    store = JobStore.create(repo_root=tmp_path, artifact_root=tmp_path / "artifacts")
+    adapter = build_provider("meshy", transport=transport, retry_policy=RetryPolicy(max_attempts=1, base_delay_s=0.0, max_delay_s=0.0), require_credential=False)
+    orch = JobOrchestrator(store=store, provider_factory=lambda _n: adapter, authorization=granted_authorization(), sleep=lambda _s: None)
+    request = build_character_3d_request(provider="meshy", image_path=reference_png, parameters=SMART_6K)
+    manifest = submit_authorized(orch, request)
+    assert manifest.provider_task_id == "task-st-1"
+    assert manifest.provider_model_version == "meshy-t2.5"
+    sent = json.loads(transport.calls[0].body.decode("utf-8"))
+    assert sent["model_type"] == "smart-topology" and sent["ai_model"] == "meshy-t2.5"
+    assert sent["target_polycount"] == 6000 and sent["topology"] == "triangle"
+    assert sent["texture_resolution"] == "2k" and sent["pose_mode"] == "a-pose"
+    assert sent["image_url"].startswith("data:image/png;base64,")
+    assert "should_remesh" not in sent and "save_pre_remeshed_model" not in sent

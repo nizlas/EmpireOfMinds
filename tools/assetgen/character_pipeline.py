@@ -59,6 +59,16 @@ CHARACTER_3D_PARAMETERS: dict = {
     "multi_view_thumbnails": True,
 }
 
+#: Overrides that turn the reconstruction into Meshy Smart Topology (Basic Warrior
+#: v2, 2026-10-25). The remesh-only fields are removed, not sent: Smart Topology
+#: ignores them, and the adapter refuses them so no request suggests an effect it
+#: cannot have. The model version and polycount are given explicitly by the caller.
+CHARACTER_3D_SMART_TOPOLOGY_OVERRIDES: dict = {
+    "model_type": "smart-topology",
+    "should_remesh": None,
+    "save_pre_remeshed_model": None,
+}
+
 #: What only an eye can verify on the generated image before the paid 3D step.
 CHARACTER_IMAGE_VISUAL_CHECKS: tuple[str, ...] = (
     "one full-body humanoid, front view, nothing cropped",

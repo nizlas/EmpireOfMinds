@@ -34,7 +34,6 @@ const Composition = preload("res://assets/prototype/3d/units/generated_warrior/u
 const BasicWarrior = preload("res://presentation/world/basic_warrior_visual.gd")
 
 const VERSION := "basic-warrior-demo-v3"
-const MANIFEST_PATH := "res://artifacts/basic_warrior_v1/demo_manifest.json"
 const NATIVE_DESCRIPTOR_PATH := "res://bin/eom_native.gdextension"
 const MODEL_SCALE := 0.30
 const MODEL_FORWARD_CORRECTION_YAW := PI  # same convention as world_units_view
@@ -46,6 +45,8 @@ var world = null
 var sampler = null
 var figures: Array = []
 var manifest: Dictionary = {}
+## Package manifest; basic_warrior_demo_v2.tscn points it at the Smart Topology re-run.
+@export var manifest_path := "res://artifacts/basic_warrior_v1/demo_manifest.json"
 var swing_length := 3.167
 var idle_sec := 1.6
 var clock := 0.0
@@ -67,7 +68,7 @@ func _ready() -> void:
 			_args[a.substr(2).get_slice("=", 0)] = a.get_slice("=", 1) if "=" in a else "1"
 	manifest = _load_manifest()
 	if manifest.is_empty():
-		push_error("basic_warrior_demo: manifest missing or invalid: %s" % MANIFEST_PATH)
+		push_error("basic_warrior_demo: manifest missing or invalid: %s" % manifest_path)
 		get_tree().quit(1)
 		return
 	world = TerrainWorldScript.new()
@@ -192,9 +193,9 @@ func _trace_sample(f: Dictionary, sk: Skeleton3D) -> void:
 
 
 func _load_manifest() -> Dictionary:
-	if not FileAccess.file_exists(MANIFEST_PATH):
+	if not FileAccess.file_exists(manifest_path):
 		return {}
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
+	var parsed = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
 	return parsed if parsed is Dictionary else {}
 
 
@@ -212,8 +213,10 @@ func _build_row() -> void:
 	var entries: Array = []
 	for s in manifest.get("slots", []):
 		entries.append(s)
-	for r in manifest.get("references", []):
-		entries.append(r)
+	# --no-references (verification runs): the hidden references are not built.
+	if not _args.has("no-references"):
+		for r in manifest.get("references", []):
+			entries.append(r)
 	var spacing: float = float(place.get("spacing_heights", 1.2)) * ref_height
 	# The five slots are centred on the row; the references stand beyond the
 	# end and are hidden by default (G toggles them).
@@ -227,6 +230,8 @@ func _build_row() -> void:
 	await get_tree().process_frame
 	for f in figures:
 		_equip_and_ground(f)
+	# Equipping forces its own meshes visible; re-apply the reference state.
+	_set_references_visible(references_visible)
 
 
 func _make_figure(e: Dictionary, pos: Vector3) -> Dictionary:
@@ -276,6 +281,7 @@ func _make_figure(e: Dictionary, pos: Vector3) -> Dictionary:
 		player = inst["player"]
 	model_root.add_child(model)
 	model_root.global_position.y = pos.y
+	f["triangles"] = _triangle_count(model)
 	f["idle"] = "Idle_3"
 	f["swing"] = "Left_Slash"
 	f["rig"] = rig
@@ -355,6 +361,23 @@ func _equip_mvp(f: Dictionary, unit_root: Node3D) -> void:
 		f["grip"] = "MVP-grepp misslyckades: %s" % str(r.get("reason", "?"))
 
 
+## Rendered triangles over every mesh part of the loaded model (diagnostic label).
+func _triangle_count(model: Node) -> int:
+	var n := 0
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (node as MeshInstance3D).mesh
+		if mesh == null:
+			continue
+		for s in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(s)
+			var idx = arrays[Mesh.ARRAY_INDEX]
+			if idx != null and idx.size() > 0:
+				n += idx.size() / 3
+			else:
+				n += (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	return n
+
+
 func _ground_y(pos: Vector3) -> float:
 	var q := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 50.0, pos + Vector3.DOWN * 50.0)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -402,6 +425,8 @@ func _add_label(f: Dictionary, pos: Vector3) -> void:
 		var g := str(f["grip"]).get_slice(" (", 0)
 		lines.append(g.get_slice(": ", 0))
 		lines.append(g.get_slice(": ", 1))
+	if f.has("triangles"):
+		lines.append("%d trianglar" % int(f["triangles"]))
 	label.text = "\n".join(lines)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
@@ -468,7 +493,13 @@ func _set_references_visible(v: bool) -> void:
 	references_visible = v
 	for f in figures:
 		if str(f.get("kind", "")) in ["a2_certified", "game_path"]:
-			(f["root"] as Node3D).visible = v
+			var r := f["root"] as Node3D
+			r.visible = v
+			# Equipment hangs below plain Node controllers, which do not pass
+			# Node3D visibility down: hide those branches too.
+			for n in r.find_children("*", "Node3D", true, false):
+				if not n.get_parent() is Node3D:
+					(n as Node3D).visible = v
 
 
 func restart_phase() -> void:
@@ -539,7 +570,7 @@ func _update_hud() -> void:
 			if str(f.get("grip", "")).begins_with("A2 certifierat"):
 				n_grip += 1
 	_hud.text = (
-		"Basic Warrior MVP-demo   %d av 5 genererade, %d med certifierat grepp   %s\n" % [n_gen, n_grip, "PAUS" if paused else ""]
+		"Basic Warrior MVP-demo (%s)   %d av 5 genererade, %d med certifierat grepp   %s\n" % [str(manifest.get("package_version", "?")), n_gen, n_grip, "PAUS" if paused else ""]
 		+ "Vänsterdrag: orbitera   Mittendrag eller Shift+drag: panorera   Hjul: zoom\n"
 		+ "A/D: längs raden   R: hela raden   Mellanslag: paus   Backsteg: omstart av cykeln   G: visa/dölj referenser"
 	)
@@ -552,7 +583,7 @@ func _screenshot_after(seconds: float, path: String) -> void:
 	if _args.has("focus"):
 		for f in figures:
 			if str(f["label"]).begins_with(str(_args["focus"])):
-				cam.target = (f["root"] as Node3D).global_position + Vector3.UP * ref_height * (0.15 if _args.has("feet") else 0.0)
+				cam.target = (f["root"] as Node3D).global_position + Vector3.UP * ref_height * float(_args.get("target_up", "0.15" if _args.has("feet") else "0.0"))
 	if _args.has("distance"):
 		cam.distance *= float(_args["distance"])
 	if _args.has("yaw"):

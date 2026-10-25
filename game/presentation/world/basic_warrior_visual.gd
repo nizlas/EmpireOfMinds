@@ -100,7 +100,23 @@ static func library() -> AnimationLibrary:
 			for clip in LOOPING_CLIPS:
 				if _library.has_animation(clip):
 					_library.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+			_drop_hips_position_tracks(_library)
 	return _library
+
+
+## The clips' Hips position track never moves a figure: ModelRoot and the leg
+## grounder own its place. The retarget import scales that track by a motion_scale
+## it derives from where each provider rig put its origin: 0 for rigs rooted at the
+## hips (every v1 figure, so the track had no effect there), 1 for rigs rooted at
+## the feet (v2 C and D), where it lifted the animated pelvis a hip height above the
+## rest pose the grounder measures from and sank the figure to its knees. Dropping
+## the track gives every rig the accepted v1 behaviour.
+static func _drop_hips_position_tracks(lib: AnimationLibrary) -> void:
+	for clip in lib.get_animation_list():
+		var anim := lib.get_animation(clip)
+		for t in range(anim.get_track_count() - 1, -1, -1):
+			if anim.track_get_type(t) == Animation.TYPE_POSITION_3D and str(anim.track_get_path(t)).ends_with(":Hips"):
+				anim.remove_track(t)
 
 
 ## The game warrior's rest hip height in its own model space (scale 1).

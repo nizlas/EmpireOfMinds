@@ -39,6 +39,7 @@ from .manifest import JobStatus
 from .orchestrator import JobOrchestrator, LiveCallNotAuthorized, provider_factory_for
 from .paid_executor import PaidSubmission, execute_paid_submission
 from .character_pipeline import (
+    CHARACTER_3D_SMART_TOPOLOGY_OVERRIDES,
     build_character_3d_request,
     build_character_image_request,
     preflight_character_image,
@@ -797,6 +798,10 @@ def _character_image_overrides(args) -> dict:
 
 def _character_3d_overrides(args) -> dict:
     overrides: dict = {}
+    if getattr(args, "model_type", None) == "smart-topology":
+        overrides.update(CHARACTER_3D_SMART_TOPOLOGY_OVERRIDES)
+    if getattr(args, "ai_model", None):
+        overrides["ai_model"] = str(args.ai_model)
     pose = getattr(args, "pose_mode", None)
     if pose:
         overrides["pose_mode"] = None if pose == "none" else str(pose)
@@ -1057,6 +1062,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="a-pose (default), t-pose, or none to omit the field",
     )
     character_3d.add_argument("--target-polycount", type=int, help="remesh target; default 30000")
+    character_3d.add_argument(
+        "--model-type",
+        choices=["standard", "smart-topology"],
+        help="smart-topology drops the remesh fields; give --ai-model and --target-polycount explicitly",
+    )
+    character_3d.add_argument("--ai-model", help="explicit 3D model version, e.g. meshy-t2.5")
     character_3d.add_argument(
         "--confirm-visual-review",
         action="store_true",

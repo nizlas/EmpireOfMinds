@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://dev/basic_warrior_demo/basic_warrior_demo.gd" id="1_bw_demo"]
+
+[node name="BasicWarriorDemoV2" type="Node3D"]
+script = ExtResource("1_bw_demo")
+manifest_path = "res://artifacts/basic_warrior_v2/demo_manifest.json"

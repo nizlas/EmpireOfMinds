@@ -1,0 +1,21 @@
+{
+  "approved_plan_sha256": "d2a2d082e9f779183e8eec22e22db679b9a0ea5b9de93e97f73f2350c4d0ef04",
+  "artifacts": [],
+  "contract_version": "assetgen-provider-contract-v1",
+  "error": null,
+  "idempotency_key": "16055d9bc4a7323f20e602929bc76c8806e71017511f7891748c0e40cf071725",
+  "job_id": "uthana_humanoid_autorig_a1_16055d9bc4a7",
+  "manifest_path": "artifacts/assetgen/jobs/uthana_humanoid_autorig_a1_16055d9bc4a7/manifest.json",
+  "progress": 0,
+  "provider": "uthana",
+  "provider_model_version": "auto_rig:native:fingers=on",
+  "provider_task_id": "cLam3UF3pZKh",
+  "reported_credits": null,
+  "resumable": true,
+  "retry_count": 0,
+  "status": "SUBMITTED",
+  "structural_validation": {},
+  "submission_outcome": "CREATED",
+  "task_type": "character_autorig",
+  "visual_status": "PENDING_USER_REVIEW"
+}
