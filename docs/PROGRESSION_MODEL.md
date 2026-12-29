@@ -447,11 +447,25 @@ Families for **how** we might detect a breakthrough (design vocabulary — not s
 
 **Unit marker assets:** [unit_unlock_assets.gd](../game/domain/content/unit_unlock_assets.gd) maps each **`unit_*`** unlock id to **`res://assets/prototype/map_markers/`** PNGs for City View details and future presentation use.
 
+**3D match:** the **Tech Tree** button in the `world_map` scene opens the same preview as a read-only **design overview** ([world_tech_tree_overview.gd](../game/cloud/world_play/world_tech_tree_overview.gd)). Research is **not** on the world path: the view shows no player state and says so on screen. `Warrior` and `Settler` stay trainable from the start (owner decision, 2026-12-29).
+
+**Which design applies (owner decision, 2026-12-29):**
+
+- **Dependencies:** the connections shown in the tree (`TECH_TREE_EDGES` in [tech_tree_node_layout.gd](../game/presentation/tech_tree_node_layout.gd)) are the **decided dependencies**, for all 21 techs. The routing was drawn to avoid overlaps; it is not a layout sketch.
+- **Content:** what the current cards show is the starting point for the MVP. It does not mean every effect, cost and behaviour is specified.
+- **Idea material:** extra unlocks and bonuses from older tree images may be used later. They are not brought back automatically.
+
+**Research data that must later be adapted to that design (nothing changed yet):**
+
+- **Prerequisites:** **`ProgressDefinitions`** (client and server) holds an older set. Of its 20 prerequisites, 10 match the 22 decided connections; the other 10 are not in the tree, and 12 connections are missing from the data.
+- **Two techs missing from the data:** `fishing_methods` and `exoplanet_expedition` have decided dependencies but no **cost**, and no **`ProgressDefinitions`** row (19 of 21). The overview tags the missing cost only.
+- **Server lag:** the server registry (`server/app/domain/content/progress_definitions.py`) lacks the later client building unlocks, for example `pottery_workshop`, `storage_hall` and `armory`.
+
 **Removed:** `unit_raft` is not an active producerable unit unlock.
 
 **Inspection UIs** (e.g. **City View prototype**, unlock details) read full **`unlocks`** from **`ScienceUnlocks`** — not the shortened tech-card bullet list.
 
-**Gameplay costs / prerequisites** for the playable loop remain in **`ProgressDefinitions`** until a later slice merges or cross-links both registries. Do **not** duplicate unlock definitions in this doc.
+**Runtime data:** the old 2D loop still reads costs and prerequisites from **`ProgressDefinitions`**. Its costs stand; its prerequisites do **not** override the decided connections above. The definition work is planned in [PHASE_PLAN.md](PHASE_PLAN.md), "Planned - Ancient tech tree". Do **not** duplicate unlock definitions in this doc.
 
 ## Phase 5.1.12 — Ancient science tree (documentation checkpoint)
 
@@ -460,6 +474,8 @@ Families for **how** we might detect a breakthrough (design vocabulary — not s
 **Intent:** Replace the prototype **single-target** **`controlled_fire`** loop with a **real ancient science tree**: **19** sciences with **`cost`** (**int**) and **`prerequisites`** (science id strings), **bundle rewards** (`concrete_unlocks` / `systemic_effects`), **per-player current research target**, **deterministic availability** from prerequisites, and **city-per-turn yield** routed to the active target. **Discoveries** (e.g. lightning-tree bonus) remain **bonuses toward a specific science**, not mandatory gates. **No** full tech-tree visual UI in **5.1.12**; **auto-target** keeps play moving until a future **SciencePanel** slice.
 
 ### Ancient tree (IDs, costs, prerequisites)
+
+> **Prerequisites superseded as design (owner decision, 2026-12-29).** The **Prerequisites** and **Notes** columns and the dependency rules below describe what **`ProgressDefinitions`** contains today. The decided dependencies are the connections shown in the tech tree, see "Which design applies" above. The table changes when the data is adapted.
 
 Dependency rules for this doc table:
 

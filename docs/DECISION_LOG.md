@@ -2610,3 +2610,20 @@ Caveat:
 - No scenario data selects a figure yet, and appearance has no link to protection, civilisation or player colour data.
 - Known failure, limit not raised: `test_basic_warrior_game_path.gd` reports figure C's foot reach at 0.91-0.92 of the leg while walking (limit 0.90), a consequence of the accepted walk cadence. The other 182 of 184 checks pass.
 - In the v1 provenance file the hash of the shared animation library predates its rebuild on 2026-10-25; the record was left as written.
+
+## 2026-12-29 - The tech tree's shown connections are the decided dependencies
+
+Decision (project owner):
+
+- The connections shown in the tech tree are deliberate, decided dependencies, not a layout sketch. The older prerequisite set in `ProgressDefinitions` does not override them; this supersedes the 2026-05-10 entry on that point only. Research data is adapted in a later task.
+- The current card content is the MVP starting point, not a full specification. Extra unlocks and bonuses from older images are idea material.
+- Basic Warrior stays producible from the start without research.
+- Order of work: clarify the design, connect one small progression, then visual contracts and generation one unit type at a time. See PHASE_PLAN.md, "Planned - Ancient tech tree".
+
+## 2026-12-29 - Bronze-Armed Warrior: two-handed reference later, one-handed shortcut for the MVP
+
+Decision (project owner):
+
+- Long term, Bronze-Armed Warrior is the reference implementation for generated units with two-handed melee weapons: a reusable contract plus unit- and weapon-specific parameters (EQUIPMENT_INTERACTION.md, "Two-handed melee").
+- For the MVP it may use the existing one-handed grip with compatible equipment and animation. This is a temporary presentation solution; dependencies, stats and production requirements are unchanged, and the older 3D model is not verified with it.
+- Priority: playable loop first, general two-handed pipeline later.

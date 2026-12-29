@@ -199,6 +199,17 @@ surface-orientation or anatomy gates merely to obtain a bilateral PASS.
 
 `melee_2h`, shield, bow, sling, crossbow and firearm policies should reuse hand anatomy, surface sampling, transform handling, contact measurement and failure classification. They should differ mainly in contact roles, free fingers, targets, joint limits and state transitions — not by forking a second solver.
 
+### Two-handed melee: reference unit and contract split (planned, 2026-12-29)
+
+**Bronze-Armed Warrior** is the planned reference implementation of `melee_2h` for all generated units with two-handed melee weapons. Nothing is implemented. The future pipeline keeps two things apart:
+
+- **Reusable two-handed contract:** rig requirements, the weapon's grip points, coordination of both hands, and compatible animations.
+- **Unit- and weapon-specific parameters:** appearance, proportions, weapon dimensions and the distance between the hands.
+
+Different weapon types may need different motion profiles. One animation is not promised to work for every two-handed weapon.
+
+Until this exists, the unit may use the existing one-handed MVP grip as a temporary presentation shortcut. That grip does not solve the two-handed case. Conditions and priority: [PHASE_PLAN.md](PHASE_PLAN.md), "Planned - Ancient tech tree".
+
 ### Shield: asset prerequisite (C1, 2026-08)
 
 The shield profile stays **reserved and unimplemented**, and it is blocked on the
