@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.domain.map_content_loader import MapContentError, load_world_map
+from app.domain.progress_state import ProgressState
 from app.domain.turn_state import turn_state_from_players
 from app.domain.world_map import WorldMap
 from app.domain.world_scenario import build_starting_units
@@ -57,6 +58,11 @@ def build_initial_world_snapshot(
         "cities": [],
         "next_city_id": 1,
         "next_unit_id": next_unit_id,
+        # Research and unlocks per player. Matches from before this key are
+        # read through world_actions.progress_state_for, never rewritten.
+        "progress_state": ProgressState.with_default_unlocks_for_players(
+            player_ids
+        ).to_snapshot_dict(),
     }
 
 

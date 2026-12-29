@@ -82,6 +82,27 @@ class ProgressState:
             }
         return ProgressState(_by_owner=built)
 
+    def to_snapshot_dict(self) -> dict[str, Any]:
+        """The snapshot `progress_state` object; inverse of from_snapshot_dict."""
+        rows: list[dict[str, Any]] = []
+        for owner_id in self.owner_ids():
+            inner = self._by_owner[owner_id]
+            rows.append(
+                {
+                    "owner_id": owner_id,
+                    "unlocked_targets": copy.deepcopy(inner["unlocked_targets"]),
+                    "completed_progress_ids": list(inner["completed_progress_ids"]),
+                    "science_progress": _science_progress_from_raw(
+                        inner.get("science_progress") or {}
+                    ),
+                    "science_observation_flags": _observation_flags_from_raw(
+                        inner.get("science_observation_flags") or {}
+                    ),
+                    "current_research_id": str(inner.get("current_research_id", "")),
+                }
+            )
+        return {"by_owner": rows}
+
     @staticmethod
     def with_default_unlocks_for_players(player_ids: list[int]) -> ProgressState:
         uniq_sorted = sorted({int(p) for p in player_ids})

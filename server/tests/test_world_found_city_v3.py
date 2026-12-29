@@ -100,6 +100,7 @@ def test_found_city_success_consumes_settler_and_creates_city(client: TestClient
             "position": [1, 1],
             "name": "Capital",
             "current_project": None,
+            "building_ids": ["palace"],
         }
     ]
     # Settler 1 consumed; warrior 2 and opponent units remain.
@@ -161,6 +162,7 @@ def test_second_city_name_and_id_deterministic(client: TestClient) -> None:
         "position": [3, 1],
         "name": "Settlement 2",
         "current_project": None,
+        "building_ids": [],
     }
     assert body["snapshot"]["next_city_id"] == 3
     assert body["event"]["city_name"] == "Settlement 2"
@@ -502,6 +504,7 @@ def test_apply_found_city_atomic_helper() -> None:
             "position": [1, 1],
             "name": "Capital",
             "current_project": None,
+            "building_ids": ["palace"],
         }
     ]
     assert [u["id"] for u in out["units"]] == [2]

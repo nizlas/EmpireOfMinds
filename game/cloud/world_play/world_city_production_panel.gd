@@ -34,7 +34,7 @@ func _init() -> void:
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	offset_left = 16.0
-	offset_top = -200.0
+	offset_top = -260.0
 	offset_right = 280.0
 	offset_bottom = -16.0
 
@@ -48,6 +48,8 @@ static func display_text_for_project_id(project_id: String) -> String:
 		return "Train Warrior"
 	if project_id == "produce_unit:settler":
 		return "Train Settler"
+	if project_id == "build:hearth":
+		return "Build Hearth (+1 production)"
 	return project_id
 
 
@@ -69,7 +71,9 @@ func refresh(p_interaction, p_request_busy: bool) -> void:
 		return
 
 	if _status_label != null:
-		_status_label.text = p_interaction.selected_city_status_line()
+		_status_label.text = "%s\n%s" % [
+			p_interaction.selected_city_status_line(), p_interaction.selected_city_yield_line()
+		]
 
 	var rows: Array = p_interaction.production_rows()
 	for row_variant in rows:

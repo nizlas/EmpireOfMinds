@@ -38,6 +38,7 @@ SNAPSHOT_V3_KEYS = {
     "units",  # N7a: deterministic starting units (sorted by id)
     "cities",  # N8a: empty until founding
     "next_city_id",  # N8a: authoritative city-id allocation counter
+    "progress_state",  # research and unlocks per player
     "next_unit_id",  # N8c: authoritative unit-id allocation counter
 }
 
@@ -86,7 +87,7 @@ def test_build_initial_world_snapshot_shape() -> None:
         "content_hash": REFERENCE_HASH,
     }
     # v3 carries identity only: never embedded map content or legacy state.
-    for forbidden in ("scenario", "scenario_id", "progress_state", "visibility_state", "tiles", "edges"):
+    for forbidden in ("scenario", "scenario_id", "visibility_state", "tiles", "edges"):
         assert forbidden not in snap
 
 

@@ -2818,7 +2818,7 @@ The plan deliberately does **not** silently canonize new gameplay rules; everyth
 8. **N7d served-legality freshness:** summary (`end_turn`) and selection (`move_unit`) legality are two independent served-state slots bound to the current revision — every own-turn revision refetches summary (plus selection when a valid selection survives); accepting one never clears the other; newer snapshots clear both; selection changes refetch only selection legality while a fresh same-revision summary row stays usable (End Turn re-enables from a newly served row after an accepted move even with the unit still selected). Responses are bound to request serial, returned revision, actor, and requested selection mode (echoed `selected_unit_id` verified — null for summary, exact unit for selection); mismatched or stale responses discarded unrendered; nothing retained across revisions; never submit a row whose bound revision differs from the held snapshot revision.
 9. **N8a city passability & spacing:** cities do not block unit movement; N8 has no minimum city distance; after the standard action/unit/map validation, an existing city on the founding tile is the **only** city-placement restriction.
 10. **N8a shared-tile selection:** a tile with only one selectable object selects it directly; when a selectable unit and a city share the tile, the first pick selects the unit and repeated picks on the unchanged tile alternate deterministically between city and unit; changing tile or clearing selection resets the cycle; visible feedback must always identify the selected object clearly (presentation-only; legibility reviewed by the N8a manual gate).
-11. **N8b no unlock gating / no world science in N8:** both `produce_unit:warrior` and `produce_unit:settler` are always selectable; the `WorldMap` path carries no unlock gating, world science, or `progress_state` in N8. Science/research on the world path is a post-N8 decision.
+11. **N8b no unlock gating / no world science in N8:** both `produce_unit:warrior` and `produce_unit:settler` are always selectable; the `WorldMap` path carries no unlock gating, world science, or `progress_state` in N8. Science/research on the world path is a post-N8 decision. **Decided 2026-12-30:** see "First playable chain" below; the two units stay free from the start.
 12. **N8b flat yield value:** flat production **1 per city on each accepted owner `end_turn`**; registry costs stay **2** (Warrior) and **2** (Settler) → a unit every second turn. Explicitly **balance placeholders, not final balance**.
 
 Decomposable parity slices (terrain construction track; cross-linked to N2–N4 above):
@@ -2880,6 +2880,8 @@ Armory and Bronze-Armed Warrior are unlocked by the same tech. No design says th
 ### 2. First playable chain
 
 One tech that is already defined, from research choice to a working effect, before more are added. Which one is an owner decision when the slice is ordered. A playable research and production loop comes before the general two-handed pipeline; if the chain includes Bronze-Armed Warrior, the MVP shortcut below applies.
+
+**Ordered 2026-12-30: Controlled Fire -> Hearth.** Rules: [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md), "Research in the 3D match". **Manual gate: PENDING (owner).**
 
 ### 3. Visual contract per unit type
 

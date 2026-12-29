@@ -7,7 +7,7 @@ from typing import Any
 
 PROJECT_ID_NONE: str = "none"
 
-_ORDERED_IDS: list[str] = ["produce_unit:warrior", "produce_unit:settler"]
+_ORDERED_IDS: list[str] = ["produce_unit:warrior", "produce_unit:settler", "build:hearth"]
 
 _DEFINITIONS: dict[str, dict[str, Any]] = {
     "produce_unit:warrior": {
@@ -25,6 +25,14 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "produces_unit_type": "settler",
         "cost": 2,
         "role": "founder_unit_training",
+    },
+    "build:hearth": {
+        "id": "build:hearth",
+        "display_name": "Build Hearth",
+        "project_type": "build_building",
+        "produces_building_id": "hearth",
+        "cost": 2,
+        "role": "controlled_fire_building",
     },
 }
 
@@ -58,7 +66,20 @@ def cost(project_id: str) -> int:
 def produces_unit_type(project_id: str) -> str:
     if not has(project_id):
         return ""
-    return str(_DEFINITIONS[project_id]["produces_unit_type"])
+    return str(_DEFINITIONS[project_id].get("produces_unit_type", ""))
+
+
+def produces_building_id(project_id: str) -> str:
+    if not has(project_id):
+        return ""
+    return str(_DEFINITIONS[project_id].get("produces_building_id", ""))
+
+
+def unlock_target(project_id: str) -> tuple[str, str]:
+    """The progress target that makes a project selectable: a building project
+    needs its building unlocked, a unit project is itself the target."""
+    building_id = produces_building_id(project_id)
+    return ("building", building_id) if building_id else ("city_project", project_id)
 
 
 def is_supported_project_id(project_id: str) -> bool:

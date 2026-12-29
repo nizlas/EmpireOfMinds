@@ -5,11 +5,12 @@ from __future__ import annotations
 from functools import cmp_to_key
 
 from app.domain.city import WORKED_TILES_MODE_MANUAL, City
+from app.domain.content import building_definitions
+from app.domain.content.building_definitions import BUILDING_ID_PALACE
 from app.domain.hex_coord import HexCoord
 from app.domain.hex_map import HexMap, Landform, Terrain
 from app.domain.scenario import Scenario
 
-BUILDING_ID_PALACE = "palace"
 
 
 def empty() -> dict[str, int]:
@@ -65,7 +66,7 @@ def city_center_yield(hmap: HexMap, city: City) -> dict[str, int]:
 
 
 def palace_yield() -> dict[str, int]:
-    return {"food": 0, "production": 0, "science": 1, "coin": 1}
+    return building_definitions.yield_effects(BUILDING_ID_PALACE)
 
 
 def building_yield(building_id: str) -> dict[str, int]:

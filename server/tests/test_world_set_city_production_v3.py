@@ -2,7 +2,7 @@
 
 Covers: flat production constant, additive city current_project, successful
 set/switch/clear with registry costs, locked first-failure rejection order,
-no unlock gating, atomicity (no write on reject), deterministic snapshot/
+units free from the start, atomicity (no write on reject), deterministic snapshot/
 event round-trip, legal-actions production rows + city_summaries, and
 fail-closed WorldMap content drift (HTTP 500).
 """
@@ -72,7 +72,9 @@ def test_newly_founded_city_starts_with_null_project(client: TestClient) -> None
         "position",
         "name",
         "current_project",
+        "building_ids",
     }
+    assert city["building_ids"] == ["palace"]
 
 
 # ----------------------------------------------------------- success paths
@@ -267,7 +269,7 @@ def test_validate_set_city_production_rejection_order() -> None:
     assert world_actions.validate_set_city_production(
         snap_set, _set_prod(0, 1, "produce_unit:warrior")
     ) == {"ok": False, "reason": "project_already_set"}
-    # both unit projects always selectable (no unlock gate)
+    # both unit projects are selectable without research
     assert world_actions.validate_set_city_production(
         snap, _set_prod(0, 1, "produce_unit:warrior")
     ) == {"ok": True, "reason": ""}
@@ -329,15 +331,10 @@ def test_http_rejections_no_write(client: TestClient) -> None:
     assert file_store.read_events(match_id) == events3
 
 
-def test_no_unlock_gating_both_projects_always_legal(client: TestClient) -> None:
-    """World path has no progress_state — city_project_not_unlocked never fires."""
+def test_both_unit_projects_are_legal_from_the_start(client: TestClient) -> None:
+    """Warrior and Settler need no research."""
     match_id, tokens, _ = _start_world_match(client)
     _found_capital(client, match_id, tokens[0])
-    # Snapshot has no progress_state key on world matches.
-    snap = file_store.read_snapshot(match_id)
-    assert snap is not None
-    assert "progress_state" not in snap
-
     for pid in ("produce_unit:warrior", "produce_unit:settler"):
         # Fresh null project each time: clear after first if needed.
         city = file_store.read_snapshot(match_id)["cities"][0]
