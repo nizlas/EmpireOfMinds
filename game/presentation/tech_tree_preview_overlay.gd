@@ -95,6 +95,15 @@ func open_overlay() -> void:
 		_scroll.scroll_horizontal = 0
 
 
+func tech_ids() -> Array[String]:
+	return _tech_item_ids.duplicate()
+
+
+func tech_item_for_id(tech_id: String) -> Control:
+	var index: int = _tech_item_ids.find(tech_id)
+	return _tech_items[index] if index >= 0 else null
+
+
 func close_overlay() -> void:
 	visible = false
 	_restore_distraction_hud()
@@ -493,6 +502,7 @@ func _build_ui() -> void:
 	_scroll.gui_input.connect(_on_scroll_gui_input)
 	body.add_child(_scroll)
 	var close_btn := Button.new()
+	close_btn.name = "CloseButton"
 	close_btn.text = "Close"
 	close_btn.pressed.connect(close_overlay)
 	body.add_child(close_btn)

@@ -50,6 +50,7 @@ const WorldSnapshotBootstrapScript = preload("res://cloud/world_snapshot_bootstr
 const WorldInteractionStateScript = preload("res://cloud/world_play/world_interaction_state.gd")
 const WorldCitySelectionUiScript = preload("res://cloud/world_play/world_city_selection_ui.gd")
 const WorldCityProductionPanelScript = preload("res://cloud/world_play/world_city_production_panel.gd")
+const WorldTechTreeOverviewScript = preload("res://cloud/world_play/world_tech_tree_overview.gd")
 const TerrainWorldScript = preload("res://presentation/world/terrain_world.gd")
 const WorldAnchorUiScript = preload("res://presentation/world/world_anchor_ui.gd")
 const WorldUnitsViewScript = preload("res://presentation/world/world_units_view.gd")
@@ -91,6 +92,7 @@ var _end_turn_button: Button = null
 # composes them and submits the exact served rows they report.
 var _city_selection_ui = null
 var _production_panel = null
+var _tech_tree_overview = null
 var _poll_timer: Timer = null
 # Own seat identity from the boot intent (st_ token + actor id; -1 = none).
 var _boot_actor_id := -1
@@ -771,6 +773,20 @@ func _build_status_ui() -> void:
 	_production_panel = WorldCityProductionPanelScript.new()
 	_production_panel.production_row_chosen.connect(_on_production_row_pressed)
 	_status_layer.add_child(_production_panel)
+	# Tech design overview (read-only): research is not on the world path yet.
+	_tech_tree_overview = WorldTechTreeOverviewScript.new()
+	_tech_tree_overview.name = "WorldTechTreeOverview"
+	add_child(_tech_tree_overview)
+	var tech_tree_button := Button.new()
+	tech_tree_button.name = "TechTreeButton"
+	tech_tree_button.text = "Tech Tree"
+	tech_tree_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	tech_tree_button.offset_left = 16.0
+	tech_tree_button.offset_top = 16.0
+	tech_tree_button.offset_right = 140.0
+	tech_tree_button.offset_bottom = 52.0
+	tech_tree_button.pressed.connect(_tech_tree_overview.open)
+	_status_layer.add_child(tech_tree_button)
 
 
 func _set_status(message: String) -> void:

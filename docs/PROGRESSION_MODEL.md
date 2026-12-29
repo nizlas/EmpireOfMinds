@@ -447,6 +447,14 @@ Families for **how** we might detect a breakthrough (design vocabulary — not s
 
 **Unit marker assets:** [unit_unlock_assets.gd](../game/domain/content/unit_unlock_assets.gd) maps each **`unit_*`** unlock id to **`res://assets/prototype/map_markers/`** PNGs for City View details and future presentation use.
 
+**3D match:** the **Tech Tree** button in the `world_map` scene opens the same preview as a read-only **design overview** ([world_tech_tree_overview.gd](../game/cloud/world_play/world_tech_tree_overview.gd)). Research is **not** on the world path: the view shows no player state and says so on screen. `Warrior` and `Settler` stay trainable from the start (owner decision, 2026-12-29).
+
+**Open differences between the sources (not resolved here):**
+
+- `fishing_methods` and `exoplanet_expedition` are in **`ScienceUnlocks`** (21) but have no cost or prerequisites and are missing from **`ProgressDefinitions`** (19, client and server). The overview tags those two cards.
+- The connecting lines come from `TechTreeNodeLayout.TECH_TREE_EDGES`. Only 10 of the 20 prerequisites in **`ProgressDefinitions`** are drawn; the canonical ones are in the table below.
+- The server registry (`server/app/domain/content/progress_definitions.py`) lacks the later client building unlocks, for example `pottery_workshop`, `storage_hall` and `armory`.
+
 **Removed:** `unit_raft` is not an active producerable unit unlock.
 
 **Inspection UIs** (e.g. **City View prototype**, unlock details) read full **`unlocks`** from **`ScienceUnlocks`** — not the shortened tech-card bullet list.
