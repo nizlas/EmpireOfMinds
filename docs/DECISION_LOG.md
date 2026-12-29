@@ -2619,3 +2619,11 @@ Decision (project owner):
 - The current card content is the MVP starting point, not a full specification. Extra unlocks and bonuses from older images are idea material.
 - Basic Warrior stays producible from the start without research.
 - Order of work: clarify the design, connect one small progression, then visual contracts and generation one unit type at a time. See PHASE_PLAN.md, "Planned - Ancient tech tree".
+
+## 2026-12-29 - Bronze-Armed Warrior: two-handed reference later, one-handed shortcut for the MVP
+
+Decision (project owner):
+
+- Long term, Bronze-Armed Warrior is the reference implementation for generated units with two-handed melee weapons: a reusable contract plus unit- and weapon-specific parameters (EQUIPMENT_INTERACTION.md, "Two-handed melee").
+- For the MVP it may use the existing one-handed grip with compatible equipment and animation. This is a temporary presentation solution; dependencies, stats and production requirements are unchanged, and the older 3D model is not verified with it.
+- Priority: playable loop first, general two-handed pipeline later.

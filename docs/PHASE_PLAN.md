@@ -2879,7 +2879,7 @@ Armory and Bronze-Armed Warrior are unlocked by the same tech. No design says th
 
 ### 2. First playable chain
 
-One tech that is already defined, from research choice to a working effect, before more are added. Which one is an owner decision when the slice is ordered.
+One tech that is already defined, from research choice to a working effect, before more are added. Which one is an owner decision when the slice is ordered. A playable research and production loop comes before the general two-handed pipeline; if the chain includes Bronze-Armed Warrior, the MVP shortcut below applies.
 
 ### 3. Visual contract per unit type
 
@@ -2900,7 +2900,13 @@ Each contract states:
 - Saved generated sets are reusable without new API purchases.
 - The five-warrior demo is a variation test, not the production model.
 
-**Bronze-Armed Warrior, two-handed grip:** its contract must settle the weapon's shape, the contact of both hands, and how the hands stay coordinated in idle, walk and attack. The one-handed MVP grip does not solve this; see [EQUIPMENT_INTERACTION.md](EQUIPMENT_INTERACTION.md), "How later profiles extend this".
+**Bronze-Armed Warrior, long-term role:** the reference implementation for generating units with two-handed melee weapons, not a special case for one figure. Its contract must settle the weapon's shape, the contact of both hands, and how the hands stay coordinated in idle, walk and attack. The split between the reusable two-handed contract and the unit- and weapon-specific parameters is owned by [EQUIPMENT_INTERACTION.md](EQUIPMENT_INTERACTION.md), "Two-handed melee".
+
+**Approved MVP shortcut (temporary, presentation only):** until then Bronze-Armed Warrior may use the existing one-handed MVP grip with compatible equipment and animation.
+
+- A two-handed grip is not a requirement for the first playable version; the long-term two-handed design stays.
+- The shortcut changes no tech dependency, unit stat or production requirement.
+- The older 3D model has **not** been verified with the one-handed solution.
 
 ## Phase 6 — Empire of Minds worldbuilding and identity
 
