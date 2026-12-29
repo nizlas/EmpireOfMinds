@@ -199,6 +199,8 @@ surface-orientation or anatomy gates merely to obtain a bilateral PASS.
 
 `melee_2h`, shield, bow, sling, crossbow and firearm policies should reuse hand anatomy, surface sampling, transform handling, contact measurement and failure classification. They should differ mainly in contact roles, free fingers, targets, joint limits and state transitions — not by forking a second solver.
 
+The first planned user of `melee_2h` is **Bronze-Armed Warrior**. What its contract must settle is listed in [PHASE_PLAN.md](PHASE_PLAN.md), "Planned - Ancient tech tree"; nothing is implemented.
+
 ### Shield: asset prerequisite (C1, 2026-08)
 
 The shield profile stays **reserved and unimplemented**, and it is blocked on the

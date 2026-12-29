@@ -13,8 +13,7 @@ const ProgressDefinitionsScript = preload("res://domain/content/progress_definit
 const NOTICE_TEXT := (
 	"DESIGN OVERVIEW - research is not connected in this match yet.\n"
 	+ "Nothing here can be researched, and the unlocks shown have no effect. "
-	+ "Warrior and Settler can be trained from the start.\n"
-	+ "The connecting lines are a layout sketch and do not show the decided prerequisites."
+	+ "Warrior and Settler can be trained from the start."
 )
 const DESIGN_ONLY_TEXT := "Planned - no cost decided yet"
 const WHEEL_BUTTONS := [

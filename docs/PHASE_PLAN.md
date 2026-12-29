@@ -2846,6 +2846,62 @@ Must not (this milestone):
 Validation:
 Parity audit results per the reference contract; headless test suite stays green per [TESTING.md](TESTING.md).
 
+## Planned - Ancient tech tree: definitions, first playable chain, visual contracts
+
+Planned on the owner's direction of 2026-12-29. This records order and open questions. It does **not** authorize implementation, generation or new rules, and it is not an order to build the whole tree at once. The design source is [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md), "Which design applies". Warrior and Settler stay producible from the start without research.
+
+**Order**
+
+1. Clarify the existing design and the open decisions (definition pass).
+2. Connect one small coherent progression in the `world_map` match, with existing assets where possible.
+3. Build visual contracts and the generative pipeline one unit type at a time.
+
+### 1. Definition pass
+
+For every tech, and for every unlock or effect a card shows, record:
+
+- what it is and its concrete game function;
+- its prerequisites and any further requirement, including whether several incoming connections all have to be completed;
+- how it is obtained: research, city production, unit action or something else;
+- cost, scope and limits, for example once per city;
+- how it is presented in the tech tree, in menus and the city view, and on the map;
+- existing definitions and assets, and what is left to decide or implement.
+
+Results go to the existing owners: [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md) (techs), [CITIES.md](CITIES.md) (buildings), [UNITS.md](UNITS.md) (units) and the registries in [CONTENT_MODEL.md](CONTENT_MODEL.md). Adapting `ProgressDefinitions` to the decided dependencies, and setting the two missing costs, belongs here.
+
+**Example - Armory (Bronze Alloying).** Existing 2D client data: city building, project `build:armory`, cost 2 production, +1 production, summary "City armory for bronze gear". The server has none of it. To clarify from the existing design:
+
+- its function beyond the yield, if any, and whether +1 production is the intended bonus;
+- how it is built, its cost in the `world_map` match, and whether it is once per city;
+- whether it needs an icon, a map model, both or neither.
+
+Armory and Bronze-Armed Warrior are unlocked by the same tech. No design says that one requires the other, so do not assume it.
+
+### 2. First playable chain
+
+One tech that is already defined, from research choice to a working effect, before more are added. Which one is an owner decision when the slice is ordered.
+
+### 3. Visual contract per unit type
+
+**Scope:** Worker, Slinger (Stone Tools), Tracker Scout (Animal Tracking), Mounted Scout (Pastoral Herding), Reed Boat (Fishing Methods), Archer, War Canoe (Timber Working), Bronze-Armed Warrior (Bronze Alloying), Cart Support Unit (Wheelwrighting) and Siege Precursor (Simple Levers), next to the baseline Warrior and Settler.
+
+Each contract states:
+
+- silhouette, equipment, weapon and visual expression, tied to the unit's role and stats;
+- allowed variation, polygon budget, rig requirements, animations and weapon interaction;
+- icon or menu image, and separately the 3D model on the map;
+- what can be reused and which gaps remain.
+
+**Known today:** all ten have draft stats in the client's `unit_definitions.gd` and a 2D marker image in `game/assets/prototype/map_markers/`. Only Bronze-Armed Warrior also has a 3D model, from before the current chain and not used in the `world_map` match. The server defines none of them. Boats, the cart, the mounted scout and the siege unit are not covered by a humanoid rig chain alone.
+
+**Chain, extending the Basic Warrior chain** ([ASSET_PROVIDER_PIPELINE.md](ASSET_PROVIDER_PIPELINE.md) section 7): definition/prompt -> image -> mesh -> rig -> animation and equipment/grip -> game-ready asset.
+
+- One generated variant per unit type in a given scenario, never a new model per produced unit.
+- Saved generated sets are reusable without new API purchases.
+- The five-warrior demo is a variation test, not the production model.
+
+**Bronze-Armed Warrior, two-handed grip:** its contract must settle the weapon's shape, the contact of both hands, and how the hands stay coordinated in idle, walk and attack. The one-handed MVP grip does not solve this; see [EQUIPMENT_INTERACTION.md](EQUIPMENT_INTERACTION.md), "How later profiles extend this".
+
 ## Phase 6 — Empire of Minds worldbuilding and identity
 
 Goal:
