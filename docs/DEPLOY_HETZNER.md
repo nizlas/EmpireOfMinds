@@ -62,12 +62,45 @@ docker compose logs -f empire-server
 
 ## Update (new code)
 
+The repository lives at `/opt/EmpireOfMinds` on `empire-cloud-01`; log in as `root` with the existing passphrase-protected key. Before updating, check `GET /v1/matches` and open connections, and do not interrupt players without asking.
+
+1. **Back up** match data and configuration to a root-only directory, and keep the running image under a rollback tag:
+
+   ```bash
+   umask 077; B=/root/eom-backup-$(date +%Y%m%d); mkdir "$B"
+   V=/var/lib/docker/volumes
+   tar -C $V/empire-cloud-alpha_empire_match_store -czf "$B/match_store.tgz" _data
+   tar -C $V/empire-cloud-alpha_caddy_data -czf "$B/caddy_data.tgz" _data
+   cp -a /opt/EmpireOfMinds/deploy/hetzner/{docker-compose.yml,Caddyfile} "$B/"
+   git -C /opt/EmpireOfMinds rev-parse HEAD > "$B/previous_revision.txt"
+   docker tag empire-cloud-alpha-empire-server:latest empire-cloud-alpha-empire-server:rollback-$(date +%Y%m%d)
+   ```
+
+   The backup contains seat tokens and the TLS key: keep it on the server.
+
+2. **Update** (stop if the pull is not a fast-forward):
+
+   ```bash
+   cd /opt/EmpireOfMinds
+   git pull --ff-only
+   cd deploy/hetzner
+   docker compose up --build -d
+   docker compose ps
+   ```
+
+3. **Verify** `https://cloud.thewizardsapprentice.org/v1/healthz`. The repository HEAD does not prove what the container runs; compare the files under `/app/app` and `/app/content` in the container with `server/app` and `server/content`.
+
+**Roll back the server code** (volumes stay as they are):
+
 ```bash
-cd /path/to/EmpireOfMinds
-git pull
-cd deploy/hetzner
-docker compose up --build -d
+docker tag empire-cloud-alpha-empire-server:rollback-<date> empire-cloud-alpha-empire-server:latest
+cd /opt/EmpireOfMinds/deploy/hetzner
+docker compose up -d --no-build empire-server
 ```
+
+An older image may not be able to read `world_map` matches created after the update. Restore `match_store.tgz` only if the data itself is damaged, since that discards newer matches.
+
+**Last deploy: 2026-12-29**, `10740a2` -> `399a66a` (PR 18-21). Backup `/root/eom-backup-20261229`, rollback tag `rollback-20260613`. No data migration was needed; all 12 stored matches were readable and unchanged.
 
 ## Stop without deleting match data
 
@@ -140,6 +173,26 @@ Match files live in the **`empire_match_store`** volume at `/app/data/matches/<m
 2. **Firewall** — ports **80** and **443** must reach the host (Let's Encrypt HTTP-01 uses port 80).
 3. **Logs** — `docker compose logs -f caddy` for certificate obtain/renew errors.
 4. **Single site** — [deploy/hetzner/Caddyfile](../deploy/hetzner/Caddyfile) serves **only** `cloud.thewizardsapprentice.org`; root/www are not configured on this host.
+5. **443 accepts connections but resets them, 80 is refused** - check `docker compose ps -a` for a stopped Caddy. On 2026-08-10 the host ran out of memory, Caddy was killed and a leftover `docker-proxy` kept port 443. Confirm that the Caddy container is stopped, stop only that leftover process, then run `docker compose up -d --no-deps --force-recreate caddy`. Caddy obtains a new certificate by itself if the old one has expired.
+
+## Open operational risk: memory
+
+The host has about 4 GB of RAM and no swap. It ran out of memory on 2026-08-10, which stopped Caddy and took the public address down until 2026-12-29. What used up the memory has not been investigated, so it can happen again. This is a separate task; nothing has been changed to prevent it.
+
+## Two clients on one PC against Hetzner
+
+Use a checkout whose content matches the deployed revision (verified 2026-12-29: `EmpireOfMinds-bw-integration` at `399a66a`). The profiles `Hetzner_A` and `Hetzner_B` keep these seats apart from the local `A`/`B` profiles. Run in one terminal, then again in a second terminal with `Hetzner_B`:
+
+```powershell
+Remove-Item Env:EOM_CLOUD_CLIENT,Env:EOM_CLOUD_ONE_PC_DEBUG,Env:EOM_CLOUD_MATCH_ID,Env:EOM_CLOUD_SEAT_TOKEN -ErrorAction SilentlyContinue
+$env:EOM_CLOUD_PROFILE="Hetzner_A"
+$env:EOM_CLOUD_BASE_URL="https://cloud.thewizardsapprentice.org"
+$env:EOM_CLOUD_MATCH_KIND="world_map"
+$env:EOM_BASIC_WARRIOR_MODELS="A"
+& "C:\Users\nicla\tools\Godot_v4.6.2-stable_win64.exe\Godot_v4.6.2-stable_win64.exe" --path C:\Users\nicla\development\EmpireOfMinds-bw-integration\game
+```
+
+Create, join, claim, Ready and **Resume match** all go through the normal front door. **Manual two-client test against Hetzner:** on 2026-12-29 the owner reported that it works. Individual steps, such as reconnecting to a match, were not separately confirmed.
 
 ## Godot remote validation
 
