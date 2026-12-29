@@ -54,6 +54,7 @@ const TerrainWorldScript = preload("res://presentation/world/terrain_world.gd")
 const WorldAnchorUiScript = preload("res://presentation/world/world_anchor_ui.gd")
 const WorldUnitsViewScript = preload("res://presentation/world/world_units_view.gd")
 const WorldCitiesViewScript = preload("res://presentation/world/world_cities_view.gd")
+const WorldMapLabelsScript = preload("res://presentation/world/world_map_labels.gd")
 const WorldSurfaceSamplerScript = preload("res://presentation/world/world_surface_sampler.gd")
 const WorldDestinationMarkersScript = preload("res://presentation/world/world_destination_markers.gd")
 const WorldDebugExtraUnitsScript = preload("res://presentation/world/world_debug_extra_units.gd")
@@ -70,6 +71,7 @@ var world = null
 var anchor_ui = null
 var units_view = null
 var cities_view = null
+var map_labels = null
 # One persistent CloudSession for this match (bootstrap fetch + N7d loop).
 var session = null
 # Held authoritative snapshot (the live server state this scene renders).
@@ -378,6 +380,11 @@ func _setup_interaction() -> void:
 		markers.name = "WorldDestinationMarkers"
 		add_child(markers)
 	markers.attach(world)
+	if map_labels == null:
+		map_labels = WorldMapLabelsScript.new()
+		map_labels.name = "WorldMapLabels"
+		add_child(map_labels)
+	map_labels.attach(world, units_view, cities_view)
 	if not world.terrain_picked.is_connected(_on_terrain_picked):
 		world.terrain_picked.connect(_on_terrain_picked)
 	CloudPlayerIdentityScript.apply_from_snapshot(snapshot)
@@ -786,6 +793,10 @@ func _refresh_interaction_ui() -> void:
 			interaction.selected_tile(),
 			interaction.destination_tiles(),
 			interaction.attack_target_tiles(),
+		)
+	if map_labels != null:
+		map_labels.set_state(
+			snapshot, interaction.my_actor_id, interaction.selected_unit_id, _pending_combat_snapshot
 		)
 	if _end_turn_button != null:
 		_end_turn_button.disabled = _request_busy or not interaction.can_submit_end_turn()

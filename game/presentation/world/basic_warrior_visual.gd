@@ -38,6 +38,9 @@ const ENV_FLAG := "EOM_BASIC_WARRIOR_MODELS"
 ## every warrior unit then uses). A named package that is missing is an error and
 ## the units keep their ordinary models; it never falls back to another package.
 const ENV_PACKAGE := "EOM_BASIC_WARRIOR_PACKAGE"
+## "1" writes the slot letter and unit id above each figure in the match (off by
+## default, also in one-PC debug). The five-figure demo has its own labels.
+const ENV_LABELS := "EOM_BASIC_WARRIOR_LABELS"
 const MANIFEST_PATH := "res://artifacts/basic_warrior_v2/demo_manifest.json"
 const MANIFEST_PATH_V1 := "res://artifacts/basic_warrior_v1/demo_manifest.json"
 const LIBRARY_PATH := "res://artifacts/basic_warrior_v1/animation/bw_shared_swing_library.res"
