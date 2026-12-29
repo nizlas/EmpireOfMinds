@@ -1,0 +1,85 @@
+{
+  "artifacts": [
+    {
+      "hash_matches": true,
+      "kind": "model_glb",
+      "present_on_disk": true,
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_1b49429a9182/outputs/meshy_character_3d_a1_1b49429a9182__model_glb.glb",
+      "sha256": "be1644617d9297367bfc16b5e64e2f298d5961715a0b74671e309c3e23b952b2",
+      "size_bytes": 5141772
+    },
+    {
+      "hash_matches": true,
+      "kind": "model_pre_remeshed_glb",
+      "present_on_disk": true,
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_1b49429a9182/outputs/meshy_character_3d_a1_1b49429a9182__model_pre_remeshed_glb.glb",
+      "sha256": "a7ec7dc303d943287e5ce90e183236f34f8473e51604ebd2ce577a09784bbce8",
+      "size_bytes": 13140324
+    },
+    {
+      "hash_matches": true,
+      "kind": "texture_base_color_0",
+      "present_on_disk": true,
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_1b49429a9182/outputs/meshy_character_3d_a1_1b49429a9182__texture_base_color_0.png",
+      "sha256": "ada7c35502726fa3b55dfab8297e87f648cfd4489605fe53eade2e634a939d6a",
+      "size_bytes": 6871221
+    },
+    {
+      "hash_matches": true,
+      "kind": "thumbnail",
+      "present_on_disk": true,
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_1b49429a9182/outputs/meshy_character_3d_a1_1b49429a9182__thumbnail.png",
+      "sha256": "b6523bc82f111aa5627147e06f96aeab51f71dec6adc1802df849bc34a8ea004",
+      "size_bytes": 97585
+    },
+    {
+      "hash_matches": true,
+      "kind": "thumbnail_back",
+      "present_on_disk": true,
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_1b49429a9182/outputs/meshy_character_3d_a1_1b49429a9182__thumbnail_back.png",
+      "sha256": "8bec2b107ec27c8b138131c826f25490a58fa4be9049f89a4c13c59b64c608e3",
+      "size_bytes": 80627
+    },
+    {
+      "hash_matches": true,
+      "kind": "thumbnail_front",
+      "present_on_disk": true,
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_1b49429a9182/outputs/meshy_character_3d_a1_1b49429a9182__thumbnail_front.png",
+      "sha256": "b6523bc82f111aa5627147e06f96aeab51f71dec6adc1802df849bc34a8ea004",
+      "size_bytes": 97585
+    },
+    {
+      "hash_matches": true,
+      "kind": "thumbnail_left",
+      "present_on_disk": true,
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_1b49429a9182/outputs/meshy_character_3d_a1_1b49429a9182__thumbnail_left.png",
+      "sha256": "603569cae20c7f79981391d69afb586aca0d89b5fb89782bd617a505568e47c1",
+      "size_bytes": 71609
+    },
+    {
+      "hash_matches": true,
+      "kind": "thumbnail_right",
+      "present_on_disk": true,
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_1b49429a9182/outputs/meshy_character_3d_a1_1b49429a9182__thumbnail_right.png",
+      "sha256": "78a0cdfa359599b12ac82a491eb5509d2bf1a5a9e0d3aad0e7af21569f156187",
+      "size_bytes": 64161
+    }
+  ],
+  "contract_version": "assetgen-provider-contract-v1",
+  "error": null,
+  "idempotency_key": "1b49429a918202032ee9303191a20fb531b04a3400a1e2ade2f7b71a0d2583cd",
+  "job_id": "meshy_character_3d_a1_1b49429a9182",
+  "manifest_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_1b49429a9182/manifest.json",
+  "progress": 100,
+  "provider": "meshy",
+  "provider_model_version": "latest",
+  "provider_task_id": "01a16fb2-6634-7358-9eef-d46ef6ba3f41",
+  "reported_credits": 30,
+  "resumable": false,
+  "retry_count": 0,
+  "status": "DOWNLOADED",
+  "structural_validation": {},
+  "submission_outcome": "CREATED",
+  "task_type": "image_to_3d",
+  "visual_status": "PENDING_USER_REVIEW"
+}

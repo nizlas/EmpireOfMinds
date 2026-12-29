@@ -1,0 +1,113 @@
+{
+  "version": "basic-warrior-v2-budget-v1",
+  "approved_on": "2026-10-25",
+  "approval": "Owner, in chat: five textured image-to-3D jobs at Meshy (Smart Topology, meshy-t2.5, target 6000 triangles) and one Uthana rig per usable result, at most five; no new image jobs, subscriptions, top-ups or paid retries. The owner delegated the routine technical intermediate reviews of this batch to the agent; no human review of these models is recorded.",
+  "price_check": {
+    "checked_on": "2026-10-25",
+    "source": "https://docs.meshy.ai/en/api/pricing",
+    "meshy_t2_5_image_to_3d_2k_textured_credits": 15,
+    "uthana_rig_usd_worst_case": 0.9
+  },
+  "estimate": {
+    "meshy_credits": 75,
+    "uthana_usd_max": 4.5
+  },
+  "meshy_balance_before": 3136,
+  "max_jobs": {
+    "mesh": 5,
+    "rig": 5
+  },
+  "retries_allowed": 0,
+  "entries": [
+    {
+      "step": "mesh",
+      "unit_id": "bw_v1_a_river_valley_militia",
+      "job_id": "meshy_character_3d_a1_b2a3a036c830",
+      "provider_task_id": "01a17368-a4e1-76a1-ac95-17eb8202ed12",
+      "estimate": 15.0,
+      "consumed": 15
+    },
+    {
+      "step": "rig",
+      "unit_id": "bw_v1_a_river_valley_militia",
+      "job_id": "uthana_humanoid_autorig_a1_1bf63abfcc32",
+      "provider_task_id": "cpP5oYd9PKwU",
+      "estimate_usd_worst_case": 0.9,
+      "consumed": null,
+      "note": "Uthana reports no cost; the invoice decides"
+    },
+    {
+      "step": "mesh",
+      "unit_id": "bw_v1_b_forest_hunter_warrior",
+      "job_id": "meshy_character_3d_a1_0e1112aa66e5",
+      "provider_task_id": "01a17368-c527-73d5-b10a-e89335f84a10",
+      "estimate": 15.0,
+      "consumed": 15
+    },
+    {
+      "step": "rig",
+      "unit_id": "bw_v1_b_forest_hunter_warrior",
+      "job_id": "uthana_humanoid_autorig_a1_04c0072c4ff6",
+      "provider_task_id": "cYFGrhyAfSeP",
+      "estimate_usd_worst_case": 0.9,
+      "consumed": null,
+      "note": "Uthana reports no cost; the invoice decides"
+    },
+    {
+      "step": "mesh",
+      "unit_id": "bw_v1_c_highland_village_guard",
+      "job_id": "meshy_character_3d_a1_9ae28a5397c8",
+      "provider_task_id": "01a17368-d13f-7628-bedb-ed71d7ab8f65",
+      "estimate": 15.0,
+      "consumed": 15
+    },
+    {
+      "step": "rig",
+      "unit_id": "bw_v1_c_highland_village_guard",
+      "job_id": "uthana_humanoid_autorig_a1_2631cce7de2b",
+      "provider_task_id": "csXm1oUSxQxg",
+      "estimate_usd_worst_case": 0.9,
+      "consumed": null,
+      "note": "Uthana reports no cost; the invoice decides"
+    },
+    {
+      "step": "mesh",
+      "unit_id": "bw_v1_d_dry_plains_wanderer",
+      "job_id": "meshy_character_3d_a1_a244975406f6",
+      "provider_task_id": "01a17368-de28-70b6-860f-1e065114bd5a",
+      "estimate": 15.0,
+      "consumed": 15
+    },
+    {
+      "step": "rig",
+      "unit_id": "bw_v1_d_dry_plains_wanderer",
+      "job_id": "uthana_humanoid_autorig_a1_16055d9bc4a7",
+      "provider_task_id": "cLam3UF3pZKh",
+      "estimate_usd_worst_case": 0.9,
+      "consumed": null,
+      "note": "Uthana reports no cost; the invoice decides"
+    },
+    {
+      "step": "mesh",
+      "unit_id": "bw_v1_e_coastal_work_warrior",
+      "job_id": "meshy_character_3d_a1_145f614f5701",
+      "provider_task_id": "01a17368-e992-714d-ae89-3185c250e883",
+      "estimate": 15.0,
+      "consumed": 15
+    },
+    {
+      "step": "rig",
+      "unit_id": "bw_v1_e_coastal_work_warrior",
+      "job_id": "uthana_humanoid_autorig_a1_3535d6f83226",
+      "provider_task_id": "cbqt1AYry5eV",
+      "estimate_usd_worst_case": 0.9,
+      "consumed": null,
+      "note": "Uthana reports no cost; the invoice decides"
+    }
+  ],
+  "totals": {
+    "meshy_credits_consumed": 75,
+    "uthana_rigs": 5,
+    "uthana_usd_worst_case": 4.5
+  }
+}

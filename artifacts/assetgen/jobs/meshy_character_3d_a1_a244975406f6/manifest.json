@@ -1,0 +1,143 @@
+{
+  "attempt_id": "a1",
+  "contract_version": "assetgen-provider-contract-v1",
+  "created_at": "2026-10-25T14:13:33Z",
+  "error": null,
+  "finished_at": "2026-10-25T14:15:00Z",
+  "idempotency_key": "a244975406f67aedbc7798282ecf529fb49be1c700fdcb4ea9c09eda9029b7ef",
+  "inputs": [
+    {
+      "order": 0,
+      "relative_path": "game/artifacts/basic_warrior_v1/images/bw_v1_d_dry_plains_wanderer__image.png",
+      "role": "character_reference",
+      "sha256": "f3b45b746c074d541074c0dd97694aa179ade70f7dd95c852253c6b4e6f0d457",
+      "size_bytes": 995177
+    }
+  ],
+  "job_id": "meshy_character_3d_a1_a244975406f6",
+  "notes": [
+    "2026-10-25T14:13:35Z provider task created: 01a17368-de28-70b6-860f-1e065114bd5a",
+    "2026-10-25T14:15:02Z stored 7 artifact(s) locally with SHA-256 recorded"
+  ],
+  "output_urls": {
+    "model_glb": {
+      "provider_suggested_filename": "model.glb",
+      "url": "https://assets.meshy.ai/faa52150-ae00-4931-b83d-cb23c95974cd/tasks/01a17368-de28-70b6-860f-1e065114bd5a/output/model.glb?***REDACTED***"
+    },
+    "texture_base_color_0": {
+      "provider_suggested_filename": "texture_0_base_color.png",
+      "url": "https://assets.meshy.ai/faa52150-ae00-4931-b83d-cb23c95974cd/tasks/01a17368-de28-70b6-860f-1e065114bd5a/output/texture_0.png?***REDACTED***"
+    },
+    "thumbnail": {
+      "provider_suggested_filename": "thumbnail.png",
+      "url": "https://assets.meshy.ai/faa52150-ae00-4931-b83d-cb23c95974cd/tasks/01a17368-de28-70b6-860f-1e065114bd5a/output/preview.png?***REDACTED***"
+    },
+    "thumbnail_back": {
+      "provider_suggested_filename": "thumbnail_back.png",
+      "url": "https://assets.meshy.ai/faa52150-ae00-4931-b83d-cb23c95974cd/tasks/01a17368-de28-70b6-860f-1e065114bd5a/output/preview_back.png?***REDACTED***"
+    },
+    "thumbnail_front": {
+      "provider_suggested_filename": "thumbnail_front.png",
+      "url": "https://assets.meshy.ai/faa52150-ae00-4931-b83d-cb23c95974cd/tasks/01a17368-de28-70b6-860f-1e065114bd5a/output/preview_front.png?***REDACTED***"
+    },
+    "thumbnail_left": {
+      "provider_suggested_filename": "thumbnail_left.png",
+      "url": "https://assets.meshy.ai/faa52150-ae00-4931-b83d-cb23c95974cd/tasks/01a17368-de28-70b6-860f-1e065114bd5a/output/preview_left.png?***REDACTED***"
+    },
+    "thumbnail_right": {
+      "provider_suggested_filename": "thumbnail_right.png",
+      "url": "https://assets.meshy.ai/faa52150-ae00-4931-b83d-cb23c95974cd/tasks/01a17368-de28-70b6-860f-1e065114bd5a/output/preview_right.png?***REDACTED***"
+    }
+  },
+  "outputs": [
+    {
+      "kind": "model_glb",
+      "provider_suggested_filename": "model.glb",
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_a244975406f6/outputs/meshy_character_3d_a1_a244975406f6__model_glb.glb",
+      "sha256": "d8786559bed99a2f8dce028a5a490c995c3073c27039b399fe7c5f516d9927ba",
+      "size_bytes": 3573616,
+      "source_url_host": "assets.meshy.ai"
+    },
+    {
+      "kind": "texture_base_color_0",
+      "provider_suggested_filename": "texture_0_base_color.png",
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_a244975406f6/outputs/meshy_character_3d_a1_a244975406f6__texture_base_color_0.png",
+      "sha256": "1ef5a24051373ccc932763226f9b62c49012034f348cf26eb866a2cee53ee423",
+      "size_bytes": 6129491,
+      "source_url_host": "assets.meshy.ai"
+    },
+    {
+      "kind": "thumbnail",
+      "provider_suggested_filename": "thumbnail.png",
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_a244975406f6/outputs/meshy_character_3d_a1_a244975406f6__thumbnail.png",
+      "sha256": "70a46976984a2a133e2eb64856c62cb4e5a77bf04ee35c78757c2566bc3b5c5a",
+      "size_bytes": 73931,
+      "source_url_host": "assets.meshy.ai"
+    },
+    {
+      "kind": "thumbnail_back",
+      "provider_suggested_filename": "thumbnail_back.png",
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_a244975406f6/outputs/meshy_character_3d_a1_a244975406f6__thumbnail_back.png",
+      "sha256": "34cb9a445d65e54e319c8e1094c076840f71298ed021f88a4deafb1d4d88ef42",
+      "size_bytes": 67936,
+      "source_url_host": "assets.meshy.ai"
+    },
+    {
+      "kind": "thumbnail_front",
+      "provider_suggested_filename": "thumbnail_front.png",
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_a244975406f6/outputs/meshy_character_3d_a1_a244975406f6__thumbnail_front.png",
+      "sha256": "70a46976984a2a133e2eb64856c62cb4e5a77bf04ee35c78757c2566bc3b5c5a",
+      "size_bytes": 73931,
+      "source_url_host": "assets.meshy.ai"
+    },
+    {
+      "kind": "thumbnail_left",
+      "provider_suggested_filename": "thumbnail_left.png",
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_a244975406f6/outputs/meshy_character_3d_a1_a244975406f6__thumbnail_left.png",
+      "sha256": "70d76d0e6425f73a045beb5e47d6339a84df98e4b3aff6bb11f7f53747386e57",
+      "size_bytes": 54847,
+      "source_url_host": "assets.meshy.ai"
+    },
+    {
+      "kind": "thumbnail_right",
+      "provider_suggested_filename": "thumbnail_right.png",
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_a244975406f6/outputs/meshy_character_3d_a1_a244975406f6__thumbnail_right.png",
+      "sha256": "044bf1afbece6046c6187d5e9e3916e35587405b4af48cf23a4fe505a9c8be2e",
+      "size_bytes": 51541,
+      "source_url_host": "assets.meshy.ai"
+    }
+  ],
+  "progress": 100,
+  "prompt_hash": "",
+  "prompt_text": "",
+  "prompt_version": "",
+  "provider": "meshy",
+  "provider_endpoint": "/openapi/v1/image-to-3d",
+  "provider_model_version": "meshy-t2.5",
+  "provider_task_id": "01a17368-de28-70b6-860f-1e065114bd5a",
+  "reported_credits": 15,
+  "request_parameters": {
+    "ai_model": "meshy-t2.5",
+    "enable_pbr": false,
+    "model_type": "smart-topology",
+    "multi_view_thumbnails": true,
+    "origin_at": "bottom",
+    "pose_mode": "a-pose",
+    "should_texture": true,
+    "target_formats": [
+      "glb"
+    ],
+    "target_polycount": 6000,
+    "texture_resolution": "2k",
+    "topology": "triangle"
+  },
+  "retry_count": 0,
+  "schema_version": 2,
+  "started_at": "2026-10-25T14:13:33Z",
+  "status": "DOWNLOADED",
+  "structural_validation": {},
+  "submission_outcome": "CREATED",
+  "task_type": "image_to_3d",
+  "updated_at": "2026-10-25T14:15:02Z",
+  "visual_status": "PENDING_USER_REVIEW"
+}

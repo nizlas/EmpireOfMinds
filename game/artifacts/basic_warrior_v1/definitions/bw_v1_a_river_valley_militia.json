@@ -1,0 +1,46 @@
+{
+  "definitions_version": "basic-warrior-definitions-v1",
+  "template_version": "basic-warrior-template-v1",
+  "locked_on": "2026-10-24",
+  "status": "LOCKED BEFORE IMAGE GENERATION. MVP trial; not a production unit.",
+  "unit_id": "bw_v1_a_river_valley_militia",
+  "profile": "A",
+  "name": "River-valley militia",
+  "role": "Basic Warrior: first fighting troop, early melee infantry with a separate one-handed wooden club.",
+  "gameplay_stats": {
+    "source": "game/domain/content/unit_definitions.gd unit_warrior (client); server/app/domain/content/unit_definitions.py warrior",
+    "id_reused_for_stats": "unit_warrior",
+    "hp": 100,
+    "production_cost": 40,
+    "production_cost_server": 2,
+    "movement": 2,
+    "melee_strength": 20,
+    "ranged_strength": 0,
+    "attack_range": 0,
+    "cargo_capacity": 0,
+    "tags": [
+      "military",
+      "land",
+      "melee",
+      "baseline"
+    ],
+    "variation_frame": null,
+    "gap": "No power-band or stat-variation mechanism exists in client or server on 2026-10-24. All five keep the warrior stats unchanged; the profiles are visual design intentions only and gameplay variation remains open. The client/server production_cost difference (40 vs 2) is pre-existing and not touched here."
+  },
+  "protection_level": "none beyond ordinary clothing",
+  "sex_and_age": "adult man (first trial keeps all five adult men to limit rig variables; not a limit of the archetype)",
+  "fields": {
+    "historical_context": "An early river-valley farming society at the very start of its history; warm summers, mild winters; grain fields, flax and clay; fighters are farmers called up as a part-time militia. Permitted materials: woven flax and wool, vegetable-tanned leather, wood, bone; no metal.",
+    "body_build": "Average height, compact and broad, moderately muscular from field work, robust thick forearms and a solid torso, clearly sturdy but without bodybuilder proportions.",
+    "clothing_design": "A short undyed natural-coloured woven tunic ending above the knee with side slits, a simple sleeveless ochre over-garment of plain woven cloth on top, a woven belt, and simple leather sandals. Bare arms below short sleeves, bare lower legs.",
+    "materials_and_protection": "Woven flax and wool, vegetable-tanned leather. No armour of any kind: no metal, no helmet, no shield, no padded or quilted protective layer, no bracers or gloves. Ordinary clothing only, matching the warrior definition, which grants no protection beyond its stats.",
+    "identity_details": "Adult man in his thirties, round weathered face, short dark hair, short stubble, warm light-brown skin.",
+    "palette_and_details": "Natural undyed off-white tunic with a large ochre over-garment field; a brown belt; no jewellery; one simple stitched hem line as the only decoration.",
+    "visual_stat_rationale": "The farming society's practical, cheaply equipped first troop: a working body and everyday cloth, nothing that suggests training beyond a militia call-up."
+  },
+  "body_contract": "riggable neutral A-pose, five separated fingers per hand, bare wrists, limbs separated in silhouette; height varies only within the normal adult range and is not normalised away",
+  "shared_profiles": {
+    "animation": "Meshy Left_Slash (swing) and Idle_3, retargeted by Godot import to the shared humanoid skeleton",
+    "weapon": "res://assets/prototype/3d/equipment/wooden_club/wooden_club.glb with the one-handed palm-socket fallback"
+  }
+}

@@ -1,0 +1,27 @@
+Create one full-body character reference image for Empire of Minds, a historical strategy game.
+
+ROLE
+A Basic Warrior: the first fighting troop of a young people. One adult human who fights for them and looks it. The character will later carry a separate one-handed wooden club; do not depict the club or any other held equipment in this image.
+
+FIXED EMPIRE OF MINDS EXPRESSION
+An early warrior: rough, weather-beaten and combat-ready. Sun- and wind-worn skin, a hard steady gaze, an alert upright bearing, and clothing that is worn, mended and made for moving and fighting. Simple, historically plausible materials with visible weave, seams, creases and wear. A clear, recognisable silhouette built from a few large shapes.
+This is not a townsperson, field hand or merchant in everyday dress, and not a parade figure. It is also not an elite champion or fantasy hero: do not exaggerate the muscles and do not add heavy or metal armour. Toughness is read from face, bearing, wear and practical clothing, whatever the body build.
+
+THIS WARRIOR
+Historical and cultural background: {{historical_context}}
+Body build: {{body_build}}
+Clothing cut and silhouette: {{clothing_design}}
+Permitted materials and protection: {{materials_and_protection}}
+Face, hair and individual identity: {{identity_details}}
+Palette and restrained decoration: {{palette_and_details}}
+How the design expresses the unit's decided role: {{visual_stat_rationale}}
+
+Express these characteristics coherently. Add no unlisted armour, advanced technology, prestige equipment or magical elements. Keep human proportions believable and preserve the described build.
+
+TECHNICAL REFERENCE CONTRACT
+Art direction: {{shared_art_direction}}.
+Show exactly one character, head to feet fully visible, centred, front-facing, with little perspective distortion. Neutral A-pose: {{a_pose_specification}}. The combat-ready impression comes from face and bearing only, never from an action pose or clenched fists. Keep arms away from the torso, legs visibly separated and feet unobscured.
+Show both bare hands and wrists clearly. Each hand has exactly five anatomically plausible digits, including a distinct thumb. Fingers relaxed and visibly separated, with clear thumb-to-index separation, not mitten-like or fused, without extreme splaying. Hands in natural proportion to the body.
+Any period-appropriate garment is allowed, tunics included, as long as it works: arms clear of the torso, legs able to move independently at hip and knee, no cloth bridging the limbs, nothing covering hands or wrists. No cape and no long dangling cloth.
+Even neutral lighting and a plain background suitable for image-to-3D extraction. No environment, text, labels, borders, dramatic shadows, motion blur, weapons, shields or held objects.
+Prioritise a readable silhouette and coherent large material and colour areas at strategy-game scale.

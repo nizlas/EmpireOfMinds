@@ -407,7 +407,12 @@ class JobOrchestrator:
             self.sleep(interval_s)
 
         if manifest.status_enum is JobStatus.SUCCEEDED and download:
-            return self.download(job_id)
+            # The in-memory manifest holds the URLs exactly as just fetched. The copy
+            # on disk has signed query strings redacted (`secret_guard.scrub`), so
+            # reloading it here would download from a URL that no longer grants
+            # access. A later standalone `download` meets the redacted URL, gets the
+            # provider's expired-URL answer, and `resume` re-fetches fresh ones.
+            return self.download(job_id, manifest=manifest)
         return manifest
 
     # --------------------------------------------------------------------- resume
@@ -439,9 +444,21 @@ class JobOrchestrator:
 
     # ------------------------------------------------------------------- download
 
-    def download(self, job_id: str, *, only_kinds: tuple[str, ...] | None = None) -> JobManifest:
-        """Fetch every offered artifact to disk and hash it."""
-        manifest = self.store.load(job_id)
+    def download(
+        self,
+        job_id: str,
+        *,
+        only_kinds: tuple[str, ...] | None = None,
+        manifest: JobManifest | None = None,
+    ) -> JobManifest:
+        """Fetch every offered artifact to disk and hash it.
+
+        `manifest` lets `poll` pass the job it just refreshed, whose output URLs are
+        the live ones; without it the job is loaded from disk, where signed URLs are
+        stored redacted.
+        """
+        if manifest is None or manifest.job_id != job_id:
+            manifest = self.store.load(job_id)
         if not manifest.output_urls:
             raise ProviderError(
                 ErrorKind.MISSING_OUTPUT,

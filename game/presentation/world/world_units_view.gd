@@ -121,6 +121,9 @@ signal combat_presentation_finished(attacker_id: int, defender_id: int)
 const Warrior3DExperimentScript = preload("res://presentation/warrior_3d_unit_experiment.gd")
 const Warrior3DAnimationRemapScript = preload("res://presentation/warrior_3d_animation_remap.gd")
 const WorldUnitLegGrounderScript = preload("res://presentation/world/world_unit_leg_grounder.gd")
+# Dev override (env EOM_BASIC_WARRIOR_MODELS): Basic Warrior v1 MVP figures for
+# the humanoid melee types; presentation only (see basic_warrior_visual.gd).
+const BasicWarriorVisualScript = preload("res://presentation/world/basic_warrior_visual.gd")
 
 const MODEL_ROOT_NAME := "ModelRoot"
 # Visual scale below the unit root, tuned for terrain scale S=1.
@@ -251,6 +254,10 @@ var _root_by_unit_id: Dictionary = {}
 var _type_by_unit_id: Dictionary = {}
 var _scene_by_type: Dictionary = {}
 var _warned_types: Dictionary = {}
+# Basic Warrior dev override: rig paths from the env (read once) and, per unit
+# rendered with one, {rig, grip} (grip = the MVP grip report, never certified).
+var _basic_warrior_rigs = null
+var _basic_warrior_by_unit_id: Dictionary = {}
 
 # N7f locomotion state (presentation-only; never read by gameplay).
 # unit id -> current authoritative target anchor (root position).
@@ -286,6 +293,14 @@ var _last_play_one_shot := false
 # speed is independent and stays at 1.0.
 static func locomotion_translation_speed() -> float:
 	return LOCOMOTION_SPEED_UNITS_PER_SEC * LOCOMOTION_TRANSLATION_SPEED_SCALE
+
+
+# Visual glide speed for one unit: Basic Warrior figures walk at the shared
+# WALK_TEMPO_FACTOR of it (presentation timing only; never gameplay).
+func _translation_speed_for_unit(unit_id: int) -> float:
+	if _basic_warrior_by_unit_id.has(unit_id):
+		return locomotion_translation_speed() * BasicWarriorVisualScript.WALK_TEMPO_FACTOR
+	return locomotion_translation_speed()
 
 
 func _process(delta: float) -> void:
@@ -412,14 +427,26 @@ func _reconcile() -> void:
 		_ground_settle_by_unit_id.erase(stale_id)
 		_player_by_unit_id.erase(stale_id)
 		_grounder_by_unit_id.erase(stale_id)
+		_basic_warrior_by_unit_id.erase(stale_id)
 		_facing_clear(stale_id)
 
 
 func _create_unit_root(unit_id: int, type_id: String) -> Node3D:
-	var scene := _scene_for_type(type_id)
-	if scene == null:
-		return null
-	var model: Node = scene.instantiate()
+	var bw_rig := _basic_warrior_rig_for(unit_id, type_id)
+	var bw: Dictionary = {}
+	if not bw_rig.is_empty():
+		bw = BasicWarriorVisualScript.instantiate(bw_rig)
+		if not bool(bw.get("ok", false)):
+			_warn_type_once(type_id, "Basic Warrior override skipped: %s" % str(bw.get("reason", "")))
+			bw_rig = ""
+	var model: Node = null
+	if not bw_rig.is_empty():
+		model = bw["model"]
+	else:
+		var scene := _scene_for_type(type_id)
+		if scene == null:
+			return null
+		model = scene.instantiate()
 	if model == null:
 		push_error("world_units_view: instantiate failed for unit %d type %s" % [unit_id, type_id])
 		return null
@@ -430,7 +457,8 @@ func _create_unit_root(unit_id: int, type_id: String) -> Node3D:
 	model_root.name = MODEL_ROOT_NAME
 	model_root.scale = Vector3.ONE * MODEL_ROOT_SCALE
 	# glTF-authored +Z front -> locked -Z effective forward (see constant).
-	if model is Node3D:
+	# Basic Warrior rigs are turned to -Z by their own rest feet.
+	if model is Node3D and bw_rig.is_empty():
 		(model as Node3D).rotation = Vector3(0.0, MODEL_FORWARD_CORRECTION_YAW, 0.0)
 	model_root.add_child(model)
 	root.add_child(model_root)
@@ -442,15 +470,86 @@ func _create_unit_root(unit_id: int, type_id: String) -> Node3D:
 		_warn_type_once(type_id, "no AnimationPlayer for unit animation")
 	else:
 		_player_by_unit_id[unit_id] = player
-	_attach_leg_grounder(unit_id, model, model_root, type_id)
+	_attach_leg_grounder(unit_id, model, model_root, type_id, not bw_rig.is_empty())
+	if not bw_rig.is_empty():
+		_basic_warrior_by_unit_id[unit_id] = {"rig": bw_rig, "grip": {}}
+		# Sole sampling and the grip bind read global transforms: done now, or
+		# when the unit enters the tree (snapshots can arrive before the view does).
+		if root.is_inside_tree():
+			_finish_basic_warrior(unit_id, bw, model_root, root, type_id)
+		else:
+			root.tree_entered.connect(
+				_finish_basic_warrior.bind(unit_id, bw, model_root, root, type_id), CONNECT_ONE_SHOT
+			)
 	_play_semantic_clip(unit_id, SEMANTIC_IDLE_CLIP)
 	return root
+
+
+# Basic Warrior dev override: rig for this unit, or "" (override off, or the
+# type is not a humanoid melee profile). Rigs cycle by unit id.
+func _basic_warrior_rig_for(unit_id: int, type_id: String) -> String:
+	if _basic_warrior_rigs == null:
+		_basic_warrior_rigs = BasicWarriorVisualScript.env_rig_paths()
+	var rigs: Array = _basic_warrior_rigs
+	if rigs.is_empty() or not BasicWarriorVisualScript.applies_to_type(type_id):
+		return ""
+	return str(rigs[posmod(unit_id, rigs.size())])
+
+
+# Sole plane (the grounder's rest sole height) and the MVP club grip, which
+# runs after the grounder.
+func _finish_basic_warrior(
+	unit_id: int, bw: Dictionary, model_root: Node3D, root: Node3D, type_id: String
+) -> void:
+	if _root_by_unit_id.get(unit_id) != root:
+		return
+	var rig := str(_basic_warrior_by_unit_id[unit_id]["rig"])
+	var skeleton: Skeleton3D = bw["skeleton"]
+	var sole := BasicWarriorVisualScript.ground_model(bw["model"], skeleton, bw["player"], model_root, rig)
+	var grounder = _grounder_by_unit_id.get(unit_id)
+	if grounder != null:
+		grounder.set_rest_sole_height(sole)
+	var height := (
+		BasicWarriorVisualScript.reference_hip_model() * MODEL_ROOT_SCALE
+		* BasicWarriorVisualScript.HEIGHT_OF_HIP
+	)
+	var grip: Dictionary = BasicWarriorVisualScript.attach_mvp_club(skeleton, root, height)
+	if not bool(grip.get("ok", false)):
+		_warn_type_once(type_id, "Basic Warrior MVP grip failed: %s" % str(grip.get("reason", "")))
+	BasicWarriorVisualScript.place_grip_last(skeleton)
+	_basic_warrior_by_unit_id[unit_id]["grip"] = grip
+	_basic_warrior_by_unit_id[unit_id]["walk_speed"] = BasicWarriorVisualScript.walk_speed_scale(
+		skeleton, bw["player"], rig, _translation_speed_for_unit(unit_id)
+	)
+	# Dev test label: which generated outcome (A-E) this unit shows.
+	var letter := BasicWarriorVisualScript.letter_for_rig(rig)
+	_basic_warrior_by_unit_id[unit_id]["letter"] = letter
+	var label := Label3D.new()
+	label.name = "BasicWarriorLetter"
+	label.text = "%s (enhet %d)" % [letter, unit_id]
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	# Under ModelRoot (follows the gliding visual), so sizes are in its scaled units.
+	label.pixel_size = 0.004
+	label.font_size = 32
+	label.outline_size = 8
+	label.position = Vector3.UP * (
+		BasicWarriorVisualScript.reference_hip_model() * BasicWarriorVisualScript.HEIGHT_OF_HIP * 1.2
+	)
+	model_root.add_child(label)
+
+
+# {rig, grip, letter} when the unit is rendered as a Basic Warrior MVP figure, else {}.
+func basic_warrior_info(unit_id: int) -> Dictionary:
+	return _basic_warrior_by_unit_id.get(unit_id, {})
 
 
 # Attaches the N7f skeletal foot grounding to the character's Skeleton3D
 # (post-animation pose override; upright body, grounded feet). A rig that
 # cannot bind only warns — the unit stays valid with its animated pose.
-func _attach_leg_grounder(unit_id: int, model: Node, model_root: Node3D, type_id: String) -> void:
+func _attach_leg_grounder(
+	unit_id: int, model: Node, model_root: Node3D, type_id: String, basic_warrior := false
+) -> void:
 	var skeleton := _find_skeleton(model)
 	if skeleton == null:
 		_warn_type_once(type_id, "no Skeleton3D for leg grounding")
@@ -458,6 +557,8 @@ func _attach_leg_grounder(unit_id: int, model: Node, model_root: Node3D, type_id
 	var grounder := WorldUnitLegGrounderScript.new()
 	grounder.name = "LegGrounder"
 	skeleton.add_child(grounder)
+	if basic_warrior:
+		BasicWarriorVisualScript.configure_grounder(grounder, 0.0)
 	if not grounder.setup(_surface_sampler, model_root):
 		_warn_type_once(type_id, "leg-grounding bones not found; skeletal grounding disabled")
 		grounder.queue_free()
@@ -623,7 +724,7 @@ func _begin_locomotion(unit_id: int, from_pos: Vector3, to_anchor: Vector3) -> v
 		"end": to_anchor,
 		"dir": dir,
 		"elapsed": 0.0,
-		"duration": maxf(dist / locomotion_translation_speed(), LOCOMOTION_MIN_DURATION_SEC),
+		"duration": maxf(dist / _translation_speed_for_unit(unit_id), LOCOMOTION_MIN_DURATION_SEC),
 	}
 	# Visual stays where it was: root moved to the anchor, offset compensates.
 	model_root.position = from_pos - to_anchor
@@ -1255,7 +1356,7 @@ func _make_combat_travel(unit_id: int, from_pos: Vector3, to_pos: Vector3) -> Di
 		"end": to_pos,
 		"dir": dir,
 		"elapsed": 0.0,
-		"duration": maxf(dist / locomotion_translation_speed(), LOCOMOTION_MIN_DURATION_SEC) if dist > 0.0001 else 0.0,
+		"duration": maxf(dist / _translation_speed_for_unit(unit_id), LOCOMOTION_MIN_DURATION_SEC) if dist > 0.0001 else 0.0,
 	}
 
 
@@ -1964,7 +2065,7 @@ func _semantic_clip_available(unit_id: int, semantic: String) -> bool:
 	if player == null:
 		return false
 	var clip: String = Warrior3DAnimationRemapScript.glb_clip_for_visual(
-		semantic, true, str(_type_by_unit_id.get(unit_id, ""))
+		semantic, true, _clip_type_for_unit(unit_id)
 	)
 	return player.has_animation(clip)
 
@@ -2028,7 +2129,9 @@ func _play_remapped_semantic(unit_id: int, semantic: String, one_shot: bool) -> 
 	if player == null:
 		return -1.0
 	var type_id := str(_type_by_unit_id.get(unit_id, ""))
-	var clip: String = Warrior3DAnimationRemapScript.glb_clip_for_visual(semantic, true, type_id)
+	var clip: String = Warrior3DAnimationRemapScript.glb_clip_for_visual(
+		semantic, true, _clip_type_for_unit(unit_id)
+	)
 	if not player.has_animation(clip):
 		_warn_type_once(type_id, "clip '%s' (semantic %s) not found" % [clip, semantic])
 		return -1.0
@@ -2041,12 +2144,25 @@ func _play_remapped_semantic(unit_id: int, semantic: String, one_shot: bool) -> 
 	# one-shots still begin at frame 0. Completion = clip.length from now.
 	# Reset speed_scale in case a prior Dead freeze left custom_speed 0.
 	player.speed_scale = 1.0
-	player.play(clip, blend_sec, 1.0, false)
+	# Basic Warrior figures: Walking plays at the rate that matches their stride
+	# to the fixed glide speed (timing only; every other clip stays at 1.0).
+	var custom_speed := 1.0
+	if semantic == SEMANTIC_WALK_CLIP and _basic_warrior_by_unit_id.has(unit_id):
+		custom_speed = float(_basic_warrior_by_unit_id[unit_id].get("walk_speed", 1.0))
+	player.play(clip, blend_sec, custom_speed, false)
 	_last_play_unit_id = unit_id
 	_last_play_semantic = semantic
 	_last_play_blend_sec = blend_sec
 	_last_play_one_shot = one_shot
 	return maxf(float(anim.length), 0.0) if one_shot else 0.0
+
+
+# Remap table for the unit's clips: Basic Warrior figures carry the package
+# library, named like the generated_warrior GLB (identity remap).
+func _clip_type_for_unit(unit_id: int) -> String:
+	if _basic_warrior_by_unit_id.has(unit_id):
+		return BasicWarriorVisualScript.CLIP_REMAP_TYPE
+	return str(_type_by_unit_id.get(unit_id, ""))
 
 
 static func _find_animation_player(node: Node) -> AnimationPlayer:

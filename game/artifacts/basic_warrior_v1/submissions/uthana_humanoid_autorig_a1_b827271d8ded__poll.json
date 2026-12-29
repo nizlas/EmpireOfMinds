@@ -1,0 +1,29 @@
+{
+  "artifacts": [
+    {
+      "hash_matches": true,
+      "kind": "rigged_character_glb",
+      "present_on_disk": true,
+      "relative_path": "artifacts/assetgen/jobs/uthana_humanoid_autorig_a1_b827271d8ded/outputs/uthana_humanoid_autorig_a1_b827271d8ded__rigged_character_glb.glb",
+      "sha256": "ed31dcdbbb95f9d6f391e28363980e9c566d236d9ebb90909face1bcc3b87834",
+      "size_bytes": 5837716
+    }
+  ],
+  "contract_version": "assetgen-provider-contract-v1",
+  "error": null,
+  "idempotency_key": "b827271d8ded1cc0e153d90637c6150106006368bc2a86d1d8cd5fa0536d71d5",
+  "job_id": "uthana_humanoid_autorig_a1_b827271d8ded",
+  "manifest_path": "artifacts/assetgen/jobs/uthana_humanoid_autorig_a1_b827271d8ded/manifest.json",
+  "progress": 100,
+  "provider": "uthana",
+  "provider_model_version": "auto_rig:native:fingers=on",
+  "provider_task_id": "cQ237L6rf7Tn",
+  "reported_credits": null,
+  "resumable": false,
+  "retry_count": 0,
+  "status": "DOWNLOADED",
+  "structural_validation": {},
+  "submission_outcome": "CREATED",
+  "task_type": "character_autorig",
+  "visual_status": "PENDING_USER_REVIEW"
+}

@@ -1,0 +1,159 @@
+{
+  "candidates": [
+    {
+      "blocking_checks": [
+        "bipedal_humanoid",
+        "hands_and_legs_separated"
+      ],
+      "checks": [
+        {
+          "detail": ".glb is an accepted upload format",
+          "measured": {},
+          "name": "supported_format",
+          "verdict": "PASS"
+        },
+        {
+          "detail": "5141772 bytes vs limit 31457280",
+          "measured": {
+            "limit_bytes": 31457280,
+            "size_bytes": 5141772
+          },
+          "name": "size_under_limit",
+          "verdict": "PASS"
+        },
+        {
+          "detail": "parsed 31022 triangles from 1 surface(s)",
+          "measured": {
+            "generator": "pygltflib@v1.16.5",
+            "gltf_version": "2.0"
+          },
+          "name": "parses_as_gltf",
+          "verdict": "PASS"
+        },
+        {
+          "detail": "no skin found; this is a static mesh",
+          "measured": {},
+          "name": "no_existing_rig",
+          "verdict": "PASS"
+        },
+        {
+          "detail": "no animation channels present",
+          "measured": {},
+          "name": "no_animation",
+          "verdict": "PASS"
+        },
+        {
+          "detail": "no skeleton present to misclassify",
+          "measured": {},
+          "name": "not_a_fingerless_provider_rig",
+          "verdict": "PASS"
+        },
+        {
+          "detail": "1 of 1 material(s) carry a base colour texture",
+          "measured": {
+            "embedded_image_count": 1
+          },
+          "name": "textured_mesh",
+          "verdict": "PASS"
+        },
+        {
+          "detail": "height/depth 4.49 vs minimum 1.8",
+          "measured": {
+            "aabb_extents": [
+              1.2057220339775085,
+              1.9020701050758362,
+              0.42376501858234406
+            ],
+            "arm_span_over_height": 0.6339,
+            "height": 1.9020701050758362,
+            "height_over_depth": 4.4885,
+            "up_axis_index": 1
+          },
+          "name": "upright_standing_proportions",
+          "verdict": "PASS"
+        },
+        {
+          "detail": "arm span / height 0.63 is consistent with an A-pose. Bounding-box evidence only: it cannot prove the limbs are actually spread, so visual confirmation is still required",
+          "measured": {
+            "aabb_extents": [
+              1.2057220339775085,
+              1.9020701050758362,
+              0.42376501858234406
+            ],
+            "arm_span_over_height": 0.6339,
+            "height": 1.9020701050758362,
+            "height_over_depth": 4.4885,
+            "up_axis_index": 1
+          },
+          "name": "neutral_a_or_t_pose",
+          "verdict": "PASS"
+        },
+        {
+          "detail": "bipedal topology cannot be established from geometry alone by this tooling; requires an explicit human waiver recording that the model is a biped",
+          "measured": {
+            "aabb_extents": [
+              1.2057220339775085,
+              1.9020701050758362,
+              0.42376501858234406
+            ],
+            "arm_span_over_height": 0.6339,
+            "height": 1.9020701050758362,
+            "height_over_depth": 4.4885,
+            "up_axis_index": 1
+          },
+          "name": "bipedal_humanoid",
+          "verdict": "UNVERIFIABLE"
+        },
+        {
+          "detail": "limb separation (fused fingers, legs touching) cannot be measured reliably here and drives auto-rig quality; requires an explicit human waiver after visual review",
+          "measured": {
+            "aabb_extents": [
+              1.2057220339775085,
+              1.9020701050758362,
+              0.42376501858234406
+            ],
+            "arm_span_over_height": 0.6339,
+            "height": 1.9020701050758362,
+            "height_over_depth": 4.4885,
+            "up_axis_index": 1
+          },
+          "name": "hands_and_legs_separated",
+          "verdict": "UNVERIFIABLE"
+        }
+      ],
+      "failed_checks": [],
+      "file": "C:\\Users\\nicla\\development\\EmpireOfMinds-basic-warrior\\artifacts\\assetgen\\jobs\\meshy_character_3d_a1_1b49429a9182\\outputs\\meshy_character_3d_a1_1b49429a9182__model_glb.glb",
+      "human_confirmed_checks": [],
+      "ignored_confirmations": [
+        {
+          "check": "bipedal_humanoid",
+          "reason": "recorded against different bytes than the file on disk"
+        },
+        {
+          "check": "hands_and_legs_separated",
+          "reason": "recorded against different bytes than the file on disk"
+        },
+        {
+          "check": "visual_equivalence",
+          "reason": "recorded against different bytes than the file on disk"
+        }
+      ],
+      "relative_name": "meshy_character_3d_a1_1b49429a9182__model_glb.glb",
+      "triangle_count": 31022,
+      "unverifiable_checks": [
+        "bipedal_humanoid",
+        "hands_and_legs_separated"
+      ],
+      "upload_allowed": false,
+      "verdict": "FAIL",
+      "waivable_checks": [
+        "bipedal_humanoid",
+        "hands_and_legs_separated"
+      ]
+    }
+  ],
+  "candidates_examined": 1,
+  "conclusion": "NO_SAFE_UNRIGGED_CHARACTER_INPUT",
+  "note": "A candidate marked upload_allowed=false because of UNVERIFIABLE checks is not condemned - it needs an explicit human waiver. Nothing is uploaded automatically.",
+  "uploadable_candidates": []
+}

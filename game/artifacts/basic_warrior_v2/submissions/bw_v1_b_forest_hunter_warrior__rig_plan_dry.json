@@ -1,0 +1,190 @@
+{
+  "command": "autorig",
+  "gate": {
+    "blocking_checks": [],
+    "checks": [
+      {
+        "detail": ".glb is an accepted upload format",
+        "measured": {},
+        "name": "supported_format",
+        "verdict": "PASS"
+      },
+      {
+        "detail": "3228964 bytes vs limit 31457280",
+        "measured": {
+          "limit_bytes": 31457280,
+          "size_bytes": 3228964
+        },
+        "name": "size_under_limit",
+        "verdict": "PASS"
+      },
+      {
+        "detail": "parsed 6030 triangles from 1 surface(s)",
+        "measured": {
+          "generator": "pygltflib@v1.16.5",
+          "gltf_version": "2.0"
+        },
+        "name": "parses_as_gltf",
+        "verdict": "PASS"
+      },
+      {
+        "detail": "no skin found; this is a static mesh",
+        "measured": {},
+        "name": "no_existing_rig",
+        "verdict": "PASS"
+      },
+      {
+        "detail": "no animation channels present",
+        "measured": {},
+        "name": "no_animation",
+        "verdict": "PASS"
+      },
+      {
+        "detail": "no skeleton present to misclassify",
+        "measured": {},
+        "name": "not_a_fingerless_provider_rig",
+        "verdict": "PASS"
+      },
+      {
+        "detail": "1 of 1 material(s) carry a base colour texture",
+        "measured": {
+          "embedded_image_count": 1
+        },
+        "name": "textured_mesh",
+        "verdict": "PASS"
+      },
+      {
+        "detail": "height/depth 5.18 vs minimum 1.8",
+        "measured": {
+          "aabb_extents": [
+            0.5170900225639343,
+            0.9506840109825134,
+            0.1835929974913597
+          ],
+          "arm_span_over_height": 0.5439,
+          "height": 0.9506840109825134,
+          "height_over_depth": 5.1782,
+          "up_axis_index": 1
+        },
+        "name": "upright_standing_proportions",
+        "verdict": "PASS"
+      },
+      {
+        "detail": "arm span / height 0.54 is consistent with an A-pose. Bounding-box evidence only: it cannot prove the limbs are actually spread, so visual confirmation is still required",
+        "measured": {
+          "aabb_extents": [
+            0.5170900225639343,
+            0.9506840109825134,
+            0.1835929974913597
+          ],
+          "arm_span_over_height": 0.5439,
+          "height": 0.9506840109825134,
+          "height_over_depth": 5.1782,
+          "up_axis_index": 1
+        },
+        "name": "neutral_a_or_t_pose",
+        "verdict": "PASS"
+      },
+      {
+        "detail": "human observation by Claude (agent), not the owner on 2026-10-25 via Agent technical check (Basic Warrior v2, owner mandate 2026-10-25 delegating routine intermediate reviews of this batch to the agent): Meshy's own front thumbnail of this exact mesh job plus the humanoid gate's measured AABB (upright, arm span/height in the A/T-pose band). Not an owner review.: Two legs, two arms and one head, upright; a bipedal humanoid in the front thumbnail. (the gate itself did not and cannot verify this)",
+        "measured": {
+          "aabb_extents": [
+            0.5170900225639343,
+            0.9506840109825134,
+            0.1835929974913597
+          ],
+          "arm_span_over_height": 0.5439,
+          "evidence_class": "human_observation",
+          "height": 0.9506840109825134,
+          "height_over_depth": 5.1782,
+          "method": "Agent technical check (Basic Warrior v2, owner mandate 2026-10-25 delegating routine intermediate reviews of this batch to the agent): Meshy's own front thumbnail of this exact mesh job plus the humanoid gate's measured AABB (upright, arm span/height in the A/T-pose band). Not an owner review.",
+          "observed_on": "2026-10-25",
+          "observer": "Claude (agent), not the owner",
+          "subject_sha256": "1b7f54cf859ff9b62c4659adb92f3d71888b5b6e23f86eaeb11109a41fe7e450",
+          "up_axis_index": 1
+        },
+        "name": "bipedal_humanoid",
+        "verdict": "WAIVED"
+      },
+      {
+        "detail": "human observation by Claude (agent), not the owner on 2026-10-25 via Agent technical check (Basic Warrior v2, owner mandate 2026-10-25 delegating routine intermediate reviews of this batch to the agent): Meshy's own front thumbnail of this exact mesh job plus the humanoid gate's measured AABB (upright, arm span/height in the A/T-pose band). Not an owner review.: Arms clear of the torso, legs apart in trousers below the tunic; fingers distinguishable at thumbnail resolution. (the gate itself did not and cannot verify this)",
+        "measured": {
+          "aabb_extents": [
+            0.5170900225639343,
+            0.9506840109825134,
+            0.1835929974913597
+          ],
+          "arm_span_over_height": 0.5439,
+          "evidence_class": "human_observation",
+          "height": 0.9506840109825134,
+          "height_over_depth": 5.1782,
+          "method": "Agent technical check (Basic Warrior v2, owner mandate 2026-10-25 delegating routine intermediate reviews of this batch to the agent): Meshy's own front thumbnail of this exact mesh job plus the humanoid gate's measured AABB (upright, arm span/height in the A/T-pose band). Not an owner review.",
+          "observed_on": "2026-10-25",
+          "observer": "Claude (agent), not the owner",
+          "subject_sha256": "1b7f54cf859ff9b62c4659adb92f3d71888b5b6e23f86eaeb11109a41fe7e450",
+          "up_axis_index": 1
+        },
+        "name": "hands_and_legs_separated",
+        "verdict": "WAIVED"
+      }
+    ],
+    "failed_checks": [],
+    "file": "C:\\Users\\nicla\\development\\EmpireOfMinds-basic-warrior\\artifacts\\assetgen\\jobs\\meshy_character_3d_a1_0e1112aa66e5\\outputs\\meshy_character_3d_a1_0e1112aa66e5__model_glb.glb",
+    "human_confirmed_checks": [
+      "bipedal_humanoid",
+      "hands_and_legs_separated"
+    ],
+    "ignored_confirmations": [],
+    "relative_name": "meshy_character_3d_a1_0e1112aa66e5__model_glb.glb",
+    "triangle_count": 6030,
+    "unverifiable_checks": [],
+    "upload_allowed": true,
+    "verdict": "PASS",
+    "waivable_checks": []
+  },
+  "mode": "dry-run",
+  "plan": {
+    "contract_version": "assetgen-provider-contract-v1",
+    "credential_env_var": "UTHANA_API_KEY",
+    "credential_present": true,
+    "idempotency_key": "04c0072c4ff697befd8009732a436fb62f16c9b9a547870380cd921ca3d41dcd",
+    "inputs": [
+      {
+        "order": 0,
+        "path": "artifacts/assetgen/jobs/meshy_character_3d_a1_0e1112aa66e5/outputs/meshy_character_3d_a1_0e1112aa66e5__model_glb.glb",
+        "role": "humanoid_mesh",
+        "sha256": "1b7f54cf859ff9b62c4659adb92f3d71888b5b6e23f86eaeb11109a41fe7e450"
+      }
+    ],
+    "job_id": "uthana_humanoid_autorig_a1_04c0072c4ff6",
+    "prompt_hash": "",
+    "provider": "uthana",
+    "provider_endpoint": "/graphql#create_character",
+    "provider_model_version": "auto_rig:native:fingers=on",
+    "submission": {
+      "auth": "Basic base64(<UTHANA_API_KEY>:)",
+      "consumes_character_slot": true,
+      "file": "meshy_character_3d_a1_0e1112aa66e5__model_glb.glb",
+      "file_size_bytes": 3228964,
+      "graphql_operation": "create_character",
+      "method": "POST",
+      "multipart_parts": [
+        "operations",
+        "map",
+        "0"
+      ],
+      "paid": true,
+      "url": "https://uthana.com/graphql",
+      "variables": {
+        "auto_rig": true,
+        "auto_rig_front_facing": true,
+        "include_fingers": true,
+        "name": "bw_v1_b_forest_hunter_warrior",
+        "rerig_target": null
+      }
+    },
+    "task_type": "character_autorig",
+    "validation": "OK",
+    "would_submit": true
+  }
+}

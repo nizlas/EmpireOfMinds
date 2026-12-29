@@ -864,6 +864,66 @@ and those two failures need opposite fixes.
 
 ## 7. Character auto-rig chain (Meshy → Uthana)
 
+### One Basic Warrior per scenario (MVP chain, 2026-12-29)
+
+`tools/basic_warrior/warrior.py` takes **one** warrior definition through the whole
+chain: image → Meshy Smart Topology (~6,000 triangles) → Uthana rig with fingers →
+humanoid import → game manifest. It is a thin entry over the commands in this
+document; the barriers (`--live`, opt-in, confirmed plan digest, one submission per
+plan, visual review, humanoid gate) stay in `tools/assetgen`. The result is an MVP:
+the club grip is not certified.
+
+**The prompt template the tool uses** is versioned in `tools/basic_warrior/`:
+
+| part | file |
+|---|---|
+| current template, `basic-warrior-template-v2` | `basic_warrior_image_prompt_v2.txt` |
+| fixed fields, provider settings, cost estimates, role of each field | `basic_warrior_shared_contract_v2.json` |
+| builder (`TEMPLATES`, `render_definition`) | `render_prompts.py` |
+| example definition | `examples/bw_example_upland_raider.json` |
+
+A change of wording is a new version, never an edit of a used one. Version 1 and the
+five prompts locked with it are history
+([ASSET_REQUEST_PACKS/BASIC_WARRIOR_V1.md](ASSET_REQUEST_PACKS/BASIC_WARRIOR_V1.md)).
+**Version 2 has not been generated from yet; its visual result is unproven.**
+
+The template separates four things:
+
+- **Fixed expression:** rough, weather-beaten, combat-ready, clear silhouette, simple
+  materials; neither townsfolk nor elite.
+- **Controlled variation (cosmetic):** history and culture, build, clothing, palette, face.
+- **Technical contract:** A-pose, bare separated hands, no held weapon (the club comes
+  from the equipment chain), clothing judged by whether the limbs can move.
+- **Gameplay:** the definition names a decided `unit_type`. Its stats are recorded at
+  lock time and a definition that carries its own stats is refused. The contract's
+  `field_roles` says which fields are cosmetic and which still lack a link to game
+  data (protection, scenario/civilisation, player colour).
+
+Dry run for one warrior, offline and free:
+
+```powershell
+py -3.12 tools/basic_warrior/warrior.py lock tools/basic_warrior/examples/bw_example_upland_raider.json
+py -3.12 tools/basic_warrior/warrior.py plan bw_example_upland_raider
+```
+
+`lock` writes the package `game/artifacts/basic_warriors/<unit_id>/`; `plan` shows
+what is saved, the estimate and the exact next request. Paid steps are `submit`
+(needs `approve-budget` first) and `fetch`; one job per step, no retries.
+
+**Reuse without paying again.** A saved step is never bought again, and a job that was
+submitted is fetched, not resubmitted. An output that already exists elsewhere is
+stored with `warrior.py reuse <package> <image|mesh|rig> <file> --source <job id>`.
+`warrior.py import <package> --godot <exe>` then makes the game manifest, and the
+client shows that one warrior for every warrior unit:
+
+```powershell
+$env:EOM_BASIC_WARRIOR_MODELS="1"; $env:EOM_BASIC_WARRIOR_PACKAGE="res://artifacts/basic_warriors/<unit_id>/game_manifest.json"
+```
+
+The five saved test figures need no package: `EOM_BASIC_WARRIOR_MODELS="A"` (or B–E)
+uses one of them for every warrior. Choosing the package from saved scenario data is
+not built; the environment variables are the only selector.
+
 The intended chain for a new humanoid:
 
 1. Generate or author a **static, textured, unrigged** humanoid mesh in a

@@ -1,0 +1,15 @@
+{
+  "contract_version": "basic-warrior-shared-contract-v1",
+  "template_version": "basic-warrior-template-v1",
+  "source": "Fixed block reused from the C2t.5 N1 production contract (fixed_production_contract_B), which composed tools/assetgen/humanoid_gate.py requirements; same for all five figures.",
+  "fields": {
+    "shared_art_direction": "painted-realistic game character style consistent with a stylised-realistic 3D strategy game, matte worn plain materials, camera at chest height, the whole figure inside the frame with margin, plain uniform light grey background, no ground shadow, no watermark",
+    "a_pose_specification": "arms straight and held away from the body at about 40 degrees, elbows not bent, legs straight and separated about hip-width, feet flat, head level, facing the camera, both hands open and relaxed with palms facing the thighs and slightly forward, thumbs held away from the palms"
+  },
+  "provider_parameters": {
+    "character_image": {"provider": "meshy", "ai_model": "gpt-image-2", "aspect_ratio": "3:4", "pose_mode": "a-pose", "remove_background": true},
+    "character_3d": {"provider": "meshy", "ai_model": "latest", "pose_mode": "a-pose", "should_remesh": true, "topology": "triangle", "target_polycount": 30000, "should_texture": true, "enable_pbr": false, "texture_resolution": "2k", "origin_at": "bottom"},
+    "autorig": {"provider": "uthana", "auto_rig": true, "auto_rig_front_facing": true, "include_fingers": true}
+  },
+  "provider_parameters_note": "These are the existing tools/assetgen/character_pipeline.py defaults; they are recorded here, not chosen by the template."
+}

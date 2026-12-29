@@ -52,6 +52,9 @@ COMMAND_RISK: dict[str, OperationClass] = {
     "autorig": OperationClass.PAID_CREATE,
     "shield-multiview": OperationClass.PAID_CREATE,
     "shield-3d": OperationClass.PAID_CREATE,
+    # The character chain (C2t.5): a reference image and its reconstruction.
+    "character-image": OperationClass.PAID_CREATE,
+    "character-3d": OperationClass.PAID_CREATE,
 }
 
 #: Commands whose paid class only applies when an explicit submit flag is given.
@@ -59,7 +62,7 @@ COMMAND_RISK: dict[str, OperationClass] = {
 #: PAID_CREATE declaration is still the command's class, because that is what the
 #: command is FOR; the flag decides whether this invocation exercises it.
 PAID_ONLY_WITH_SUBMIT: frozenset[str] = frozenset(
-    {"autorig", "shield-multiview", "shield-3d"}
+    {"autorig", "shield-multiview", "shield-3d", "character-image", "character-3d"}
 )
 
 #: Which provider each paid command spends against. Used to build its plan.
@@ -67,6 +70,8 @@ PAID_COMMAND_PROVIDER: dict[str, str] = {
     "autorig": "uthana",
     "shield-multiview": "meshy",
     "shield-3d": "meshy",
+    "character-image": "meshy",
+    "character-3d": "meshy",
 }
 
 

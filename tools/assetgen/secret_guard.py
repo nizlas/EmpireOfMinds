@@ -60,6 +60,19 @@ KEY_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("bare_bearer_token", re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{8,}")),
 )
 
+#: A signed artifact URL carries its own access token in the query string
+#: (CloudFront `Expires`/`Signature`/`Key-Pair-Id`, S3 `X-Amz-*`, GCS `X-Goog-*`,
+#: `sig`/`token` styles). Until it expires such a URL IS a credential: anyone who
+#: reads it can fetch the artifact. Meshy returns exactly this form for every
+#: image and model (C2t.5), and the job manifest records output URLs, so the
+#: query is replaced wherever text is scrubbed. Scheme, host and path stay, which
+#: keeps the audit trail useful without keeping the access.
+SIGNED_URL_QUERY = re.compile(
+    r"(?i)(https?://[^\s\"'<>?#]+)\?"
+    r"([^\s\"'<>#]*(?:signature|expires=|key-pair-id|x-amz-|x-goog-|\bsig=|\btoken=|policy=)"
+    r"[^\s\"'<>#]*)"
+)
+
 
 def redact_headers(headers: dict | None) -> dict:
     """Replace every secret-bearing header value by semantics.
@@ -175,6 +188,7 @@ def scrub(text: str) -> str:
         out = out.replace(secret, REDACTED)
     for _name, pattern in KEY_PATTERNS:
         out = pattern.sub(REDACTED, out)
+    out = SIGNED_URL_QUERY.sub(lambda m: f"{m.group(1)}?{REDACTED}", out)
     return out
 
 

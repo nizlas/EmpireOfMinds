@@ -1,0 +1,17 @@
+{
+  "definitions_version": "basic-warrior-definitions-v2",
+  "template_version": "basic-warrior-template-v2",
+  "unit_id": "bw_example_upland_raider",
+  "name": "Upland raider",
+  "scenario": "example only; not tied to a saved scenario",
+  "unit_type": "warrior",
+  "fields": {
+    "historical_context": "A small upland people at the very start of its history; cold wind, stony passes, constant feuds over grazing and water; its fighters are seasoned raiders and defenders. Permitted materials: coarse wool, hide, plant-fibre cord, wood, bone; no metal.",
+    "body_build": "Average height, lean and hard, strong legs and forearms from climbing, wiry rather than bulky.",
+    "clothing_design": "A short coarse wool tunic ending above the knee with side slits, a sleeveless hide vest worn close over it, wool leg wraps bound with cord, and laced hide shoes. Forearms and wrists bare.",
+    "materials_and_protection": "Coarse wool, worn hide and plant-fibre cord. No armour: no metal, no helmet, no shield, no padding, no bracers or gloves. The hide vest is clothing, not protection.",
+    "identity_details": "Adult in the early thirties, angular weather-beaten face, a healed scar through one eyebrow, dark hair roughly cut and tied back, short beard, wind-burnt skin.",
+    "palette_and_details": "Charcoal-brown wool as the large field, a tawny hide vest, faded ochre cord bindings; no jewellery, nothing shiny.",
+    "visual_stat_rationale": "The first melee troop: experienced and dangerous at close quarters but poorly equipped, so the threat shows in face, bearing and hard wear."
+  }
+}

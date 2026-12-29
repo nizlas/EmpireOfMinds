@@ -1,0 +1,23 @@
+Create one full-body character reference image for Empire of Minds, a historical strategy game.
+
+ROLE
+A Basic Warrior: the first available fighting troop, modestly equipped early melee infantry. A believable ordinary adult warrior, not an elite champion, fantasy hero or heavily armoured late-era soldier. The character will later carry a separate one-handed wooden club; do not depict the club or any other held equipment in this image.
+
+HISTORICAL AND VISUAL IDENTITY
+Historical context: A small coastal fishing and boat-building settlement at the very start of its history; wind and salt; fish, rope and timber; ordinary workers are mobilised when raiders come. Permitted materials: woven wool and plant fibre, rope, leather, wood; no metal.
+Body build and musculature: Medium height, fuller torso with a slight belly, robust heavy forearms from rope and oar work, less defined muscles than a trained fighter, sturdy legs.
+Clothing and silhouette: A short blue-grey woven tunic ending above the knee with sleeves rolled up above the elbow, simple knee-length leg garments, and practical low leather shoes. Forearms and wrists bare.
+Permitted materials and protection: Woven wool and plant fibre, leather shoes. No armour of any kind: no metal, no helmet, no shield, no padded or quilted protective layer, no bracers or gloves. Ordinary clothing only, matching the warrior definition, which grants no protection beyond its stats.
+Face, hair and individual identity: Adult man in his late thirties, broad weathered face, curly dark-blond hair, a full short beard, tanned light skin.
+Palette and restrained decoration: Blue-grey tunic as the large field with one simple woven border pattern along the hem; undyed knee-length leg garments; a rope belt.
+Gameplay-informed visual intention: An everyday worker mobilised for battle, shown respectfully through practical work clothes and a working body, not a caricature or a lesser class of person.
+
+Express these characteristics coherently without adding unlisted armour, advanced technology, prestige equipment or magical elements. Keep human proportions believable. Preserve the intended build rather than turning every warrior into the same muscular superhero.
+
+FIXED CHARACTER REFERENCE CONTRACT
+Use the shared art direction: painted-realistic game character style consistent with a stylised-realistic 3D strategy game, matte worn plain materials, camera at chest height, the whole figure inside the frame with margin, plain uniform light grey background, no ground shadow, no watermark.
+Show exactly one character, head to feet fully visible, centred, front-facing, with little perspective distortion. Use the project's neutral A-pose: arms straight and held away from the body at about 40 degrees, elbows not bent, legs straight and separated about hip-width, feet flat, head level, facing the camera, both hands open and relaxed with palms facing the thighs and slightly forward, thumbs held away from the palms. Keep arms away from the torso, legs visibly separated and feet unobscured. No action pose or clenched fists.
+Show both bare hands and wrists clearly. Each hand has exactly five anatomically plausible digits, including a distinct thumb. Fingers should be relaxed and visibly separated, with clear thumb-to-index separation, not mitten-like or fused. Avoid extreme finger splaying.
+Clothing may include a short tunic with appropriate slits or other simple period-appropriate garments. It must allow independent leg movement and must not bridge the limbs or conceal the hands. Do not replace culturally appropriate clothing with identical generic trousers on every character.
+Use even neutral lighting and a plain background suitable for image-to-3D extraction. No environment, text, labels, borders, dramatic shadows, motion blur, weapons, shields or accessories held in the hands. No cape or long dangling cloth in this initial test batch.
+Prioritise a readable silhouette and coherent large material/colour areas at strategy-game scale. Keep enough hand clarity for rigging without making the hands disproportionately large.

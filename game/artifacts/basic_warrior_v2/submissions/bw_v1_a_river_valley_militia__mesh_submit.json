@@ -1,0 +1,21 @@
+{
+  "approved_plan_sha256": "06f625eb1e5101fdb59dec737f76216d5d2143a04e96c5a8c8a665d017af7c86",
+  "artifacts": [],
+  "contract_version": "assetgen-provider-contract-v1",
+  "error": null,
+  "idempotency_key": "b2a3a036c8305bec42442039c5d3c47ced78e706c1515de60c9d4d966b7bea78",
+  "job_id": "meshy_character_3d_a1_b2a3a036c830",
+  "manifest_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_b2a3a036c830/manifest.json",
+  "progress": 0,
+  "provider": "meshy",
+  "provider_model_version": "meshy-t2.5",
+  "provider_task_id": "01a17368-a4e1-76a1-ac95-17eb8202ed12",
+  "reported_credits": null,
+  "resumable": true,
+  "retry_count": 0,
+  "status": "SUBMITTED",
+  "structural_validation": {},
+  "submission_outcome": "CREATED",
+  "task_type": "image_to_3d",
+  "visual_status": "PENDING_USER_REVIEW"
+}

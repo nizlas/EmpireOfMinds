@@ -1,0 +1,23 @@
+Create one full-body character reference image for Empire of Minds, a historical strategy game.
+
+ROLE
+A Basic Warrior: the first available fighting troop, modestly equipped early melee infantry. A believable ordinary adult warrior, not an elite champion, fantasy hero or heavily armoured late-era soldier. The character will later carry a separate one-handed wooden club; do not depict the club or any other held equipment in this image.
+
+HISTORICAL AND VISUAL IDENTITY
+Historical context: {{historical_context}}
+Body build and musculature: {{body_build}}
+Clothing and silhouette: {{clothing_design}}
+Permitted materials and protection: {{materials_and_protection}}
+Face, hair and individual identity: {{identity_details}}
+Palette and restrained decoration: {{palette_and_details}}
+Gameplay-informed visual intention: {{visual_stat_rationale}}
+
+Express these characteristics coherently without adding unlisted armour, advanced technology, prestige equipment or magical elements. Keep human proportions believable. Preserve the intended build rather than turning every warrior into the same muscular superhero.
+
+FIXED CHARACTER REFERENCE CONTRACT
+Use the shared art direction: {{shared_art_direction}}.
+Show exactly one character, head to feet fully visible, centred, front-facing, with little perspective distortion. Use the project's neutral A-pose: {{a_pose_specification}}. Keep arms away from the torso, legs visibly separated and feet unobscured. No action pose or clenched fists.
+Show both bare hands and wrists clearly. Each hand has exactly five anatomically plausible digits, including a distinct thumb. Fingers should be relaxed and visibly separated, with clear thumb-to-index separation, not mitten-like or fused. Avoid extreme finger splaying.
+Clothing may include a short tunic with appropriate slits or other simple period-appropriate garments. It must allow independent leg movement and must not bridge the limbs or conceal the hands. Do not replace culturally appropriate clothing with identical generic trousers on every character.
+Use even neutral lighting and a plain background suitable for image-to-3D extraction. No environment, text, labels, borders, dramatic shadows, motion blur, weapons, shields or accessories held in the hands. No cape or long dangling cloth in this initial test batch.
+Prioritise a readable silhouette and coherent large material/colour areas at strategy-game scale. Keep enough hand clarity for rigging without making the hands disproportionately large.

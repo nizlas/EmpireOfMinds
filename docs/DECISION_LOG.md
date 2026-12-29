@@ -2561,3 +2561,52 @@ Caveat:
 - The external process document *Empire of Minds — Prompt-, skill- och styrdokumentsflöde* is not tracked in this repository and must be updated by hand to match.
 - Earlier entries that mention the Cursor rule or skill, and the Phase 0 deliverable list in [PHASE_PLAN.md](PHASE_PLAN.md), are historical records and were left as written.
 
+
+## 2026-10-24 - Basic Warrior MVP: a five-figure visual trial, separate from strict hand-fixture certification
+
+Context: the owner moved priority from detailed hand-grip certification (C2t.x) to a visually usable MVP: five generated Basic Warrior figures standing in a row on the real map and swinging their clubs in sync, to judge varied starting warriors at game scale.
+
+Decision:
+
+- **The trial is an MVP, not certification.** It uses the existing image → static mesh → Uthana rig chain, the existing animation library and the existing club asset. The club is attached with the existing non-certified palm-socket path (`presentation/world/generated_warrior_equipment.gd`), labelled as an MVP fallback. The strict hand-fixture certification track stays a future track and is not a condition for the trial; no certificate is minted or faked and no validity check (invalid resources, NaN, missing required bones) is switched off.
+- **Basic Warrior is a generative archetype, not five classes.** The owner's template is introduced as [ASSET_REQUEST_PACKS/BASIC_WARRIOR_V1.md](ASSET_REQUEST_PACKS/BASIC_WARRIOR_V1.md) with five profiles as test points in the variation space. Definitions are locked before any image is generated; stats are the existing warrior stats, never derived from an image. No power-band mechanism exists yet, so gameplay variation is recorded as an open gap.
+- **Paid generation needs its own budget approval.** The C2t.5 budget does not carry over; no subscription, top-up or paid retry without separate approval.
+
+Caveat:
+
+- Image-to-3D normalises absolute size and provider rigs arrive in different units, so the demo normalises every figure to the A1 reference height; intended height variation does not survive to the game in this trial.
+- The demo is a development view (`game/dev/basic_warrior_demo/`); its in-phase loop is a viewing mode, not gameplay.
+
+## 2026-10-25 - Basic Warrior MVP accepted; integrated into the game path behind a dev override
+
+Context: the owner accepted the Basic Warrior demo as the MVP (small finger gaps and some foot sliding included) and asked for its working behaviour in the game's real unit, movement and combat flow, with one implementation shared by demo and game.
+
+Decision:
+
+- **MVP grip, not the palm socket.** The club is held by the labelled MVP grip (`presentation/world/basic_warrior_mvp_club_grip.gd`, owner mandate 2026-10-25), which supersedes the palm-socket fallback named in the 2026-10-24 entry. It is never a certificate; the strict ingest refusals of all four rigs stay recorded.
+- **One setup module.** `presentation/world/basic_warrior_visual.gd` sets up a Basic Warrior figure (rig, package clip library, hip-height normalisation, sole plane, MVP club, grounder settings) for both the demo and `WorldUnitsView`.
+- **Dev override only.** `EOM_BASIC_WARRIOR_MODELS=1` (or slot letters) renders the humanoid melee types `warrior` and `generated_warrior` with figures A, B, C and E, cycled by unit id. Presentation only: no stats, no snapshot or server change, no UI; other types are unchanged and the override is off by default.
+- **Grounder opt-ins stay opt-in.** Stance steps and `hold_state_on_direct_pass` (the view's per-tick combat passes no longer finish steps or blends in one frame) are enabled only for these figures; every existing rig keeps its behaviour.
+
+Caveat:
+
+- The figures have no Spine02/Spine01, so the view's slope attack pitch is not applied to them; the strike aim stays the authored swing.
+- D stays failed (humanoid gate, before rigging); no retry.
+
+## 2026-12-29 - Basic Warrior MVP merged; one generated warrior per scenario, template v2
+
+Context: the owner accepted the Smart Topology figures and the walk tempo in the game and asked for the MVP in main, plus a reusable prompt template that reads as a rougher early warrior.
+
+Decision:
+
+- **One variant per scenario.** A scenario's warriors share one generated figure, and a saved figure is reused without new provider calls. A-E remain a development test, never variation within a match. This supersedes the figure set of the 2026-10-25 entry: the v2 package has all five, D included.
+- **Meshy Smart Topology is the body path** for this chain (`meshy-t2.5`, target 6,000 triangles, explicit version), then Uthana with fingers. A result far from the target is refused, not decimated.
+- **Template v2 is the current prompt template**, used by the builder itself (`tools/basic_warrior/`). Version 1 and everything locked with it stay unchanged.
+- **Appearance follows the decided unit definition.** A warrior definition names a unit type and may not carry stats.
+
+Caveat:
+
+- The grip is an MVP and not certified. Template v2 has not been generated from; its look is unproven.
+- No scenario data selects a figure yet, and appearance has no link to protection, civilisation or player colour data.
+- Known failure, limit not raised: `test_basic_warrior_game_path.gd` reports figure C's foot reach at 0.91-0.92 of the leg while walking (limit 0.90), a consequence of the accepted walk cadence. The other 182 of 184 checks pass.
+- In the v1 provenance file the hash of the shared animation library predates its rebuild on 2026-10-25; the record was left as written.

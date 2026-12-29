@@ -15,6 +15,25 @@ Contract facts this adapter depends on:
   * Generated assets are retained for 3 days, and output URLs are signed, so
     everything must be downloaded immediately.
   * Every GET carries `consumed_credits`, which is the only honest credit figure.
+
+Re-read on 2026-10-24 for the character chain (C2t.5):
+  https://docs.meshy.ai/en/api/text-to-image
+  https://docs.meshy.ai/en/api/image-to-3d
+  * `pose_mode` (`a-pose` | `t-pose`, omitted otherwise) is documented for
+    text-to-image and for single-image-to-3D. It is refused for the other task
+    types rather than assumed.
+  * `remove_background` (boolean) is documented for text-to-image only.
+
+Re-read on 2026-10-25 for Smart Topology (Basic Warrior v2):
+  https://docs.meshy.ai/en/api/image-to-3d
+  https://docs.meshy.ai/en/api/pricing
+  * image-to-3d `model_type`: `standard` (default) or `smart-topology`
+    (`lowpoly` is deprecated and not accepted here). Smart Topology picks its
+    model with `ai_model` `meshy-t2` or `meshy-t2.5`, accepts only
+    `topology: triangle`, and ignores `should_remesh`, `save_pre_remeshed_model`
+    and `decimation_mode`; `target_polycount` is 100-15000 (meshy-t2) or
+    100-30000 (meshy-t2.5). `image_enhancement` and `remove_lighting` answer 400.
+  * Price with texture: 15 credits (2K or 4K), 20 at 8K; 5 untextured.
 """
 
 from __future__ import annotations
@@ -62,6 +81,9 @@ BASE_URL_ENV_VAR = "MESHY_API_BASE"
 PAID_OPERATIONS: dict[str, str] = {
     "shield_multiview": "shield_multiview_image",
     "shield_candidate_3d": "shield_multi_image_to_3d",
+    # The character chain (C2t.5): one reference image, one reconstruction.
+    "character_image": "character_text_to_image",
+    "character_3d": "character_image_to_3d",
 }
 
 
@@ -85,11 +107,30 @@ MODEL_3D_TASK_TYPES = frozenset({TaskType.IMAGE_TO_3D, TaskType.IMAGES_TO_3D})
 
 IMAGE_MODELS = ("nano-banana", "nano-banana-2", "nano-banana-pro", "gpt-image-2")
 MODEL_3D_MODELS = ("meshy-5", "meshy-6", "meshy-7", "latest")
+#: image-to-3d `model_type` values accepted here, and the Smart Topology models
+#: with their documented target_polycount ranges.
+MODEL_TYPES = ("standard", "smart-topology")
+SMART_TOPOLOGY_MODELS: dict[str, tuple[int, int]] = {
+    "meshy-t2": (100, 15_000),
+    "meshy-t2.5": (100, 30_000),
+}
+#: Fields Smart Topology ignores (sending them would only suggest an effect)
+#: or refuses with 400.
+SMART_TOPOLOGY_REFUSED = (
+    "should_remesh",
+    "save_pre_remeshed_model",
+    "decimation_mode",
+    "image_enhancement",
+    "remove_lighting",
+)
 #: Models that accept image_enhancement / remove_lighting / 4k+ textures.
 MODERN_3D_MODELS = frozenset({"meshy-6", "meshy-7", "latest"})
 TEXTURE_RESOLUTIONS = ("2k", "4k", "8k")
 TOPOLOGIES = ("quad", "triangle")
 SUPPORTED_IMAGE_SUFFIXES = frozenset({".jpg", ".jpeg", ".png"})
+#: `pose_mode` as documented on 2026-10-24: text-to-image and image-to-3d only.
+POSE_MODES = ("a-pose", "t-pose")
+POSE_MODE_TASK_TYPES = frozenset({TaskType.TEXT_TO_IMAGE, TaskType.IMAGE_TO_3D})
 
 STATUS_MAP: dict[str, TaskStatus] = {
     "PENDING": TaskStatus.PENDING,
@@ -115,6 +156,10 @@ CREDIT_ESTIMATES: dict[tuple[TaskType, str], int] = {
 #: Multi-image / image to 3D with texturing on a current model.
 CREDIT_ESTIMATE_3D_TEXTURED = 30
 CREDIT_ESTIMATE_3D_UNTEXTURED = 20
+#: Smart Topology (meshy-t2 / meshy-t2.5), image to 3D.
+CREDIT_ESTIMATE_SMART_TEXTURED = 15
+CREDIT_ESTIMATE_SMART_TEXTURED_8K = 20
+CREDIT_ESTIMATE_SMART_UNTEXTURED = 5
 
 
 def image_data_uri(path: Path) -> str:
@@ -186,6 +231,26 @@ class MeshyProvider:
         model = self._effective_model(request)
         params = dict(request.parameters)
 
+        # Fields that entered the contract after the first verification. Each is
+        # accepted only for the task types whose documentation lists it; anywhere
+        # else it is refused before spending rather than sent on a guess.
+        if "pose_mode" in params:
+            pose = params["pose_mode"]
+            if request.task_type not in POSE_MODE_TASK_TYPES:
+                self._invalid(
+                    "pose_mode is documented only for text_to_image and image_to_3d, "
+                    f"not for {request.task_type.value}"
+                )
+            if pose not in POSE_MODES:
+                self._invalid(
+                    f"pose_mode {pose!r} invalid; expected one of {', '.join(POSE_MODES)}"
+                )
+        if "remove_background" in params:
+            if request.task_type is not TaskType.TEXT_TO_IMAGE:
+                self._invalid("remove_background is documented only for text_to_image")
+            if not isinstance(params["remove_background"], bool):
+                self._invalid("remove_background must be a boolean")
+
         if request.task_type in IMAGE_TASK_TYPES:
             if model not in IMAGE_MODELS:
                 self._invalid(
@@ -201,7 +266,13 @@ class MeshyProvider:
                     self._invalid(
                         f"image_to_image needs 1-5 reference images, got {len(request.inputs)}"
                     )
+        elif _is_smart_topology(params):
+            self._validate_smart_topology(request, model, params)
         else:
+            if "model_type" in params and params["model_type"] not in MODEL_TYPES:
+                self._invalid(
+                    f"model_type {params['model_type']!r} invalid; expected one of {', '.join(MODEL_TYPES)}"
+                )
             if model not in MODEL_3D_MODELS:
                 self._invalid(
                     f"ai_model {model!r} is not valid for {request.task_type.value}; "
@@ -254,10 +325,47 @@ class MeshyProvider:
                     "Meshy accepts .jpg/.jpeg/.png"
                 )
 
+    def _validate_smart_topology(self, request: JobRequest, model: str, params: dict) -> None:
+        """Smart Topology as documented on 2026-10-25: single-image only, an explicit
+        Smart Topology model (never `latest`), triangles, the model's polycount range."""
+        if request.task_type is not TaskType.IMAGE_TO_3D:
+            self._invalid("model_type smart-topology is documented only for image_to_3d")
+        if model not in SMART_TOPOLOGY_MODELS:
+            self._invalid(
+                f"model_type smart-topology needs an explicit ai_model "
+                f"({', '.join(SMART_TOPOLOGY_MODELS)}), got {model!r}"
+            )
+        if request.input_task_id is None and len(request.inputs) != 1:
+            self._invalid(f"image_to_3d needs exactly 1 image, got {len(request.inputs)}")
+        for refused in SMART_TOPOLOGY_REFUSED:
+            if refused in params:
+                self._invalid(f"{refused} is ignored or refused by model_type smart-topology; omit it")
+        if params.get("topology", "triangle") != "triangle":
+            self._invalid("model_type smart-topology accepts only topology triangle")
+        low, high = SMART_TOPOLOGY_MODELS[model]
+        polycount = params.get("target_polycount")
+        if polycount is None:
+            self._invalid("model_type smart-topology needs an explicit target_polycount")
+        if not low <= int(polycount) <= high:
+            self._invalid(f"target_polycount {polycount} outside the documented {model} range {low}-{high}")
+        resolution = params.get("texture_resolution")
+        if resolution is not None and resolution not in TEXTURE_RESOLUTIONS:
+            self._invalid(
+                f"texture_resolution {resolution!r} invalid; expected one of {', '.join(TEXTURE_RESOLUTIONS)}"
+            )
+        if params.get("enable_pbr") and params.get("should_texture") is False:
+            self._invalid("enable_pbr requires should_texture to stay true")
+
     def estimate_credits(self, request: JobRequest) -> int | None:
         model = self._effective_model(request)
         if request.task_type in IMAGE_TASK_TYPES:
             return CREDIT_ESTIMATES.get((request.task_type, model))
+        if _is_smart_topology(request.parameters):
+            if request.parameters.get("should_texture", True) is False:
+                return CREDIT_ESTIMATE_SMART_UNTEXTURED
+            if request.parameters.get("texture_resolution") == "8k":
+                return CREDIT_ESTIMATE_SMART_TEXTURED_8K
+            return CREDIT_ESTIMATE_SMART_TEXTURED
         textured = request.parameters.get("should_texture", True)
         return CREDIT_ESTIMATE_3D_TEXTURED if textured else CREDIT_ESTIMATE_3D_UNTEXTURED
 
@@ -594,6 +702,10 @@ class MeshyProvider:
                         )
                     )
         return outputs
+
+
+def _is_smart_topology(params) -> bool:
+    return params.get("model_type") == "smart-topology"
 
 
 def _response_summary(payload: dict) -> dict:

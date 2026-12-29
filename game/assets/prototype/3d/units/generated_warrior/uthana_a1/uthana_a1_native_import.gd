@@ -172,7 +172,13 @@ static func _meshy_skeleton_node_settings() -> Dictionary:
 		"retarget/rest_fixer/retarget_method": 1,
 		"retarget/rest_fixer/keep_global_rest_on_leftovers": true,
 		"retarget/rest_fixer/fix_silhouette/enable": true,
-		"retarget/rest_fixer/fix_silhouette/filter": [],
+		# Basic Warrior MVP (2026-10-25): Fix Silhouette straightens the Meshy
+		# A-pose arms (needed: without it the retargeted arms are 40-60 deg off
+		# the source), but it also re-rests the feet, which retargeted every clip
+		# with the feet pointed ~35 deg further down than on the source rig
+		# (measured by res://dev/basic_warrior_demo/bw_retarget_probe.gd).
+		# Excluding the feet and toes keeps the arm fix and halves the foot error.
+		"retarget/rest_fixer/fix_silhouette/filter": [&"LeftFoot", &"RightFoot", &"LeftToes", &"RightToes"],
 		"retarget/rest_fixer/fix_silhouette/threshold": 15.0,
 		"retarget/rest_fixer/fix_silhouette/base_height_adjustment": 0.0,
 	}

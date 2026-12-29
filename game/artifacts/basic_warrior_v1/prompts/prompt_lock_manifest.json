@@ -1,0 +1,83 @@
+{
+  "render_version": "basic-warrior-render-prompts-v1",
+  "template": {
+    "path": "tools/basic_warrior/basic_warrior_image_prompt_v1.txt",
+    "sha256": "6566b46f369f46d0dd245e6a6b2aba6fd13384a5c6495fcd4d9c83fff15483f9"
+  },
+  "shared_contract": {
+    "path": "tools/basic_warrior/basic_warrior_shared_contract_v1.json",
+    "sha256": "0747714fa0127b7e8baa26b41f5a30cb5980ffc0c9836b54f8eacde34ad56ef8"
+  },
+  "units": [
+    {
+      "unit_id": "bw_v1_a_river_valley_militia",
+      "profile": "A",
+      "definition": {
+        "file": "bw_v1_a_river_valley_militia.json",
+        "sha256": "14e982de06d6c5f0b01b32dd3af27d8f1bd072f5b4777439e265afbf50508001"
+      },
+      "prompt": {
+        "file": "bw_v1_a_river_valley_militia__prompt.txt",
+        "sha256": "6e8d365a04e8a51dd70cd8636454a973e0b40ea06f05613398d4436ff673d138",
+        "bytes": 4188
+      },
+      "prompt_version": "basic-warrior-template-v1/bw_v1_a_river_valley_militia"
+    },
+    {
+      "unit_id": "bw_v1_b_forest_hunter_warrior",
+      "profile": "B",
+      "definition": {
+        "file": "bw_v1_b_forest_hunter_warrior.json",
+        "sha256": "f8fac462e9878c61e0395d9b7ad46a0688add77548dc97c4d135598d03e6baa3"
+      },
+      "prompt": {
+        "file": "bw_v1_b_forest_hunter_warrior__prompt.txt",
+        "sha256": "cf00ffbd364bafe1634703147ca926755e156d828aae88820efa180ebf57d641",
+        "bytes": 4161
+      },
+      "prompt_version": "basic-warrior-template-v1/bw_v1_b_forest_hunter_warrior"
+    },
+    {
+      "unit_id": "bw_v1_c_highland_village_guard",
+      "profile": "C",
+      "definition": {
+        "file": "bw_v1_c_highland_village_guard.json",
+        "sha256": "2f39e59c0914664e1b483e1e9c44348a09e40eeb66ef9b990f5f1d6c1f3b1795"
+      },
+      "prompt": {
+        "file": "bw_v1_c_highland_village_guard__prompt.txt",
+        "sha256": "7bad72de769099cc56d572b1987c869a1f1f42ea5ca0db86bc2cbb494750668c",
+        "bytes": 4038
+      },
+      "prompt_version": "basic-warrior-template-v1/bw_v1_c_highland_village_guard"
+    },
+    {
+      "unit_id": "bw_v1_d_dry_plains_wanderer",
+      "profile": "D",
+      "definition": {
+        "file": "bw_v1_d_dry_plains_wanderer.json",
+        "sha256": "f321e9934471375c87388dd0727823f56b610cdf978b9c2fa39bc3ad8a2ab83e"
+      },
+      "prompt": {
+        "file": "bw_v1_d_dry_plains_wanderer__prompt.txt",
+        "sha256": "89a927544ac88e6a5f67b4f7da4ec2440530a819409bffaaf92d70e3573e085f",
+        "bytes": 4111
+      },
+      "prompt_version": "basic-warrior-template-v1/bw_v1_d_dry_plains_wanderer"
+    },
+    {
+      "unit_id": "bw_v1_e_coastal_work_warrior",
+      "profile": "E",
+      "definition": {
+        "file": "bw_v1_e_coastal_work_warrior.json",
+        "sha256": "7cd26fbbf604a6644135f7ea60621ee0cd8e487204ddc0ce9e4f19ada9f54421"
+      },
+      "prompt": {
+        "file": "bw_v1_e_coastal_work_warrior__prompt.txt",
+        "sha256": "0a237aee004d788045db7da81d4caff200ef4e552fb2ca6e7b3733ee8c8a0fdf",
+        "bytes": 4092
+      },
+      "prompt_version": "basic-warrior-template-v1/bw_v1_e_coastal_work_warrior"
+    }
+  ]
+}
