@@ -521,9 +521,11 @@ func _finish_basic_warrior(
 	_basic_warrior_by_unit_id[unit_id]["walk_speed"] = BasicWarriorVisualScript.walk_speed_scale(
 		skeleton, bw["player"], rig, _translation_speed_for_unit(unit_id)
 	)
-	# Dev test label: which generated outcome (A-E) this unit shows.
 	var letter := BasicWarriorVisualScript.letter_for_rig(rig)
 	_basic_warrior_by_unit_id[unit_id]["letter"] = letter
+	# Diagnostics only: which generated outcome (A-E) and unit id this is.
+	if OS.get_environment(BasicWarriorVisualScript.ENV_LABELS).strip_edges() != "1":
+		return
 	var label := Label3D.new()
 	label.name = "BasicWarriorLetter"
 	label.text = "%s (enhet %d)" % [letter, unit_id]
@@ -797,6 +799,23 @@ func combat_stage() -> String:
 	if _combat.is_empty():
 		return ""
 	return str(_combat.get("stage", ""))
+
+
+# True once the running sequence has shown the blow that lands on this unit, so a
+# label may switch from the held snapshot's HP to the deferred result.
+func combat_impact_shown(unit_id: int) -> bool:
+	if _combat.is_empty():
+		return false
+	var stage := str(_combat["stage"])
+	if unit_id == int(_combat["defender_id"]):
+		return bool(_combat["hit_started"]) or stage in ["retaliation", "death", "survivor_travel"]
+	if unit_id == int(_combat["attacker_id"]):
+		return (
+			stage == "survivor_travel"
+			or (stage == "retaliation" and bool(_combat["hit_started"]))
+			or (stage == "death" and int(_combat["death_unit_id"]) == unit_id)
+		)
+	return false
 
 
 # Melee staging world position derived for the active sequence (ZERO = none).
