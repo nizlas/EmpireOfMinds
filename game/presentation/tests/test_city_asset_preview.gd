@@ -55,38 +55,21 @@ func _run() -> void:
 		is_equal_approx(WorldUnitsViewScript.MODEL_ROOT_SCALE, 0.30),
 		"preview warriors use production MODEL_ROOT_SCALE 0.30"
 	)
-	_check(
-		is_equal_approx(WorldCitiesViewScript.MAIN_BUILDING_SLOT_OFFSET_FRAC, 0.40),
-		"preview building offset frac is exactly 0.40"
-	)
 	var warrior_path: String = Warrior3DExperimentScript.animated_scene_path_for_type("warrior")
 	_check(not warrior_path.is_empty(), "production warrior asset path resolves")
 	_check(warrior_path.contains("warrior"), "production warrior asset path is the warrior GLB path")
 
-	# Preview settlement support assets (house/storage are preview-only).
+	# The group belongs to production code; the demo has no buildings of its own.
+	var demo_source := FileAccess.get_file_as_string("res://dev/city_asset_preview/city_asset_preview.gd")
 	_check(
-		ResourceLoader.exists(WorldCityVisualCatalogScript.MAIN_BUILDING_SCENE_PATH),
-		"main building GLB exists for preview cities"
+		not demo_source.contains(".glb") and not demo_source.contains("position.y"),
+		"demo adds no building and no height correction of its own"
 	)
-	_check(
-		ResourceLoader.exists(CityAssetPreviewScript.HOUSE_BUILDING_SCENE_PATH),
-		"house building GLB exists for preview settlement"
-	)
-	_check(
-		ResourceLoader.exists(CityAssetPreviewScript.STORAGE_BUILDING_SCENE_PATH),
-		"storage building GLB exists for preview settlement"
-	)
-	_check(
-		load(CityAssetPreviewScript.HOUSE_BUILDING_SCENE_PATH) is PackedScene,
-		"house building PackedScene loads"
-	)
-	_check(
-		load(CityAssetPreviewScript.STORAGE_BUILDING_SCENE_PATH) is PackedScene,
-		"storage building PackedScene loads"
-	)
+	for spec in WorldCityVisualCatalogScript.CITY_GROUP:
+		_check(load(spec["scene_path"]) is PackedScene, "%s building PackedScene loads" % spec["id"])
 	var main_off := WorldCitiesViewScript.main_building_slot_local_offset()
-	var house_off: Vector3 = CityAssetPreviewScript.HOUSE_SLOT_LOCAL_OFFSET
-	var storage_off: Vector3 = CityAssetPreviewScript.STORAGE_SLOT_LOCAL_OFFSET
+	var house_off: Vector3 = WorldCityVisualCatalogScript.CITY_GROUP[1]["slot_offset"]
+	var storage_off: Vector3 = WorldCityVisualCatalogScript.CITY_GROUP[2]["slot_offset"]
 	_check(
 		house_off.distance_to(Vector3.ZERO) > 0.05
 		and storage_off.distance_to(Vector3.ZERO) > 0.05
@@ -159,10 +142,6 @@ func _run() -> void:
 	units.apply_snapshot_units(unit_rows)
 	_check(cities.city_count() == 3, "three preview cities via production WorldCitiesView")
 	_check(units.unit_count() == 3, "three preview warriors via production WorldUnitsView")
-	_check(
-		CityAssetPreviewScript.attach_preview_settlement_buildings(cities, null, anchors),
-		"preview settlement buildings attach under each city LayoutRoot"
-	)
 
 	var slot_local := WorldCitiesViewScript.main_building_slot_local_offset()
 	for i in range(CityAssetPreviewScript.PREVIEW_TILES.size()):
@@ -194,12 +173,12 @@ func _run() -> void:
 
 		var slot: Node3D = cities.main_building_slot_for_city(city_id)
 		_check(slot != null, "preview city %d has MainBuildingSlot" % city_id)
-		var house_slot: Node3D = CityAssetPreviewScript.preview_house_slot(layout)
-		var storage_slot: Node3D = CityAssetPreviewScript.preview_storage_slot(layout)
-		var house_building: Node3D = CityAssetPreviewScript.preview_house_building(layout)
-		var storage_building: Node3D = CityAssetPreviewScript.preview_storage_building(layout)
-		_check(house_slot != null, "preview city %d has PreviewHouseSlot on same hex" % city_id)
-		_check(storage_slot != null, "preview city %d has PreviewStorageSlot on same hex" % city_id)
+		var house_slot: Node3D = cities.building_slot_for_city(city_id, "house")
+		var storage_slot: Node3D = cities.building_slot_for_city(city_id, "storage")
+		var house_building: Node3D = cities.building_for_city(city_id, "house")
+		var storage_building: Node3D = cities.building_for_city(city_id, "storage")
+		_check(house_slot != null, "preview city %d has HouseSlot on same hex" % city_id)
+		_check(storage_slot != null, "preview city %d has StorageSlot on same hex" % city_id)
 		_check(house_building != null, "preview city %d has HouseBuilding on same hex" % city_id)
 		_check(storage_building != null, "preview city %d has StorageBuilding on same hex" % city_id)
 		_check(
@@ -301,7 +280,7 @@ func _run() -> void:
 			_check(
 				is_equal_approx(
 					house_building.rotation.y,
-					CityAssetPreviewScript.preview_building_facing_center_yaw_rad(house_off)
+					WorldCitiesViewScript.facing_center_yaw_rad(house_off)
 				),
 				"preview city %d house faces city center" % city_id
 			)
@@ -313,7 +292,7 @@ func _run() -> void:
 			_check(
 				is_equal_approx(
 					storage_building.rotation.y,
-					CityAssetPreviewScript.preview_building_facing_center_yaw_rad(storage_off)
+					WorldCitiesViewScript.facing_center_yaw_rad(storage_off)
 				),
 				"preview city %d storage faces city center" % city_id
 			)
@@ -331,125 +310,13 @@ func _run() -> void:
 	_check(units.unit_count() == 0, "clearing preview unit rows removes warrior roots (presentation only)")
 	_check(cities.city_count() == 3, "clearing warriors does not modify city presentation rows")
 	for city_id in [1, 2, 3]:
-		var layout_after: Node3D = cities.layout_root_for_city(city_id)
 		_check(
-			CityAssetPreviewScript.preview_house_building(layout_after) != null
-			and CityAssetPreviewScript.preview_storage_building(layout_after) != null,
+			cities.building_for_city(city_id, "house") != null
+			and cities.building_for_city(city_id, "storage") != null,
 			"clearing warriors keeps city %d settlement house+storage" % city_id
 		)
 
-	# --- Vertical alignment on a sloped preview tile (no terrain build) ---
-	# Center-only local AABB*scale placement matches terrain at the slot center,
-	# but short house/storage footprints still sink into uphill terrain. The
-	# world-space aligner must put each building's lower bound at
-	# max(footprint support) - embed.
-	var slope_tile := Vector2i(2, 7)
-	var slope_anchor: Vector3 = anchors[slope_tile]
-	var slope_sampler := PreviewSlopeSampler.new(
-		slope_anchor, Vector2(0.45, 0.35)
-	)
-	var slope_cities = WorldCitiesViewScript.new()
-	root.add_child(slope_cities)
-	slope_cities.set_tile_anchors({slope_tile: slope_anchor})
-	slope_cities.apply_snapshot_cities(
-		[{"id": 2, "owner_id": 0, "position": [slope_tile.x, slope_tile.y], "name": "Slope Preview"}]
-	)
-	_check(
-		CityAssetPreviewScript.attach_preview_settlement_buildings(
-			slope_cities, slope_sampler, {slope_tile: slope_anchor}
-		),
-		"sloped preview city attaches settlement buildings"
-	)
-	await process_frame
-
-	# Defect catcher: before world-space footprint align, center-only placement
-	# leaves the house lower bound below max footprint support by more than embed.
-	var slope_layout: Node3D = slope_cities.layout_root_for_city(2)
-	var house_before: Node3D = CityAssetPreviewScript.preview_house_building(slope_layout)
-	var support_before: Dictionary = CityAssetPreviewScript.preview_support_height_under_building(
-		house_before, slope_sampler
-	)
-	_check(support_before["ok"], "sloped house reports footprint support before align")
-	var bottom_before := (support_before["aabb"] as AABB).position.y
-	var max_support_before := float(support_before["height"])
-	var center_before := float(support_before["center_height"])
-	var embed := WorldCitiesViewScript.MAIN_BUILDING_FOUNDATION_EMBED_DEPTH
-	var center_only_gap := max_support_before - (bottom_before + embed)
-	_check(
-		center_before < max_support_before - 0.04,
-		"sloped preview tile (2,7) has meaningful footprint height delta"
-	)
-	_check(
-		center_only_gap > embed,
-		(
-			"center-only AABB placement deeply buries house on slope "
-			+ "(gap=%.3f > embed=%.3f) — the bug this aligner must fix"
-		)
-		% [center_only_gap, embed]
-	)
-
-	_check(
-		CityAssetPreviewScript.align_preview_settlement_buildings_vertical(
-			slope_cities, slope_sampler
-		),
-		"sloped preview settlement vertical align succeeds"
-	)
-	await process_frame
-
-	var align_tol := 0.02
-	for label_building in [
-		["main", slope_cities.main_building_for_city(2)],
-		["house", CityAssetPreviewScript.preview_house_building(slope_layout)],
-		["storage", CityAssetPreviewScript.preview_storage_building(slope_layout)],
-	]:
-		var label: String = label_building[0]
-		var building: Node3D = label_building[1]
-		_check(building != null, "sloped preview %s exists after align" % label)
-		if building == null:
-			continue
-		_check(
-			is_equal_approx(building.rotation.x, 0.0)
-			and is_equal_approx(building.rotation.z, 0.0),
-			"sloped preview %s stays upright (no slope tilt)" % label
-		)
-		var support_after: Dictionary = CityAssetPreviewScript.preview_support_height_under_building(
-			building, slope_sampler
-		)
-		_check(support_after["ok"], "sloped preview %s support sample ok" % label)
-		var bottom_after := (support_after["aabb"] as AABB).position.y
-		var support_h := float(support_after["height"])
-		var err: float = absf(bottom_after - (support_h - embed))
-		_check(
-			err <= align_tol,
-			(
-				"sloped preview %s lower bound matches support-embed "
-				+ "(bottom=%.4f support=%.4f embed=%.3f err=%.4f)"
-			)
-			% [label, bottom_after, support_h, embed, err]
-		)
-		var top_after := bottom_after + (support_after["aabb"] as AABB).size.y
-		_check(
-			top_after > support_h + 0.02,
-			"sloped preview %s is not roof-only above support terrain" % label
-		)
-
 	_finish()
-
-
-# Deterministic plane sampler for headless slope alignment tests (no TerrainWorld).
-class PreviewSlopeSampler:
-	var _origin: Vector3
-	var _grad: Vector2
-
-	func _init(origin: Vector3, grad_xz: Vector2) -> void:
-		_origin = origin
-		_grad = grad_xz
-
-	func sample(x: float, z: float, _y_hint: float) -> Dictionary:
-		var height := (
-			_origin.y + _grad.x * (x - _origin.x) + _grad.y * (z - _origin.z)
-		)
-		return {"ok": true, "height": height, "normal": Vector3.UP}
 
 
 func _check(cond: bool, msg: String) -> void:

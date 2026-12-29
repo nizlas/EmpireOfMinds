@@ -1,8 +1,9 @@
 # Headless: godot --headless --path game -s res://presentation/tests/test_world_cities_view.gd
 #
 # N8a world-city projection: WorldCitiesView reconciles one stable Node3D
-# root per snapshot city, LayoutRoot yaw + offset MainBuildingSlot, AABB
-# bottom + foundation embed on MainBuilding, entrance facing city center.
+# root per snapshot city, LayoutRoot yaw + the three-building group (main, house,
+# storage) facing the city center, and foundation placement on flat and sloped
+# ground (WorldCityBuildingPlacement).
 extends SceneTree
 
 const WorldCitiesViewScript = preload("res://presentation/world/world_cities_view.gd")
@@ -69,10 +70,6 @@ func _run() -> void:
 		"MainBuildingSlot offset is exactly 0.40 × hex radius S"
 	)
 	_check(
-		is_equal_approx(WorldCitiesViewScript.MAIN_BUILDING_SLOT_OFFSET_FRAC, 0.40),
-		"MAIN_BUILDING_SLOT_OFFSET_FRAC is exactly 0.40"
-	)
-	_check(
 		is_equal_approx(slot_local.z, 0.0) and is_equal_approx(slot_local.y, 0.0),
 		"MainBuildingSlot base offset is on +X in layout space"
 	)
@@ -110,7 +107,6 @@ func _run() -> void:
 	view.apply_snapshot_cities(_cities())
 	_check(view.city_count() == 2, "both snapshot cities instantiate")
 
-	var expected_building_y := NAN
 	for row in _cities():
 		var city_id: int = int(row["id"])
 		var node = view.root_for_city(city_id)
@@ -146,10 +142,6 @@ func _run() -> void:
 			_check(
 				not is_equal_approx(slot.position.x, 0.0) or not is_equal_approx(slot.position.z, 0.0),
 				"city %d main building is offset from tile center" % city_id
-			)
-			_check(
-				is_equal_approx(slot.position.y, fake_sampler.raise_by),
-				"city %d slot Y uses surface height at offset (not center pin alone)" % city_id
 			)
 			var world_slot_xz: Vector3 = anchor + Vector3(slot.position.x, 0.0, slot.position.z).rotated(
 				Vector3.UP, city_yaw
@@ -197,35 +189,7 @@ func _run() -> void:
 				entrance.distance_to(to_center) < 1e-4,
 				"city %d entrance world-XZ aims at city center (geom)" % city_id
 			)
-			var bounds: Dictionary = WorldCitiesViewScript.aggregate_mesh_aabb_local(main_building)
-			_check(bounds["ok"] == true, "city %d MainBuilding has aggregate mesh AABB" % city_id)
-			if bounds["ok"]:
-				var aabb: AABB = bounds["aabb"]
-				var expect_y := WorldCitiesViewScript.main_building_local_y(
-					aabb.position.y,
-					WorldCitiesViewScript.MAIN_BUILDING_SCALE,
-					WorldCitiesViewScript.MAIN_BUILDING_FOUNDATION_EMBED_DEPTH
-				)
-				_check(
-					is_equal_approx(main_building.position.y, expect_y),
-					"city %d MainBuilding Y is AABB-bottom + single foundation embed" % city_id
-				)
-				var bottom_on_slot := (
-					main_building.position.y + WorldCitiesViewScript.MAIN_BUILDING_FOUNDATION_EMBED_DEPTH
-				)
-				_check(
-					is_equal_approx(
-						bottom_on_slot, -(aabb.position.y * WorldCitiesViewScript.MAIN_BUILDING_SCALE)
-					),
-					"city %d scaled AABB bottom aligns to slot ground before embed" % city_id
-				)
-				if is_nan(expected_building_y):
-					expected_building_y = main_building.position.y
-				else:
-					_check(
-						is_equal_approx(main_building.position.y, expected_building_y),
-						"city %d yaw does not change MainBuilding local Y" % city_id
-					)
+		_check_group(view, city_id, fake_sampler)
 
 	# Different yaws displace the slot differently in world XZ; city roots stay at anchors.
 	var root1: Node3D = view.root_for_city(1)
@@ -248,8 +212,14 @@ func _run() -> void:
 	for city_id in view.city_ids():
 		ids_before[city_id] = view.root_for_city(int(city_id)).get_instance_id()
 	view.apply_snapshot_cities(_cities())
+	view.apply_snapshot_cities(_cities())
 	await process_frame
 	_check(view.city_count() == 2, "reapplied snapshot keeps two cities")
+	_check(
+		view.layout_root_for_city(1).get_child_count() == 3
+		and view.root_for_city(1).find_children("HouseBuilding*", "", true, false).size() == 1,
+		"reapplied snapshots do not duplicate the building group"
+	)
 	for city_id in view.city_ids():
 		_check(
 			view.root_for_city(int(city_id)).get_instance_id() == ids_before[city_id],
@@ -274,7 +244,84 @@ func _run() -> void:
 	view3.apply_snapshot_cities(_cities())
 	_check(view3.city_count() == 1, "city without anchor is skipped")
 
+	# Slopes: gentle (every foundation reaches) and steep (it cannot).
+	for grade in [Vector2(0.06, 0.0), Vector2(-0.04, 0.04), Vector2(0.9, 0.0)]:
+		var slope := _SlopeSampler.new()
+		slope.origin = ANCHORS[Vector2i(1, 1)]
+		slope.grade = grade
+		var sloped = WorldCitiesViewScript.new()
+		root.add_child(sloped)
+		sloped.set_surface_sampler(slope)
+		sloped.set_tile_anchors(ANCHORS)
+		sloped.apply_snapshot_cities([_cities()[0]])
+		_check_group(sloped, 1, slope)
+		var short := float(sloped.placement_for_city(1, "main")["gap"]) > 0.0
+		_check(short == (grade.length() > 0.5), "grade %s reports a short foundation only when it is" % grade)
+		sloped.queue_free()
+
 	_finish()
+
+
+# Every building upright, entrance to the center, floor above the ground at its
+# walls, and foundation in the ground or an exactly reported gap. Ground is read
+# at the walls/base corners independently of the placement code's own result.
+func _check_group(view, city_id: int, sampler) -> void:
+	var root_node: Node3D = view.root_for_city(city_id)
+	root_node.force_update_transform()
+	for spec in WorldCityVisualCatalogScript.CITY_GROUP:
+		var id: String = spec["id"]
+		var b: Node3D = view.building_for_city(city_id, id)
+		_check(b != null, "city %d shows %s" % [city_id, id])
+		if b == null:
+			continue
+		_check(
+			b.global_transform.basis.y.normalized().is_equal_approx(Vector3.UP),
+			"city %d %s stands upright" % [city_id, id]
+		)
+		var to_center := root_node.global_position - b.global_position
+		to_center.y = 0.0
+		_check(
+			WorldCitiesViewScript.entrance_facing_world_xz(b).distance_to(to_center.normalized()) < 1e-3,
+			"city %d %s entrance faces the center" % [city_id, id]
+		)
+		var aabb: AABB = WorldCitiesViewScript.aggregate_mesh_aabb_local(b)["aabb"]
+		var underside: float = (b.global_transform * aabb.position).y
+		var floor_y: float = (b.global_transform * Vector3(0, aabb.position.y + spec["floor_height"], 0)).y
+		var top_ground := _ground(b, spec["walls_xz"], sampler, true)
+		var low_ground := _ground(b, spec["foundation_xz"], sampler, false)
+		_check(floor_y > top_ground, "city %d %s floor is above the ground at its walls" % [city_id, id])
+		var gap := float(view.placement_for_city(city_id, id)["gap"])
+		if gap > 0.0:
+			_check(
+				absf((underside - low_ground) - gap) < 1e-3,
+				"city %d %s reports its true foundation gap (%.3f)" % [city_id, id, gap]
+			)
+		else:
+			_check(underside < low_ground, "city %d %s foundation reaches into the ground" % [city_id, id])
+
+
+func _ground(b: Node3D, rect: Rect2, sampler, highest: bool) -> float:
+	var out := -INF if highest else INF
+	for corner in [Vector2.ZERO, Vector2(1, 0), Vector2(0, 1), Vector2.ONE]:
+		var at: Vector2 = rect.position + rect.size * corner
+		var p: Vector3 = b.global_transform * Vector3(at.x, 0.0, at.y)
+		var h: float = sampler.sample(p.x, p.z, view_hint(b))["height"]
+		out = maxf(out, h) if highest else minf(out, h)
+	return out
+
+
+# The fake flat sampler answers relative to the hint; the view passes the anchor.
+func view_hint(b: Node3D) -> float:
+	return (b.get_parent().get_parent().get_parent() as Node3D).global_position.y
+
+
+class _SlopeSampler:
+	var origin := Vector3.ZERO
+	var grade := Vector2.ZERO
+
+	func sample(x: float, z: float, _y_hint: float) -> Dictionary:
+		var h := origin.y + grade.x * (x - origin.x) + grade.y * (z - origin.z)
+		return {"ok": true, "height": h, "normal": Vector3.UP}
 
 
 class _FakeSurfaceSampler:
