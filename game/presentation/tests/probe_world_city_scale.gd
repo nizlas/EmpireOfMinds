@@ -138,17 +138,14 @@ func _run() -> void:
 	)
 
 	var city_scale: float = WorldCitiesViewScript.MAIN_BUILDING_SCALE
-	var embed_depth: float = WorldCitiesViewScript.MAIN_BUILDING_FOUNDATION_EMBED_DEPTH
-	var bottom_y := WorldCitiesViewScript.main_building_local_y(
-		main_raw_aabb.position.y, city_scale, embed_depth
-	)
+	var bottom_y := -main_raw_aabb.position.y * city_scale
 	var main_city := _instantiate_scaled(main_path, city_scale, 0.0, bottom_y)
 	var true_diameter := maxf(main_raw_aabb.size.x, main_raw_aabb.size.z) * city_scale
 	var true_height := main_raw_aabb.size.y * city_scale
 	var frac_flat := true_diameter / flat_to_flat
 	print(
-		"city scale=%s foundation_embed_depth=%.3f local_y=%.3f world_footprint_diameter=%.3f height=%.3f frac_of_flat_to_flat=%.3f"
-		% [city_scale, embed_depth, bottom_y, true_diameter, true_height, frac_flat]
+		"city scale=%s local_y=%.3f world_footprint_diameter=%.3f height=%.3f frac_of_flat_to_flat=%.3f"
+		% [city_scale, bottom_y, true_diameter, true_height, frac_flat]
 	)
 	# Modular main building: readable, but leaves room for future city assets.
 	_check(frac_flat >= 0.20, "main building footprint is readable (>=20%% of flat-to-flat)")
