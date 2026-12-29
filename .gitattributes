@@ -7,3 +7,12 @@ game/content/maps/**/*.json -text
 server/content/maps/**/*.json -text
 *.glb filter=lfs diff=lfs merge=lfs -text
 game/assets/prototype/3d/cities/ancient_era/buildings/main_building/ancient_era_city_main_building_Baked_BaseColor.png filter=lfs diff=lfs merge=lfs -text
+# Locked Basic Warrior templates, definitions, prompts and package records are
+# bound by SHA-256 over raw file bytes; line endings must survive checkout.
+tools/basic_warrior/*.txt -text
+tools/basic_warrior/*.json -text
+tools/basic_warrior/examples/*.json -text
+game/artifacts/basic_warrior_*/**/*.json -text
+game/artifacts/basic_warrior_*/**/*.txt -text
+game/artifacts/basic_warriors/**/*.json -text
+game/artifacts/basic_warriors/**/*.txt -text

@@ -2592,3 +2592,21 @@ Caveat:
 
 - The figures have no Spine02/Spine01, so the view's slope attack pitch is not applied to them; the strike aim stays the authored swing.
 - D stays failed (humanoid gate, before rigging); no retry.
+
+## 2026-12-29 - Basic Warrior MVP merged; one generated warrior per scenario, template v2
+
+Context: the owner accepted the Smart Topology figures and the walk tempo in the game and asked for the MVP in main, plus a reusable prompt template that reads as a rougher early warrior.
+
+Decision:
+
+- **One variant per scenario.** A scenario's warriors share one generated figure, and a saved figure is reused without new provider calls. A-E remain a development test, never variation within a match. This supersedes the figure set of the 2026-10-25 entry: the v2 package has all five, D included.
+- **Meshy Smart Topology is the body path** for this chain (`meshy-t2.5`, target 6,000 triangles, explicit version), then Uthana with fingers. A result far from the target is refused, not decimated.
+- **Template v2 is the current prompt template**, used by the builder itself (`tools/basic_warrior/`). Version 1 and everything locked with it stay unchanged.
+- **Appearance follows the decided unit definition.** A warrior definition names a unit type and may not carry stats.
+
+Caveat:
+
+- The grip is an MVP and not certified. Template v2 has not been generated from; its look is unproven.
+- No scenario data selects a figure yet, and appearance has no link to protection, civilisation or player colour data.
+- Known failure, limit not raised: `test_basic_warrior_game_path.gd` reports figure C's foot reach at 0.91-0.92 of the leg while walking (limit 0.90), a consequence of the accepted walk cadence. The other 182 of 184 checks pass.
+- In the v1 provenance file the hash of the shared animation library predates its rebuild on 2026-10-25; the record was left as written.

@@ -3,6 +3,9 @@
 Template version: `basic-warrior-template-v1` (owner's
 `Basic_Warrior_prompt_template_v1.txt`, 1.0, 2026-10-24, introduced here in the
 repository's English).
+**Historical (since 2026-12-29).** New warriors use `basic-warrior-template-v2` and the
+one-warrior chain, [ASSET_PROVIDER_PIPELINE.md](../ASSET_PROVIDER_PIPELINE.md) §7. This
+version, its locked definitions and prompts stay unchanged as provenance.
 Status: **MVP trial template.** Not a production certificate, not the strict
 hand-fixture certification track. Saving this template orders no generation.
 
@@ -163,5 +166,6 @@ Warrior MVP entry).
 The owner accepted the demo as the MVP. Its behaviour runs in the game's unit
 path behind the dev override `EOM_BASIC_WARRIOR_MODELS` from one module shared
 with the demo (`docs/UNITS.md`, Basic Warrior MVP figures; `docs/DECISION_LOG.md`,
-2026-10-25 entry). It is still an MVP: the grip is not certified and D is not
-part of it.
+2026-10-25 entry). It is still an MVP: the grip is not certified. D is missing only
+from the v1 package; the Smart Topology re-run (`game/artifacts/basic_warrior_v2/`)
+has all five.

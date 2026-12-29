@@ -1,0 +1,62 @@
+{
+  "attempt_id": "a1",
+  "contract_version": "assetgen-provider-contract-v1",
+  "created_at": "2026-10-25T14:17:42Z",
+  "error": null,
+  "finished_at": "2026-10-25T14:19:33Z",
+  "idempotency_key": "04c0072c4ff697befd8009732a436fb62f16c9b9a547870380cd921ca3d41dcd",
+  "inputs": [
+    {
+      "order": 0,
+      "relative_path": "artifacts/assetgen/jobs/meshy_character_3d_a1_0e1112aa66e5/outputs/meshy_character_3d_a1_0e1112aa66e5__model_glb.glb",
+      "role": "humanoid_mesh",
+      "sha256": "1b7f54cf859ff9b62c4659adb92f3d71888b5b6e23f86eaeb11109a41fe7e450",
+      "size_bytes": 3228964
+    }
+  ],
+  "job_id": "uthana_humanoid_autorig_a1_04c0072c4ff6",
+  "notes": [
+    "2026-10-25T14:18:07Z provider task created: cYFGrhyAfSeP",
+    "2026-10-25T14:19:35Z stored 1 artifact(s) locally with SHA-256 recorded"
+  ],
+  "output_urls": {
+    "rigged_character_glb": {
+      "provider_suggested_filename": "cYFGrhyAfSeP_rigged.glb",
+      "url": "https://uthana.com/motion/bundle/cYFGrhyAfSeP/character.glb"
+    }
+  },
+  "outputs": [
+    {
+      "kind": "rigged_character_glb",
+      "provider_suggested_filename": "cYFGrhyAfSeP_rigged.glb",
+      "relative_path": "artifacts/assetgen/jobs/uthana_humanoid_autorig_a1_04c0072c4ff6/outputs/uthana_humanoid_autorig_a1_04c0072c4ff6__rigged_character_glb.glb",
+      "sha256": "3059b58356e849cdafa275402bc851af82e596e7fea2bbbef91eb0512ffa6157",
+      "size_bytes": 3336924,
+      "source_url_host": "uthana.com"
+    }
+  ],
+  "progress": 100,
+  "prompt_hash": "",
+  "prompt_text": "",
+  "prompt_version": "",
+  "provider": "uthana",
+  "provider_endpoint": "/graphql#create_character",
+  "provider_model_version": "auto_rig:native:fingers=on",
+  "provider_task_id": "cYFGrhyAfSeP",
+  "reported_credits": null,
+  "request_parameters": {
+    "auto_rig": true,
+    "auto_rig_front_facing": true,
+    "include_fingers": true,
+    "name": "bw_v1_b_forest_hunter_warrior"
+  },
+  "retry_count": 0,
+  "schema_version": 2,
+  "started_at": "2026-10-25T14:17:42Z",
+  "status": "DOWNLOADED",
+  "structural_validation": {},
+  "submission_outcome": "CREATED",
+  "task_type": "character_autorig",
+  "updated_at": "2026-10-25T14:19:35Z",
+  "visual_status": "PENDING_USER_REVIEW"
+}

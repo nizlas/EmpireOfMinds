@@ -420,6 +420,4 @@ func _analyse(tag: String) -> void:
 		_check(knee_other < KNEE_SPEED_OTHER_MAX_DEG, "%s unit %d: knee speed elsewhere within the game path's (%.0f deg/s)" % [tag, id, knee_other])
 		if walk_frames > 0:
 			_check(linger < LINGER_WEIGHT_MAX, "%s unit %d: no foot anchor lingers while walking (%.3f)" % [tag, id, linger])
-			# A foot held on an old anchor stretches past the leg (> 1.0); the
-			# stride-matched Walking cadence reaches up to ~0.91 of the leg.
-			_check(foot_reach < 0.95, "%s unit %d: feet follow the walk (reach %.2f leg)" % [tag, id, foot_reach])
+			_check(foot_reach < 0.9, "%s unit %d: feet follow the walk (reach %.2f leg)" % [tag, id, foot_reach])

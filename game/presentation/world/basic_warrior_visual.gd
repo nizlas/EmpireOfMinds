@@ -32,8 +32,11 @@ const VERSION := "basic-warrior-visual-v1"
 ## letters (e.g. "E" or "BE") cycles only those. A-E are alternative generation
 ## outcomes for testing the pipeline, never a per-unit figure catalogue.
 const ENV_FLAG := "EOM_BASIC_WARRIOR_MODELS"
-## Package for the override: v2 (Smart Topology, owner-accepted demo) unless
-## EOM_BASIC_WARRIOR_PACKAGE=v1 asks for the earlier high-poly package.
+## Package for the override: v2 (Smart Topology, owner-accepted demo) by default,
+## "v1" for the earlier high-poly package, or the res:// path of any package's
+## manifest (tools/basic_warrior/warrior.py writes one with a single warrior that
+## every warrior unit then uses). A named package that is missing is an error and
+## the units keep their ordinary models; it never falls back to another package.
 const ENV_PACKAGE := "EOM_BASIC_WARRIOR_PACKAGE"
 const MANIFEST_PATH := "res://artifacts/basic_warrior_v2/demo_manifest.json"
 const MANIFEST_PATH_V1 := "res://artifacts/basic_warrior_v1/demo_manifest.json"
@@ -90,12 +93,23 @@ static func applies_to_type(type_id: String) -> bool:
 	return MELEE_HUMANOID_TYPES.has(type_id)
 
 
+static func manifest_path() -> String:
+	var package := OS.get_environment(ENV_PACKAGE).strip_edges()
+	match package.to_lower():
+		"", "v2":
+			return MANIFEST_PATH
+		"v1":
+			return MANIFEST_PATH_V1
+	return package
+
+
 ## The package's rigged slots: [{letter, unit_id, rig, grip_blocker}], manifest order.
 static func slots() -> Array:
 	if not _slots.is_empty():
 		return _slots
-	var path := MANIFEST_PATH_V1 if OS.get_environment(ENV_PACKAGE).strip_edges().to_lower() == "v1" else MANIFEST_PATH
+	var path := manifest_path()
 	if not FileAccess.file_exists(path):
+		push_error("Basic Warrior package manifest missing: %s" % path)
 		return _slots
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if not parsed is Dictionary:

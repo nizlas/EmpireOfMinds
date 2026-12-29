@@ -1,0 +1,30 @@
+{
+  "contract_version": "basic-warrior-shared-contract-v2",
+  "template_version": "basic-warrior-template-v2",
+  "source": "Owner brief 2026-12-29: fixed rougher Empire of Minds warrior expression, controlled variation, unchanged technical contract. Pose and framing text carried over from v1. The visual result of this template is UNPROVEN until a sample is generated.",
+  "fields": {
+    "shared_art_direction": "painted-realistic game character style consistent with a stylised-realistic 3D strategy game, matte weathered plain materials, camera at chest height, the whole figure inside the frame with margin, plain uniform light grey background, no ground shadow, no watermark",
+    "a_pose_specification": "arms straight and held away from the body at about 40 degrees, elbows not bent, legs straight and separated about hip-width, feet flat, head level, facing the camera, both hands open and relaxed with palms facing the thighs and slightly forward, thumbs held away from the palms"
+  },
+  "field_roles": {
+    "historical_context": "cosmetic; chosen per scenario. No scenario or civilisation data selects it yet",
+    "body_build": "cosmetic; not linked to any stat",
+    "clothing_design": "cosmetic",
+    "materials_and_protection": "must not depict more protection than the unit definition grants; the game has no protection stat to link to yet",
+    "identity_details": "cosmetic; never tied to strength or any gameplay value",
+    "palette_and_details": "cosmetic; no link to player colour yet",
+    "visual_stat_rationale": "describes the decided unit role in words; it never sets or changes a stat"
+  },
+  "provider_parameters": {
+    "character_image": {"provider": "meshy", "ai_model": "gpt-image-2", "aspect_ratio": "3:4", "pose_mode": "a-pose"},
+    "character_3d": {"provider": "meshy", "model_type": "smart-topology", "ai_model": "meshy-t2.5", "target_polycount": 6000, "pose_mode": "a-pose"},
+    "autorig": {"provider": "uthana", "include_fingers": true}
+  },
+  "triangle_tolerance": 0.25,
+  "cost_estimates": {
+    "note": "Per job, as used for the approved October 2026 batches. Check current provider prices before approving a budget. Uthana reports no cost; 0.90 USD is a worst case.",
+    "image": {"currency": "meshy_credits", "amount": 9},
+    "mesh": {"currency": "meshy_credits", "amount": 15},
+    "rig": {"currency": "uthana_usd", "amount": 0.9}
+  }
+}
