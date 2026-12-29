@@ -112,6 +112,22 @@ Polish/asset packs follow once interaction skeleton is stable.
 
 ---
 
+## Map banners and tooltips in the 3D match (future improvement, not an MVP requirement)
+
+Owner direction, 2026-12-29. The current unit and city labels ([UNITS.md](UNITS.md), [CITIES.md](CITIES.md)) are accepted as they are for the MVP. Nothing below is scheduled or approved for implementation.
+
+- **Essentials first, details on hover.** Compact banners show the most important things directly; hovering a part of the banner explains that part.
+- **One symbol per unit type**, reused in the production choice, in the city's production indicator and above the finished unit.
+- **City banner:** may show owner colour, name, a production symbol and a few key numbers. Population and other values come only when the matching game mechanic exists.
+- **Separate tooltips**, for example for owner, for production and remaining time, and later for population and growth.
+- **HP by situation:** consider showing HP on damage, selection and combat instead of a permanent bar. The exact behaviour is decided later.
+- **Own visual identity:** a coherent Empire of Minds style with dedicated icons, banner frames and markers can be made later.
+- **References:** the owner's Civ 6 screenshots illustrate information hierarchy and interaction only. They are not an instruction to copy the graphics.
+
+**Separate future task, not UI:** an opponent's production is hidden only in the client. The server's match response still carries `current_project` for every city, so real secrecy in a two-client match needs a server change.
+
+---
+
 ## Explicit out of scope
 
 Until explicitly phased:
