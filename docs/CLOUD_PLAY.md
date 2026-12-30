@@ -145,6 +145,12 @@ The **shipping playable embryo** today is a **local hotseat prototype**: **one**
   - **Another player’s turn** → read-only/waiting view of the map/state, e.g. “Malmö’s turn”, “You are playing as Västervik”, “Waiting for Malmö to play”, with **Refresh** / **Back** controls.
 - **No** realtime/polling in the first version; **manual Refresh** is acceptable.
 
+**6b. Finished matches (world matches, 2026-12-30).**
+- The result panel (Victory, Defeat or the winner's name, with the reason) has **To main menu**. Nothing returns by itself; map and tech tree can be inspected first. Leaving changes neither the match nor the server.
+- The start menu lists the player's own finished matches under **Finished matches**, apart from running matches and open staging matches, with the stored result. **View finished match** opens one with the credential already saved for it. No seats or rights are added, and the server accepts no actions there.
+- A match opened by start flags (`EOM_CLOUD_CLIENT`) gets its credential saved in the active profile when leaving, and the flags are not used again until the program is restarted.
+- **Later, not built:** statistics, and explicit deletion. Deletion must keep two things apart: removing a match from one player's list, and deleting the shared data on the server.
+
 **7. Delete/abandon (host-token, future).**
 - Host-token should later authorize **delete/abandon match** (remove or mark deleted/abandoned; clean up broken/unwanted matches).
 - **Early finish/concede** is a **separate future** gameplay/lifecycle feature, **not** part of initial staging.

@@ -897,12 +897,12 @@ func selected_city_yield_line() -> String:
 
 # Minimal turn/status line (current player + own seat identity).
 func status_text() -> String:
+	if is_finished():
+		return "Match over"
 	if my_actor_id < 0:
 		return "No seat identity — actions disabled (claim a seat and reconnect)."
 	if turn_state.is_empty():
 		return ""
-	if is_finished():
-		return "Match over"
 	var moving_suffix := ""
 	if combat_gate_active:
 		moving_suffix = " — combat…"

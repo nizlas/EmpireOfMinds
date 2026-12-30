@@ -64,6 +64,8 @@ const GeneratedWarriorEquipmentScript = preload(
 )
 const Ts08HeightSolver = preload("res://domain/world/ts08_height_solver.gd")
 
+const CloudCredentialStoreScript = preload("res://cloud/cloud_credential_store.gd")
+
 const FRONT_DOOR_SCENE := "res://cloud/cloud_front_door.tscn"
 const NATIVE_DESCRIPTOR_PATH := "res://bin/eom_native.gdextension"
 
@@ -827,6 +829,7 @@ func _show_match_result() -> void:
 		var rows := VBoxContainer.new()
 		rows.name = "Rows"
 		rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rows.add_theme_constant_override("separation", 16)
 		_result_panel.add_child(rows)
 		for row in [["Title", 64], ["Reason", 34]]:
 			var label := Label.new()
@@ -834,10 +837,41 @@ func _show_match_result() -> void:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			label.add_theme_font_size_override("font_size", row[1])
 			rows.add_child(label)
+		var menu_button := Button.new()
+		menu_button.name = "MainMenuButton"
+		menu_button.text = "To main menu"
+		menu_button.focus_mode = Control.FOCUS_NONE
+		menu_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		menu_button.add_theme_font_size_override("font_size", 30)
+		for state in [["normal", Color(0.14, 0.38, 0.18)], ["hover", Color(0.20, 0.52, 0.25)], ["pressed", Color(0.10, 0.28, 0.14)]]:
+			var button_box := StyleBoxFlat.new()
+			button_box.bg_color = state[1]
+			button_box.set_corner_radius_all(6)
+			button_box.set_content_margin_all(14.0)
+			menu_button.add_theme_stylebox_override(state[0], button_box)
+		menu_button.pressed.connect(_on_main_menu_pressed)
+		rows.add_child(menu_button)
 		_status_layer.add_child(_result_panel)
 	_result_panel.visible = not text.is_empty()
 	_result_panel.get_node("Rows/Title").text = text.get("title", "")
 	_result_panel.get_node("Rows/Reason").text = text.get("reason", "")
+
+
+# Back to the start menu; the match and the server are not touched. A match opened
+# by start flags is unknown to the menu, so its credential is saved first (in the
+# same profile store), and the flags are not used again in this process.
+func _on_main_menu_pressed() -> void:
+	var store_path: String = CloudCredentialStoreScript.resolved_store_path()
+	if CloudCredentialStoreScript.find(store_path, session.base_url, session.match_id).is_empty():
+		var host: bool = session.seat_token.begins_with(CloudCredentialStoreScript.HOST_TOKEN_PREFIX)
+		CloudCredentialStoreScript.persist_after_bootstrap(
+			store_path, session.base_url, session.match_id, session.seat_token, host,
+			{"revision": interaction.revision}, _boot_actor_id,
+		)
+	_poll_timer.stop()
+	BootIntentScript.clear()
+	BootIntentScript.env_boot_dismissed = true
+	get_tree().change_scene_to_file(FRONT_DOOR_SCENE)
 
 
 func _set_status(message: String) -> void:

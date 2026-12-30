@@ -285,6 +285,8 @@ def lobby_summary(match_id: str, meta: dict[str, Any], snap: dict[str, Any]) -> 
         "revision": int(snap.get("revision", 0)),
         "turn_number": turn_number_from_snapshot(snap),
     }
+    if isinstance(snap.get(MATCH_RESULT_KEY), dict):
+        summary[MATCH_RESULT_KEY] = dict(snap[MATCH_RESULT_KEY])
     if match_status(meta) == STATUS_ONGOING:
         fp = meta.get("first_player_id")
         if isinstance(fp, int):

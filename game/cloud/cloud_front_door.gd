@@ -53,6 +53,11 @@ var _lobby_join_targets: Array = []
 ## Resume rows: server lobby summaries filtered by local credentials for active server_url.
 var _saved_rows: Array = []
 var _saved_selected_index: int = -1
+## The own finished matches; kept apart from the running ones above.
+var _finished_rows: Array = []
+var _finished_list: ItemList
+var _finished_open_btn: Button
+var _finished_selected_index: int = -1
 var _server_lobby_load_failed: bool = false
 ## Latest token-free **GET /v1/matches** rows for duplicate checks and default naming.
 var _lobby_matches: Array = []
@@ -224,7 +229,7 @@ func _build_ui() -> void:
 	_saved_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_saved_list.item_selected.connect(_on_saved_item_selected)
 	vbox.add_child(_saved_list)
-	_resize_saved_list()
+	_resize_saved_list(_saved_list)
 	var saved_row := HBoxContainer.new()
 	vbox.add_child(saved_row)
 	_saved_resume_btn = Button.new()
@@ -237,6 +242,22 @@ func _build_ui() -> void:
 	_saved_rename_btn.disabled = true
 	_saved_rename_btn.pressed.connect(_on_rename_saved)
 	saved_row.add_child(_saved_rename_btn)
+	var finished_hdr := Label.new()
+	finished_hdr.text = "Finished matches"
+	finished_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vbox.add_child(finished_hdr)
+	_finished_list = ItemList.new()
+	_finished_list.name = "FinishedList"
+	_finished_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_finished_list.item_selected.connect(_on_finished_item_selected)
+	vbox.add_child(_finished_list)
+	_finished_open_btn = Button.new()
+	_finished_open_btn.name = "OpenFinishedButton"
+	_finished_open_btn.text = CloudStagingParsersScript.FINISHED_BUTTON_TEXT
+	_finished_open_btn.disabled = true
+	_finished_open_btn.pressed.connect(_on_open_finished)
+	vbox.add_child(_finished_open_btn)
+	_resize_saved_list(_finished_list)
 	var lobby_hdr := Label.new()
 	lobby_hdr.text = "Open staging matches"
 	lobby_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -260,16 +281,16 @@ func _resize_lobby_list() -> void:
 	_lobby_list.custom_minimum_size = Vector2(0, h)
 
 
-func _resize_saved_list() -> void:
-	if _saved_list == null:
+func _resize_saved_list(list: ItemList) -> void:
+	if list == null:
 		return
-	var rows: int = maxi(_saved_list.item_count, FRONT_DOOR_SAVED_MIN_VISIBLE_ROWS)
+	var rows: int = maxi(list.item_count, FRONT_DOOR_SAVED_MIN_VISIBLE_ROWS)
 	var h: int = clampi(
 		rows * FRONT_DOOR_LOBBY_ROW_HEIGHT_PX + 8,
 		FRONT_DOOR_SAVED_LIST_MIN_HEIGHT_PX,
 		FRONT_DOOR_SAVED_LIST_MAX_HEIGHT_PX,
 	)
-	_saved_list.custom_minimum_size = Vector2(0, h)
+	list.custom_minimum_size = Vector2(0, h)
 
 
 func _set_status(msg: String) -> void:
@@ -626,6 +647,9 @@ func _reload_lobby_from_server(silent: bool = false) -> void:
 		_saved_list.clear()
 		_lobby_list.clear()
 		_saved_selected_index = -1
+		_finished_rows.clear()
+		_finished_list.clear()
+		_select_finished(-1)
 		if _saved_resume_btn != null:
 			_saved_resume_btn.disabled = true
 		if _saved_rename_btn != null:
@@ -649,11 +673,24 @@ func _reload_lobby_from_server(silent: bool = false) -> void:
 		CloudCredentialStoreScript.resolved_store_path(),
 		_server_url,
 	)
-	_saved_rows = CloudClientScript.build_resume_rows_from_lobby(matches, cred_map, _server_url)
-	var resume_ids: Dictionary = CloudClientScript.resume_match_id_set(_saved_rows)
+	# Rows can move between the lists (a match that ends), so a selection follows
+	# its match id, never its old position.
+	var saved_id: String = _selected_match_id(_saved_rows, _saved_selected_index)
+	var finished_id: String = _selected_match_id(_finished_rows, _finished_selected_index)
+	var own_rows: Array = CloudClientScript.build_resume_rows_from_lobby(matches, cred_map, _server_url)
+	var is_finished := func(view: Dictionary) -> bool:
+		return str(view.get("server_status", "")) == CloudCredentialStoreScript.STATUS_FINISHED
+	_finished_rows = own_rows.filter(is_finished)
+	_saved_rows = own_rows.filter(func(view: Dictionary) -> bool: return not is_finished.call(view))
+	var resume_ids: Dictionary = CloudClientScript.resume_match_id_set(own_rows)
 	_lobby_join_targets = CloudClientScript.build_open_staging_join_targets(matches, resume_ids)
 	_render_saved_list()
+	_render_finished_list()
 	_render_open_list()
+	_on_saved_item_selected(_index_of_match_id(_saved_rows, saved_id))
+	if _saved_selected_index >= 0:
+		_saved_list.select(_saved_selected_index)
+	_select_finished(_index_of_match_id(_finished_rows, finished_id))
 	_log_resume_rows_debug()
 	_set_lobby_load_status()
 
@@ -679,8 +716,12 @@ func _render_lobby_load_failed(_detail: String) -> void:
 	_lobby_matches.clear()
 	_display_name_key_map.clear()
 	_saved_list.clear()
+	_finished_rows.clear()
+	_finished_list.clear()
+	_select_finished(-1)
 	_lobby_list.clear()
-	_resize_saved_list()
+	_resize_saved_list(_saved_list)
+	_resize_saved_list(_finished_list)
 	_resize_lobby_list()
 	_set_status("Unable to load cloud matches. Could not reach cloud server.")
 	if _saved_resume_btn != null:
@@ -719,7 +760,54 @@ func _render_saved_list() -> void:
 		_saved_list.add_item(str(view.get("row_text", "")))
 	if _saved_rows.is_empty() and not _server_lobby_load_failed:
 		_saved_list.add_item("(No saved matches found on this server.)")
-	_resize_saved_list()
+	_resize_saved_list(_saved_list)
+
+
+func _render_finished_list() -> void:
+	_finished_list.clear()
+	for view in _finished_rows:
+		_finished_list.add_item(CloudStagingParsersScript.finished_row_text(view as Dictionary))
+	if _finished_rows.is_empty() and not _server_lobby_load_failed:
+		_finished_list.add_item("(No finished matches.)", null, false)
+	_resize_saved_list(_finished_list)
+
+
+static func _selected_match_id(rows: Array, index: int) -> String:
+	return str((rows[index] as Dictionary).get("match_id", "")) if index >= 0 and index < rows.size() else ""
+
+
+static func _index_of_match_id(rows: Array, match_id: String) -> int:
+	for i in rows.size():
+		if not match_id.is_empty() and str((rows[i] as Dictionary).get("match_id", "")) == match_id:
+			return i
+	return -1
+
+
+func _on_finished_item_selected(index: int) -> void:
+	_select_finished(index if index < _finished_rows.size() and not _busy else -1)
+
+
+func _select_finished(index: int) -> void:
+	_finished_selected_index = index
+	if index >= 0:
+		_finished_list.select(index)
+	_finished_open_btn.disabled = index < 0
+
+
+# Opens a finished match for inspection with the credential it was played with.
+# The server accepts no more actions there, whoever opens it.
+func _on_open_finished() -> void:
+	if _finished_selected_index < 0 or _finished_selected_index >= _finished_rows.size() or _busy:
+		return
+	var view: Dictionary = _finished_rows[_finished_selected_index] as Dictionary
+	var token: String = str(view.get("seat_token", ""))
+	if token.is_empty():
+		token = str(view.get("host_token", ""))
+	var kind: String = str(view.get("match_kind", ""))
+	BootIntentScript.set_cloud_reconnect(
+		_server_url, str(view.get("match_id", "")), token, int(view.get("actor_id", -1)), "prototype_play", kind
+	)
+	_go_play_for_kind(kind)
 
 
 func _render_open_list() -> void:

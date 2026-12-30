@@ -27,6 +27,7 @@ $Script:SliceTests = @{
 		"res://cloud/tests/test_cloud_credential_store.gd"
 	)
 	"c14c" = @(
+		"res://cloud/tests/test_cloud_finished_matches.gd"
 		"res://cloud/tests/test_cloud_lobby_parsers.gd"
 		"res://cloud/tests/test_cloud_front_door_layout_c14d.gd"
 		"res://cloud/tests/test_cloud_front_door_boot_intent.gd"

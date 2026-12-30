@@ -141,6 +141,7 @@ def test_full_path_wins_once_and_the_match_stays_finished(client: TestClient) ->
             assert body["actions"] == [] and "research_actions" not in body
         listed = again.get("/v1/matches?status=finished").json()["matches"]
         assert [m["match_id"] for m in listed] == [match_id]
+        assert listed[0]["match_result"] == won["match_result"]
         assert again.get("/v1/matches?status=ongoing").json()["matches"] == []
 
 
