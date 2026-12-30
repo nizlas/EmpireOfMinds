@@ -36,6 +36,8 @@ const FLEX_SCALE_MAX := 1.35
 const FINGER_THICKNESS_OF_PHALANX := 0.32
 const THUMB_JOINT_MAX_DEG := 70.0
 const THUMB_ITERS := 8
+## Fingerless hands: where the shaft crosses, from the wrist (0) to the fingertips (1).
+const FINGERLESS_STATION := 0.55
 
 var _hand_i := -1
 var _across := Vector3.RIGHT
@@ -149,6 +151,91 @@ func bind(skel: Skeleton3D, club: Node3D, club_radius_world: float) -> Dictionar
 	}
 	_reset_to_rest(skel)
 	return report
+
+
+static func has_finger_bones(skel: Skeleton3D) -> bool:
+	for n in (Family.resolved_bone_map(skel, "right")["index"] as Array):
+		if skel.find_bone(str(n)) < 0:
+			return false
+	return true
+
+
+## Variant for a rig whose hand is ONE bone: the fingers cannot close, so the club
+## is only placed. The shaft runs across the palm, head toward the thumb side, at the
+## centre of the modelled (half-open) fingers' hollow. Needs the humanoid retarget
+## rest: right arm straight out to the side, palm down, thumb forward.
+func bind_fingerless(skel: Skeleton3D, club: Node3D, club_radius_world: float) -> Dictionary:
+	_club = club
+	_hand_i = skel.find_bone("RightHand")
+	var left := skel.find_bone("LeftUpperLeg")
+	var right := skel.find_bone("RightUpperLeg")
+	var s_sk: float = skel.global_transform.basis.get_scale().x
+	if _hand_i < 0 or left < 0 or right < 0 or s_sk < 1e-9:
+		return _fail("no humanoid right hand")
+	var hand_rest: Transform3D = skel.get_bone_global_rest(_hand_i)
+	var lateral := skel.get_bone_global_rest(left).origin - skel.get_bone_global_rest(right).origin
+	var to_hand := hand_rest.basis.orthonormalized().inverse()
+	var along := (to_hand * (hand_rest.origin - skel.get_bone_global_rest(skel.get_bone_parent(_hand_i)).origin)).normalized()
+	var radial := to_hand * lateral.cross(Vector3.UP).normalized()
+	radial = (radial - along * radial.dot(along)).normalized()
+	var volar := (to_hand * Vector3.DOWN).slide(along).slide(radial).normalized()
+	var points := _hand_points(skel, _hand_i)
+	if points.is_empty():
+		return _fail("no vertices follow the right hand")
+	var reach := 0.0
+	for p in points:
+		reach = maxf(reach, p.dot(along))
+	# Palm surface height and thumb-to-little-finger middle at the knuckles.
+	var station := reach * FINGERLESS_STATION
+	var heights: Array[float] = []
+	var across: Array[float] = []
+	for p in points:
+		if absf(p.dot(along) - station) < reach * 0.12:
+			heights.append(p.dot(volar))
+			across.append(p.dot(radial))
+	if heights.is_empty():
+		return _fail("no vertices at the knuckles")
+	heights.sort()
+	across.sort()
+	var palm: float = heights[int(heights.size() * 0.5)]
+	var r_club: float = club_radius_world / s_sk
+	var centre := along * station + radial * across[across.size() / 2] + volar * (palm + r_club)
+	_club_in_hand = Transform3D(
+		Basis(radial.cross(volar), radial, volar).scaled(Vector3.ONE / s_sk), centre
+	)
+	report = {
+		"version": VERSION, "ok": true, "mvp": true, "certified": false, "fingerless": true,
+		"club_radius_skel": r_club, "hand_reach_skel": reach,
+	}
+	return report
+
+
+## Vertices that mainly follow `bone`, in that bone's space (skeleton units).
+static func _hand_points(skel: Skeleton3D, bone: int) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for node in skel.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.skin == null:
+			continue
+		var bind := -1
+		for b in mi.skin.get_bind_count():
+			var bind_name := mi.skin.get_bind_name(b)
+			if bind_name == skel.get_bone_name(bone) or (bind_name.is_empty() and mi.skin.get_bind_bone(b) == bone):
+				bind = b
+		if bind < 0:
+			continue
+		var pose := mi.skin.get_bind_pose(bind)
+		for s in mi.mesh.get_surface_count():
+			var arrays := mi.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			var n := bones.size() / maxi(verts.size(), 1)
+			for v in verts.size():
+				for k in n:
+					if bones[v * n + k] == bind and weights[v * n + k] > 0.5:
+						out.append(pose * verts[v])
+	return out
 
 
 func _fail(why: String) -> Dictionary:

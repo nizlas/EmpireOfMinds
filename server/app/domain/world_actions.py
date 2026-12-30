@@ -47,9 +47,10 @@ source of research income. No population or territory.
 
 set_city_production (legacy wire parity: schema_version 2, actor_id,
 city_id, project_id ∈ produce_unit:warrior | produce_unit:settler |
-build:hearth | none): sets or clears city current_project. Costs come from
-CityProjectDefinitions (2 each). Warrior and Settler are unlocked from the
-start; Hearth needs its owner's Controlled Fire, once per city. Progress resets to 0
+build:hearth | produce_unit:bronze_armed_warrior | none): sets or clears city
+current_project. Costs come from CityProjectDefinitions (2 each, Bronze-Armed
+Warrior 4). Warrior and Settler are unlocked from the start; Hearth needs its owner's Controlled Fire, once per city;
+Bronze-Armed Warrior needs Bronze Alloying. Progress resets to 0
 on set/switch; none clears. Selecting the already-active project or
 clearing an already-empty project rejects project_already_set with no
 mutation. Flat production yield (1 per city on owner end_turn, +1 with a
@@ -95,7 +96,8 @@ Locked first-failure reject order (docs/CLOUD_API_V0.md):
     -> building_already_present
   set_current_research: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_science
-    -> research_not_available_yet -> already_completed -> research_already_set
+    -> research_not_available_yet -> already_completed
+    -> prerequisites_not_met -> research_already_set
   end_turn: wrong_action_type -> unsupported_schema_version -> malformed_action
     -> not_current_player
 """
@@ -123,9 +125,14 @@ SET_CITY_PRODUCTION_ACTION_TYPE = "set_city_production"
 SET_CURRENT_RESEARCH_ACTION_TYPE = "set_current_research"
 WARRIOR_TYPE = "warrior"
 
-# Techs with a working effect in the world match. A slice limit, not the tech
-# design: the others stay visible in the client as not connected yet.
-RESEARCHABLE_IDS: tuple[str, ...] = ("controlled_fire",)
+# Techs with a working effect in the world match, or leading to one. A slice
+# limit, not the tech design: the others stay visible in the client as not connected yet.
+RESEARCHABLE_IDS: tuple[str, ...] = (
+    "controlled_fire",
+    "stone_tools",
+    "basic_mining",
+    "bronze_alloying",
+)
 
 # Empty after N8b: every previously deferred legacy action type that the world
 # path now supports is dispatched explicitly. Unknown types still reject as

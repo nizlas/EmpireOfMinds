@@ -51,8 +51,8 @@ func _run() -> void:
 		var tag = overlay.tech_item_for_id(id).get_node_or_null("NotConnectedTag")
 		if tag != null:
 			tags[id] = tag.text
-	_check(tags.size() == 20 and not tags.has("controlled_fire"), "every tech but Controlled Fire is tagged")
-	_check(tags["fishing_methods"] == OverviewScript.NO_COST_TEXT and tags["stone_tools"] == OverviewScript.NOT_CONNECTED_TEXT, "a missing cost is told apart from not connected")
+	_check(tags.size() == 17 and not tags.has("controlled_fire") and not tags.has("bronze_alloying"), "every unconnected tech is tagged")
+	_check(tags["fishing_methods"] == OverviewScript.NO_COST_TEXT and tags["oral_surveying"] == OverviewScript.NOT_CONNECTED_TEXT, "a missing cost is told apart from not connected")
 	await _test_research(overview, overlay)
 
 	_check(not await _camera_reacts(), "drag, wheel and keys do not reach the map while open")
@@ -100,21 +100,30 @@ func _test_research(overview, overlay) -> void:
 	_check(status.text == "Researching: Controlled Fire 3/6", "status line: %s" % status.text)
 	state.apply_snapshot(_snap(3, 0, "", 6, ["controlled_fire"], "", 0))
 	overview.refresh(state, false)
-	_check(button.disabled and button.text == "Discovered" and status.text == "Discovered: Controlled Fire", "discovered")
+	_check(button.disabled and button.text == "Discovered" and status.text == "Choose research", "discovered, others left")
+	var texts := func() -> Array:
+		overview.refresh(state, false)
+		return ["stone_tools", "basic_mining", "bronze_alloying"].map(func(id: String) -> String:
+			return overlay.tech_item_for_id(id).get_node("ResearchButton").text)
+	_check(texts.call() == ["Research 0/6", "Requires Stone Tools", "Requires Basic Mining"], "locked techs name what they require: %s" % [texts.call()])
+	state.apply_snapshot(_snap(4, 0, "", 0, ["stone_tools"], "", 0))
+	_check(texts.call() == ["Discovered", "Research 0/10", "Requires Basic Mining"], "the next tech opens: %s" % [texts.call()])
+	state.apply_snapshot(_snap(5, 0, "", 0, ["basic_mining", "bronze_alloying", "controlled_fire", "stone_tools"], "", 0))
+	_check(state.research_status_line().begins_with("Discovered: Controlled Fire, Stone Tools"), "all connected techs discovered")
 
 	# One-PC debug follows the controlled player; an old match has no research data.
 	var debug = InteractionStateScript.new(0)
 	debug.one_pc_debug = true
 	debug.apply_snapshot(_snap(4, 1, "controlled_fire", 3, [], "", 0))
 	_check(debug.my_actor_id == 1 and debug.research_status_line() == "Choose research", "one-PC debug shows the controlled player's research")
-	var old := _snap(5, 0, "", 0, [], "", 0)
+	var old := _snap(7, 0, "", 0, [], "", 0)
 	old.erase("progress_state")
 	old["cities"][0].erase("building_ids")
 	state.apply_snapshot(old)
 	_check(state.research_status_line() == "Choose research" and state.research_income() == 1, "an old match reads as not started, with its capital")
 	state.select_city(1)
 	_check(state.selected_city_yield_line() == "Production per turn: 1\nBuilt: none", "city without Hearth")
-	var built := _snap(6, 0, "", 6, ["controlled_fire"], "", 0)
+	var built := _snap(8, 0, "", 6, ["controlled_fire"], "", 0)
 	built["cities"][0]["building_ids"] = ["hearth", "palace"]
 	state.apply_snapshot(built)
 	_check(state.selected_city_yield_line() == "Production per turn: 2\nBuilt: Hearth", "city with Hearth: %s" % state.selected_city_yield_line())

@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-_ORDERED_IDS: list[str] = ["settler", "warrior"]
+_ORDERED_IDS: list[str] = ["settler", "warrior", "bronze_armed_warrior"]
 
 _DEFINITIONS: dict[str, dict[str, Any]] = {
     "settler": {
@@ -26,6 +26,19 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "role": "basic_melee",
         "max_movement": 2,
         "combat_strength": 20,
+        "max_hp": 100,
+    },
+    # Strength, HP and movement from the client's unit_definitions.gd row
+    # unit_bronze_armed_warrior; the cost is the world match's (see
+    # city_project_definitions.py). The role is the shared melee rule's.
+    "bronze_armed_warrior": {
+        "id": "bronze_armed_warrior",
+        "display_name": "Bronze-Armed Warrior",
+        "can_found_city": False,
+        "production_cost": 4,
+        "role": "basic_melee",
+        "max_movement": 2,
+        "combat_strength": 30,
         "max_hp": 100,
     },
     # Debug-only melee type (not in ids()/production roster). Same combat

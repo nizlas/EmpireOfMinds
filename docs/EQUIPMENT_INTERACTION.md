@@ -208,7 +208,7 @@ surface-orientation or anatomy gates merely to obtain a bilateral PASS.
 
 Different weapon types may need different motion profiles. One animation is not promised to work for every two-handed weapon.
 
-Until this exists, the unit may use the existing one-handed MVP grip as a temporary presentation shortcut. That grip does not solve the two-handed case. Conditions and priority: [PHASE_PLAN.md](PHASE_PLAN.md), "Planned - Ancient tech tree".
+Until this exists, the unit uses the existing one-handed MVP grip as a temporary presentation shortcut (in the 3D match since 2026-12-30, in a variant for hands without finger bones: `bind_fingerless` in `basic_warrior_mvp_club_grip.gd`). That grip does not solve the two-handed case. Conditions and priority: [PHASE_PLAN.md](PHASE_PLAN.md), "Planned - Ancient tech tree".
 
 ### Shield: asset prerequisite (C1, 2026-08)
 

@@ -163,6 +163,7 @@ $Script:SliceTests = @{
 		"res://cloud/tests/test_world_found_city_interaction.gd"
 		"res://cloud/tests/test_world_interaction_state.gd"
 		"res://cloud/tests/test_world_city_ui_components.gd"
+		"res://presentation/tests/test_world_bronze_armed_warrior.gd"
 	)
 	# CP1 focused subset (no terrain build; fast — asset-independent city
 	# building composition placement / reconcile; does not touch WorldCitiesView).

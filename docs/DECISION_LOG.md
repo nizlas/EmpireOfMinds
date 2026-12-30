@@ -2653,3 +2653,12 @@ Clarification of the intended direction (project owner). Runtime generation and 
 - Open: how assets not yet generated in a partly finished package are completed, look-ahead thresholds and scheduling, validation criteria, deployment of the service, and who approves and pays within which budget limits.
 
 Details: PHASE_PLAN.md, "Planned - Ancient tech tree", section 4; ASSET_PROVIDER_PIPELINE.md section 7.
+
+## 2026-12-30 - Bronze-Armed Warrior in the 3D match
+
+Decision (project owner), provisional MVP values:
+
+- Stone Tools (6), Basic Mining (10) and Bronze Alloying (18) can be researched in that order; Bronze Alloying unlocks Bronze-Armed Warrior. Armory is not a requirement.
+- It costs **4** production. The older unit data says 75 against Warrior's 40, on a scale the 3D match does not use; 4 keeps roughly that proportion to Warrior's 2.
+- It uses the existing model, club, animations and one-handed MVP grip.
+- Research and production numbers get one coherent balance pass later (PHASE_PLAN.md, Phase 7).

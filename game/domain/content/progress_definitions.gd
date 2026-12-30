@@ -381,6 +381,7 @@ const _DEFINITIONS: Dictionary = {
 		"prerequisites": ["basic_mining"],
 		"concrete_unlocks": [
 			{"target_type": "building", "target_id": "armory"},
+			{"target_type": "city_project", "target_id": "produce_unit:bronze_armed_warrior"},
 		],
 		"systemic_effects": [
 			{"target_type": "modifier", "target_id": "melee_unit_small_bonus"},

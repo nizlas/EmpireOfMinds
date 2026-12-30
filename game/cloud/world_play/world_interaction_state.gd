@@ -84,9 +84,12 @@ const CHOOSE_RESEARCH_TEXT := "Choose research"
 const RESEARCH_AVAILABLE := "available"
 const RESEARCH_CURRENT := "current"
 const RESEARCH_DISCOVERED := "discovered"
+const RESEARCH_LOCKED := "locked"
 const RESEARCH_NOT_CONNECTED := "not_connected"
 # Techs the server accepts in this version (world_actions.RESEARCHABLE_IDS).
-const CONNECTED_RESEARCH_IDS: Array[String] = ["controlled_fire"]
+const CONNECTED_RESEARCH_IDS: Array[String] = [
+	"controlled_fire", "stone_tools", "basic_mining", "bronze_alloying"
+]
 
 var my_actor_id: int = -1
 
@@ -576,21 +579,33 @@ func _own_progress() -> Dictionary:
 	return {}
 
 
-# {status, progress, cost} of one tech for this client's own player.
+# {status, progress, cost, missing} of one tech for this client's own player.
 func research_info(science_id: String) -> Dictionary:
 	var own := _own_progress()
+	var completed := own.get("completed_progress_ids", []) as Array
+	var missing: Array[String] = []
+	for required in ProgressDefinitionsScript.prerequisites(science_id):
+		if not completed.has(required):
+			missing.append(_tech_title(str(required)))
 	var status := RESEARCH_AVAILABLE
 	if not CONNECTED_RESEARCH_IDS.has(science_id):
 		status = RESEARCH_NOT_CONNECTED
-	elif (own.get("completed_progress_ids", []) as Array).has(science_id):
+	elif completed.has(science_id):
 		status = RESEARCH_DISCOVERED
 	elif str(own.get("current_research_id", "")) == science_id:
 		status = RESEARCH_CURRENT
+	elif not missing.is_empty():
+		status = RESEARCH_LOCKED
 	return {
 		"status": status,
 		"progress": int((own.get("science_progress", {}) as Dictionary).get(science_id, 0)),
 		"cost": ProgressDefinitionsScript.cost(science_id),
+		"missing": missing,
 	}
+
+
+static func _tech_title(science_id: String) -> String:
+	return str(ProgressDefinitionsScript.get_definition(science_id).get("display_name", science_id))
 
 
 # One HUD line about the own player's research.
@@ -600,7 +615,7 @@ func research_status_line() -> String:
 	var discovered: Array[String] = []
 	for science_id in CONNECTED_RESEARCH_IDS:
 		var info := research_info(science_id)
-		var title := str(ProgressDefinitionsScript.get_definition(science_id).get("display_name", science_id))
+		var title := _tech_title(science_id)
 		if info["status"] == RESEARCH_CURRENT:
 			var line := "Researching: %s %d/%d" % [title, info["progress"], info["cost"]]
 			return line if research_income() > 0 else line + " - needs a capital"

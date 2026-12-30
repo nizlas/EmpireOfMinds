@@ -49,6 +49,13 @@ const CLUB_GLB := "res://assets/prototype/3d/equipment/wooden_club/wooden_club.g
 ## The humanoid one-handed melee unit types (server role basic_melee) the dev
 ## override may render with these figures. Every other type keeps its own model.
 const MELEE_HUMANOID_TYPES: Array[String] = ["warrior", "generated_warrior"]
+## Unit types that always use this path with their own model, without the dev
+## override: the existing Bronze-Armed Warrior model, imported with the same
+## humanoid retarget as the shared clips' source. Its hands have no finger bones,
+## so it holds the club with the fingerless variant of the MVP grip.
+const RIG_BY_TYPE: Dictionary = {
+	"bronze_armed_warrior": "res://assets/prototype/3d/units/bronze_armed_warrior/bronze_armed_warrior_3d.glb",
+}
 ## The library's clip names are the generated_warrior GLB names, so the game's
 ## remap for this type is the identity table.
 const CLIP_REMAP_TYPE := "generated_warrior"
@@ -90,6 +97,11 @@ static func letter_for_rig(rig_path: String) -> String:
 		if str(s["rig"]) == rig_path:
 			return str(s["letter"])
 	return ""
+
+
+## The type's own rig on this path, or "" (see RIG_BY_TYPE).
+static func own_rig_for_type(type_id: String) -> String:
+	return str(RIG_BY_TYPE.get(type_id, ""))
 
 
 static func applies_to_type(type_id: String) -> bool:
@@ -212,16 +224,32 @@ static func instantiate(rig_path: String) -> Dictionary:
 	if sk == null or hh <= 1e-6:
 		model.free()
 		return {"ok": false, "reason": "rig has no humanoid skeleton: %s" % rig_path}
-	var fwd: Vector3 = _skeleton_in_model(model, sk).basis * Native.measure_forward_xz(sk)
+	var fwd: Vector3 = _skeleton_in_model(model, sk).basis * _forward_xz(sk)
 	fwd.y = 0.0
 	model.scale = Vector3.ONE * (reference_hip_model() / hh)
 	if fwd.length_squared() > 1e-8:
 		model.rotation.y = PI - atan2(fwd.x, fwd.z)
+	# A model with clips of its own (Bronze-Armed Warrior) plays only the shared ones.
+	for own in model.find_children("*", "AnimationPlayer", true, false):
+		own.free()
 	var player := AnimationPlayer.new()
 	player.name = PLAYER_NAME
 	model.add_child(player)
 	player.add_animation_library("", lib)
 	return {"ok": true, "model": model, "skeleton": sk, "player": player}
+
+
+## The rest pose's forward. The toe-based measure fails when the hips rest further
+## forward than the toes (Bronze-Armed Warrior); then the hip axis decides.
+static func _forward_xz(sk: Skeleton3D) -> Vector3:
+	var by_toes: Vector3 = Native.measure_forward_xz(sk)
+	var left := sk.find_bone("LeftUpperLeg")
+	var right := sk.find_bone("RightUpperLeg")
+	if left < 0 or right < 0:
+		return by_toes
+	var lateral := sk.get_bone_global_rest(left).origin - sk.get_bone_global_rest(right).origin
+	var by_hips := lateral.cross(Vector3.UP).normalized()
+	return by_toes if by_toes.dot(by_hips) > 0.9 else by_hips
 
 
 ## In the tree, below `model_root`: stands the idle start pose's skinned soles on
@@ -316,7 +344,11 @@ static func attach_mvp_club(sk: Skeleton3D, holder: Node3D, figure_height_world:
 	var grip = MvpGrip.new()
 	grip.name = GRIP_NAME
 	sk.add_child(grip)
-	var r: Dictionary = grip.bind(sk, socket, club_grip_radius(socket, length))
+	var radius := club_grip_radius(socket, length)
+	var r: Dictionary = (
+		grip.bind(sk, socket, radius) if grip.has_finger_bones(sk)
+		else grip.bind_fingerless(sk, socket, radius)
+	)
 	if not bool(r.get("ok", false)):
 		grip.queue_free()
 		socket.queue_free()
