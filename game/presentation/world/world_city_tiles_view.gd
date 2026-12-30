@@ -1,4 +1,4 @@
-# The selected city's tiles in the 3D match: what each gives, who works it, and
+# The managed city's tiles in the 3D match: what each gives, who works it, and
 # which the player has locked. Icons are the 2D game's citizen and yield markers.
 #
 # Presentation only: every value is the server's `city_economy.tiles` row. Drawn on
@@ -15,6 +15,10 @@ const PRODUCTION = preload("res://assets/prototype/yield_icons/production_resour
 # Pixels in the project's 3200-wide UI space.
 const CITIZEN_SIZE := 104.0
 const YIELD_SIZE := 50.0
+# Height of one tile's icons: the citizen above its anchor, the yields below.
+const ICONS_HEIGHT := CITIZEN_SIZE - 8.0 + YIELD_SIZE
+# Below this tilt, tiles behind each other overlap however close the camera is.
+const LOWEST_READABLE_PITCH_DEG := 30.0
 const LOCK_COLOR := Color(1.0, 0.82, 0.3)
 const INK := Color(0.12, 0.10, 0.09, 0.95)
 
@@ -39,12 +43,34 @@ func attach(world) -> void:
 	_world = world
 
 
-# `tiles` are the served rows; [] when no own city is selected.
+# `tiles` are the served rows; [] when no city is being managed.
 func set_tiles(tiles: Array) -> void:
 	if tiles.is_empty() and _tiles.is_empty():
 		return
 	_tiles = tiles
 	_canvas.queue_redraw()
+
+
+# The farthest camera distance at which no two neighbouring tiles' icons overlap,
+# in the current window and tilt, whatever way the map is turned.
+func readable_distance(city_tile: Vector2i) -> float:
+	var spacing := INF
+	var reach := 0.0
+	var center: Vector3 = _world.tile_anchors[city_tile]
+	for row in _tiles:
+		var offset: Vector3 = _world.tile_anchors[Vector2i(int(row["tile"][0]), int(row["tile"][1]))] - center
+		var length := Vector2(offset.x, offset.z).length()
+		spacing = minf(spacing, length)
+		reach = maxf(reach, length)
+	if reach == 0.0:
+		return INF
+	var camera: Camera3D = _world.camera
+	var pitch := deg_to_rad(maxf(camera.pitch_deg, LOWEST_READABLE_PITCH_DEG))
+	# Neighbours clear each other sideways or, foreshortened by the tilt, in height;
+	# the worst direction needs both combined.
+	var pixels := Vector2(CITIZEN_SIZE, ICONS_HEIGHT / sin(pitch)).length()
+	var focal := camera.get_viewport().get_visible_rect().size.y * 0.5 / tan(deg_to_rad(camera.fov * 0.5))
+	return focal * spacing / pixels - reach * cos(pitch)
 
 
 func _process(_delta: float) -> void:

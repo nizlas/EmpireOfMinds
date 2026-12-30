@@ -34,6 +34,7 @@ const LOW_ANGLE_ZOOM_FACTOR := 0.55
 const ORBIT_SPEED_DEG_PER_PX := 0.35
 const PAN_SPEED_PER_PX := 0.0015
 const ZOOM_STEP_FACTOR := 1.12
+const GLIDE_SECONDS := 0.45
 
 var target := Vector3.ZERO
 var yaw_deg := STRATEGIC_YAW_DEG
@@ -45,6 +46,13 @@ var _map_extent := 1.0
 var _min_distance := MIN_ZOOM_FACTOR
 var _max_distance := MAX_ZOOM_FACTOR
 var _pan_bounds := AABB()
+
+# Temporary close-up (begin_close_up / end_close_up). The limit is a Callable
+# returning the farthest allowed distance for the current view; it only stops
+# zooming OUT and never moves the camera by itself.
+var _zoom_out_limit := Callable()
+# {} when still, else from_target/to_target/from_distance/to_distance/time.
+var _glide := {}
 
 
 # Initial framing derived from the generated mesh AABB; ends in the
@@ -61,19 +69,21 @@ func configure_from_aabb(aabb: AABB) -> void:
 
 
 func preset_strategic() -> void:
+	_glide = {}
 	target = _map_center
 	yaw_deg = STRATEGIC_YAW_DEG
 	pitch_deg = STRATEGIC_PITCH_DEG
-	distance = STRATEGIC_ZOOM_FACTOR * _map_extent
+	distance = _zoomed_out_to(STRATEGIC_ZOOM_FACTOR * _map_extent, 0.0)
 	_apply_clamps()
 	_apply_transform()
 
 
 func preset_low_angle() -> void:
+	_glide = {}
 	target = _map_center
 	yaw_deg = LOW_ANGLE_YAW_DEG
 	pitch_deg = LOW_ANGLE_PITCH_DEG
-	distance = LOW_ANGLE_ZOOM_FACTOR * _map_extent
+	distance = _zoomed_out_to(LOW_ANGLE_ZOOM_FACTOR * _map_extent, 0.0)
 	_apply_clamps()
 	_apply_transform()
 
@@ -90,7 +100,10 @@ func orbit(delta_yaw_deg: float, delta_pitch_deg: float) -> void:
 
 
 func zoom_by(factor: float) -> void:
-	distance *= factor
+	if not _glide.is_empty():
+		_glide["to_distance"] = _zoomed_out_to(_glide["to_distance"] * factor, _glide["to_distance"])
+		return
+	distance = _zoomed_out_to(distance * factor, distance)
 	_apply_clamps()
 	_apply_transform()
 
@@ -102,9 +115,56 @@ func pan_screen(dx_px: float, dy_px: float) -> void:
 	var flat_forward := Vector3(-sin(yaw_rad), 0.0, -cos(yaw_rad))
 	var flat_right := flat_forward.cross(Vector3.UP)
 	var pan_scale := distance * PAN_SPEED_PER_PX
-	target += (-flat_right * dx_px + flat_forward * dy_px) * pan_scale
+	var shift := (-flat_right * dx_px + flat_forward * dy_px) * pan_scale
+	target += shift
+	if not _glide.is_empty():
+		_glide["from_target"] += shift
+		_glide["to_target"] += shift
 	_apply_clamps()
 	_apply_transform()
+
+
+# Glides so `point` is in the middle of the view, and closer if the camera is
+# beyond the limit. Direction and tilt are kept.
+func begin_close_up(point: Vector3, zoom_out_limit: Callable) -> void:
+	_zoom_out_limit = zoom_out_limit
+	var goal := clampf(minf(distance, zoom_out_limit.call()), _min_distance, _max_distance)
+	# The target lies on the map's middle plane: follow the view direction from
+	# the point down (or up) to it, bounded for very low views.
+	var direction := transform.basis.z
+	var along := clampf((point.y - _map_center.y) / direction.y, -0.25 * goal, 0.25 * goal)
+	var centered := point - direction * along
+	centered.y = _map_center.y
+	_glide = {
+		"from_target": target, "to_target": centered,
+		"from_distance": distance, "to_distance": goal, "time": 0.0,
+	}
+
+
+# Lifts the limit and stops where the camera is.
+func end_close_up() -> void:
+	_zoom_out_limit = Callable()
+	_glide = {}
+
+
+func _process(delta: float) -> void:
+	if _glide.is_empty():
+		return
+	_glide["time"] += delta
+	var t := smoothstep(0.0, GLIDE_SECONDS, _glide["time"])
+	target = _glide["from_target"].lerp(_glide["to_target"], t)
+	distance = lerpf(_glide["from_distance"], _glide["to_distance"], t)
+	if t >= 1.0:
+		_glide = {}
+	_apply_clamps()
+	_apply_transform()
+
+
+# `wanted`, held at the temporary limit but never pulled closer than `current`.
+func _zoomed_out_to(wanted: float, current: float) -> float:
+	if not _zoom_out_limit.is_valid():
+		return wanted
+	return clampf(minf(wanted, maxf(current, _zoom_out_limit.call())), _min_distance, _max_distance)
 
 
 func camera_state() -> Dictionary:

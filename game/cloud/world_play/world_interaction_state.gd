@@ -288,6 +288,7 @@ func clear_combat_gate() -> void:
 func apply_snapshot(snap: Dictionary) -> Dictionary:
 	revision = int(snap.get("revision", -1))
 	var ts_variant = snap.get("turn_state", null)
+	var previous_turn := turn_state
 	turn_state = (ts_variant as Dictionary).duplicate(true) if typeof(ts_variant) == TYPE_DICTIONARY else {}
 	var units_variant = snap.get("units", null)
 	units = (units_variant as Array).duplicate(true) if typeof(units_variant) == TYPE_ARRAY else []
@@ -297,6 +298,10 @@ func apply_snapshot(snap: Dictionary) -> Dictionary:
 	progress_state = (progress_variant as Dictionary).duplicate(true) if typeof(progress_variant) == TYPE_DICTIONARY else {}
 	var result_variant = snap.get("match_result", null)
 	match_result = (result_variant as Dictionary).duplicate(true) if typeof(result_variant) == TYPE_DICTIONARY else {}
+
+	# Managing citizens ends with the turn and with the match.
+	if turn_state != previous_turn or is_finished():
+		managing_citizens = false
 
 	# N7g.3: EVERY snapshot apply resolves the combat gate — the deferred
 	# combat apply on sequence completion, and any superseding authoritative

@@ -88,12 +88,17 @@ func _run() -> void:
 		"Production per turn: 3 (centre 1, tiles 1, buildings 1)", "Built: Hearth",
 	]:
 		_check(text.contains(part), "panel shows '%s' in: %s" % [part, text])
-	_check(scene.city_tiles_view._tiles.size() == 3, "the tiles are marked while the city is selected")
+	var camera = scene.world.camera
+	var start: Dictionary = camera.camera_state()
+	_check(scene.city_tiles_view._tiles.is_empty() and camera._glide.is_empty(), "selecting a city marks no tiles and leaves the camera")
 
 	# Without managing, a pick works as before.
 	_check(state.classify_pick(_pick(Vector2i(2, 1)))["kind"] == State.PICK_SELECT_UNIT, "normal pick selects the unit")
 	manage.button_pressed = true
 	_check(state.managing_citizens and panel.get_node("ManageCitizensHint").visible, "the button starts managing")
+	_check(scene.city_tiles_view._tiles.size() == 3, "managing marks the tiles")
+	_test_close_up(scene, start)
+	var view: Dictionary = camera.camera_state()
 	var directive: Dictionary = state.classify_pick(_pick(Vector2i(2, 1)))
 	_check(directive["kind"] == State.PICK_SUBMIT_CITY_TILE, "managing: a city tile is picked, also under a unit")
 	_check(directive["action"]["tiles"] == [[2, 1]], "it submits exactly the served action")
@@ -109,13 +114,55 @@ func _run() -> void:
 	_check(_serve(state, 3), "new rows are accepted")
 	_check(state.classify_pick(_pick(Vector2i(0, 1)))["kind"] == State.PICK_SUBMIT_CITY_TILE, "and can be picked")
 	_check(state.classify_pick(_pick(Vector2i(6, 6)))["kind"] == State.PICK_CLEAR, "outside the city a pick works as usual")
+	scene._refresh_interaction_ui()
+	_check(camera.camera_state() == view and camera._glide.is_empty(), "snapshots and choices leave the camera alone")
+	manage.button_pressed = false
+	_check(scene.city_tiles_view._tiles.is_empty() and camera.camera_state() == view, "Done hides the marks and keeps the view")
+	_check_unlimited(camera, "Done")
+
+	manage.button_pressed = true
+	scene._apply_authoritative_snapshot(_snapshot(4, [city]).merged({"turn_state": {"players": [0, 1], "current_index": 0, "turn_number": 2}}, true))
+	_check(not state.managing_citizens and scene.city_tiles_view._tiles.is_empty(), "a new turn ends managing")
+	_check_unlimited(camera, "a new turn")
+	_serve(state, 4)
+	scene._refresh_interaction_ui()
+	manage.button_pressed = true
+	_check(camera._zoom_out_limit.is_valid(), "managing limits the zoom again")
 	state.clear_selection()
 	scene._refresh_interaction_ui()
+	_check_unlimited(camera, "deselecting")
 	_check(not state.managing_citizens and scene.city_tiles_view._tiles.is_empty(), "deselecting ends managing and clears the marks")
 
 	if _fails == 0:
 		print("PASS %d/%d" % [_total, _total])
 	quit(1 if _fails > 0 else 0)
+
+
+func _test_close_up(scene, start: Dictionary) -> void:
+	var camera = scene.world.camera
+	var limit: float = scene.city_tiles_view.readable_distance(Vector2i(1, 1))
+	_check(limit < start["distance"] and camera.distance == start["distance"], "from far out the camera has to come closer, without a jump")
+	camera._process(0.1)
+	_check(camera.distance < start["distance"] and camera.distance > limit, "it glides")
+	camera._process(1.0)
+	_check(is_equal_approx(camera.distance, limit) and camera._glide.is_empty(), "and stops at the readable distance")
+	_check(camera.yaw_deg == start["yaw_deg"] and camera.pitch_deg == start["pitch_deg"], "direction and tilt are kept")
+	var middle: Vector2 = camera.get_viewport().get_visible_rect().size * 0.5
+	_check(camera.unproject_position(scene.world.tile_anchors[Vector2i(1, 1)]).distance_to(middle) < 2.0, "the city is in the middle")
+	camera.zoom_by(3.0)
+	_check(is_equal_approx(camera.distance, limit), "zooming out stops there")
+	camera.zoom_by(0.8)
+	_check(camera.distance < limit, "zooming in still works")
+	camera.orbit(30.0, 0.0)
+	camera.pan_screen(40.0, 0.0)
+	_check(camera.yaw_deg != start["yaw_deg"] and camera._glide.is_empty(), "turning and panning still work")
+
+
+func _check_unlimited(camera, after: String) -> void:
+	var before: Dictionary = camera.camera_state()
+	camera.zoom_by(3.0)
+	_check(is_equal_approx(camera.distance, before["distance"] * 3.0), "%s lifts the zoom limit" % after)
+	camera.zoom_by(1.0 / 3.0)
 
 
 func _test_forest(scene) -> void:

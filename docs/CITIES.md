@@ -54,7 +54,7 @@ Approved by the owner for playtesting, 2026-12-30. **All values are provisional.
 
 So a new inhabitant works and eats first at the owner's next `end_turn`, and a new building's bonus also counts from the turn after it stands. Nothing is counted on the opponent's turn. Choosing tiles moves no food or production by itself.
 
-**In the client.** Select a city: the panel shows population and people without work, food income, consumption, net and store, and production split into centre, tiles and buildings. Every tile shows its yields and whether it is worked; a padlock marks a locked one. **Manage citizens** turns on picking: click a tile to lock an inhabitant there, click a locked tile to unlock it. When everyone is already locked, the last one moves to the new tile. All numbers are the server's.
+**In the client.** Select a city: the panel shows population and people without work, food income, consumption, net and store, and production split into centre, tiles and buildings. **Manage citizens** brings the camera in on the city and shows on every tile its yields and whether it is worked; a padlock marks a locked one. The camera cannot zoom out past where these icons are readable until **Done** or the mode ends otherwise. Click a tile to lock an inhabitant there, click a locked tile to unlock it. When everyone is already locked, the last one moves to the new tile. All numbers are the server's.
 
 **What it does not do yet:** tiles of the same kind are equal, the land cannot be improved, and more cities are always better. Mining, prospecting, forestry, housing and territorial expansion are later.
 

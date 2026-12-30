@@ -81,9 +81,11 @@ var cities_view = null
 var map_labels = null
 # Territory borders, selected-city area and hex grid on the terrain.
 var ground_overlay = null
-# Trees on logical forest, and the selected city's tiles with their workers.
+# Trees on logical forest, and the managed city's tiles with their workers.
 var forest_view = null
 var city_tiles_view = null
+# City the camera was brought in for while managing citizens; -1 = none.
+var _close_up_city_id := -1
 # One persistent CloudSession for this match (bootstrap fetch + N7d loop).
 var session = null
 # Held authoritative snapshot (the live server state this scene renders).
@@ -944,6 +946,19 @@ func _set_action_feedback(message: String) -> void:
 		_action_label.text = message
 
 
+# Moves the camera only when managing starts or ends, so snapshots and tile
+# choices in between leave it alone.
+func _sync_close_up(city_id: int) -> void:
+	if city_id == _close_up_city_id or world == null or world.camera == null:
+		return
+	_close_up_city_id = city_id
+	if city_id < 0:
+		world.camera.end_close_up()
+		return
+	var at: Vector2i = interaction.selected_tile()
+	world.camera.begin_close_up(world.tile_anchors[at], city_tiles_view.readable_distance.bind(at))
+
+
 # One place recomputes every N7d-visible output from the current state:
 # status line, marker set (exactly the fresh served rows), End Turn gate.
 func _refresh_interaction_ui() -> void:
@@ -962,7 +977,9 @@ func _refresh_interaction_ui() -> void:
 	if ground_overlay != null:
 		ground_overlay.set_state(snapshot, interaction.selected_city_id)
 	if city_tiles_view != null:
-		city_tiles_view.set_tiles(interaction.city_economy().get("tiles", []))
+		var managing: bool = interaction.managing_citizens
+		city_tiles_view.set_tiles(interaction.city_economy().get("tiles", []) if managing else [])
+		_sync_close_up(interaction.selected_city_id if managing else -1)
 	if _end_turn_button != null:
 		_end_turn_button.disabled = _request_busy or not interaction.can_submit_end_turn()
 	if _city_selection_ui != null:
