@@ -49,9 +49,11 @@ inhabitant, no stored food and no locked tiles.
 
 set_city_production (legacy wire parity: schema_version 2, actor_id,
 city_id, project_id ∈ produce_unit:warrior | produce_unit:settler |
-build:hearth | produce_unit:bronze_armed_warrior | none): sets or clears city
-current_project. Costs come from CityProjectDefinitions (6 each, Bronze-Armed
-Warrior 12). Warrior and Settler are unlocked from the start; Hearth needs its owner's Controlled Fire, once per city;
+build:hearth | build:pottery_workshop | build:storage_hall |
+produce_unit:bronze_armed_warrior | none): sets or clears city current_project. Costs come from CityProjectDefinitions (6 each, Bronze-Armed
+Warrior 12). Warrior and Settler are unlocked from the start; each building
+needs its owner's tech (Hearth: Controlled Fire, Pottery Workshop: Pottery Craft,
+Storage Hall: Seasonal Calendars) and is built once per city;
 Bronze-Armed Warrior needs Bronze Alloying. Progress resets to 0
 on set/switch; none clears. Selecting the already-active project or
 clearing an already-empty project rejects project_already_set with no

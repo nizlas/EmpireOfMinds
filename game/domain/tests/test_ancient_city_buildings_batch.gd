@@ -23,6 +23,7 @@ const BUILD_SPECS: Array = [
 		"prereqs": ["foraging_systems"],
 		"project": "build:storage_hall",
 		"building": "storage_hall",
+		"cost": 6,
 		"yield_key": "food",
 		"delta": 1,
 	},
@@ -165,7 +166,8 @@ func _test_build_spec(spec: Dictionary) -> void:
 		gs.try_apply(SetCityProductionScript.make(0, city_id, project))["accepted"],
 		"start %s" % project
 	)
-	_check(int(gs.scenario.city_by_id(city_id).current_project.get("cost", -1)) == 2, "%s cost 2" % project)
+	var cost: int = int(spec.get("cost", 2))
+	_check(int(gs.scenario.city_by_id(city_id).current_project.get("cost", -1)) == cost, "%s cost %d" % [project, cost])
 	_deliver_current_project(gs)
 
 	var cy = gs.scenario.city_by_id(city_id)

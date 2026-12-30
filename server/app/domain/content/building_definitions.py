@@ -8,10 +8,14 @@ from __future__ import annotations
 
 BUILDING_ID_PALACE = "palace"
 BUILDING_ID_HEARTH = "hearth"
+BUILDING_ID_POTTERY_WORKSHOP = "pottery_workshop"
+BUILDING_ID_STORAGE_HALL = "storage_hall"
 
 _YIELDS: dict[str, dict[str, int]] = {
     BUILDING_ID_PALACE: {"food": 0, "production": 0, "science": 1, "coin": 1},
     BUILDING_ID_HEARTH: {"food": 0, "production": 1, "science": 0, "coin": 0},
+    BUILDING_ID_POTTERY_WORKSHOP: {"food": 1, "production": 0, "science": 0, "coin": 0},
+    BUILDING_ID_STORAGE_HALL: {"food": 1, "production": 0, "science": 0, "coin": 0},
 }
 
 

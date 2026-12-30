@@ -34,7 +34,9 @@ Approved by the owner for playtesting, 2026-12-30. **All values are provisional.
 | Forest tile, worked | 1 food + 1 production |
 | Food eaten | 1 per inhabitant and own turn |
 | Food needed for the next inhabitant | the 2D formula: 15, 24, 33, 44, ... |
-| Production costs | Warrior, Settler and Hearth 6; Bronze-Armed Warrior 12 |
+| Production costs | Warrior, Settler, Hearth, Pottery Workshop and Storage Hall 6; Bronze-Armed Warrior 12 |
+| Hearth | +1 production |
+| Pottery Workshop, Storage Hall | +1 food each, +2 with both |
 
 - **Yields come from the server's map data** (`ground_cover`, [MAP_MODEL.md](MAP_MODEL.md), "Ground cover"), never from the terrain mesh, a shader or a tree model.
 - **Worked tiles.** An inhabitant works at most one tile of the city's own territory, never the centre. A tile has one owner, so no tile counts for two cities.
@@ -42,7 +44,7 @@ Approved by the owner for playtesting, 2026-12-30. **All values are provisional.
 - **There is no population limit.** Inhabitants without a tile are out of work: they give nothing but still eat.
 - **Growth.** Surplus food is stored. When the store reaches the threshold the city grows by one, at most one per turn, and the rest of the food stays.
 - **Shortage** empties the store, never below 0. Nobody is lost in this version.
-- **Production per turn** = centre + worked tiles + finished buildings. The centre's 1 replaced the earlier fixed 1 per city. Hearth gives +1 in its own city. Production beyond a project's cost is lost.
+- **Production per turn** = centre + worked tiles + finished buildings. The centre's 1 replaced the earlier fixed 1 per city. A building gives its bonus only in its own city, and each kind is built once per city. Production beyond a project's cost is lost.
 - **Not changed:** research (1 per turn from the capital's palace), combat, movement and founding. A Settler costs no population. Growth never changes the city's borders.
 
 **Order on the owner's `end_turn`.** What each city yields is worked out **once**, from the state before the turn ends:

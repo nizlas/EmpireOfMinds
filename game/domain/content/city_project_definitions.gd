@@ -74,7 +74,7 @@ const _DEFINITIONS: Dictionary = {
 		"display_name": "Build Pottery Workshop",
 		"project_type": PROJECT_TYPE_BUILD_BUILDING,
 		"produces_building_id": BUILDING_ID_POTTERY_WORKSHOP,
-		"cost": 2,
+		"cost": 6,
 		"role": "pottery_craft_building",
 	},
 	PROJECT_ID_BUILD_STORAGE_HALL:
@@ -83,7 +83,7 @@ const _DEFINITIONS: Dictionary = {
 		"display_name": "Build Storage Hall",
 		"project_type": PROJECT_TYPE_BUILD_BUILDING,
 		"produces_building_id": BUILDING_ID_STORAGE_HALL,
-		"cost": 2,
+		"cost": 6,
 		"role": "seasonal_calendars_building",
 	},
 	PROJECT_ID_BUILD_WEAVER_HUT:

@@ -20,6 +20,8 @@ const NOTICE_TEXT := (
 # is planned: the tech can still be discovered and opens the techs after it.
 const WORKING_EFFECTS := {
 	"controlled_fire": "In the game: Hearth",
+	"pottery_craft": "In the game: Pottery Workshop",
+	"seasonal_calendars": "In the game: Storage Hall",
 	"bronze_alloying": "In the game: Bronze-Armed Warrior",
 	"exoplanet_expedition": "In the game: wins the match",
 }

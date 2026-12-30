@@ -454,14 +454,15 @@ Families for **how** we might detect a breakthrough (design vocabulary — not s
 - **Income:** the capital gives **1** research per own turn (its palace). Before founding it is 0, and more cities add nothing.
 - **Active choice:** without a chosen tech nothing accrues and nothing is saved. The HUD says **Choose research**. The 2D auto-target does not apply here.
 - **All 21 techs** can be researched. A tech opens when **all** its prerequisites are completed (AND, never OR). The server decides (`prerequisites_not_met`); a tech without working effects still opens the techs after it.
-- **Working effects so far:** Controlled Fire -> Hearth, Bronze Alloying -> Bronze-Armed Warrior, Exoplanet Expedition -> victory. Everything else on the cards is planned. Unlock rows without an implemented project have no effect.
+- **Working effects so far:** Controlled Fire -> Hearth, Pottery Craft -> Pottery Workshop, Seasonal Calendars -> Storage Hall, Bronze Alloying -> Bronze-Armed Warrior, Exoplanet Expedition -> victory. Everything else on the cards is planned. Unlock rows without an implemented project have no effect.
 - **Victory:** the first player to complete **Exoplanet Expedition** wins. It is the deliberate, slightly tongue-in-cheek end of a shortened Ancient era for playtesting: no further era, no expedition to build, no military victory. The match is then finished and can still be opened.
 - **Whole tree:** 278 research, so 278 own turns at 1 per turn. **Fishing Methods (18)** and **Exoplanet Expedition (30)** have provisional costs (owner, 2026-12-30), part of the later balance pass ([PHASE_PLAN.md](PHASE_PLAN.md), Phase 7).
 - **Bronze-Armed Warrior:** `produce_unit:bronze_armed_warrior`, unlocked by Bronze Alloying in all the player's cities, cost **12** production (provisional, owner 2026-12-30), strength 30, 100 HP. Armory is not required. The rest of what these cards show (Worker, Slinger, Armory and so on) is not implemented.
 - **Hearth:** `build:hearth`, cost **6** production, **+1** production per turn, once per city. The tech belongs to the player and opens Hearth in all current and later cities; the bonus belongs only to a city that has built it.
+- **Food buildings (owner, 2026-12-30; provisional):** `build:pottery_workshop` (Pottery Craft) and `build:storage_hall` (Seasonal Calendars) follow the same rules as Hearth: cost **6** each, **+1 food** per turn each, once per city. Both can stand in one city, and neither requires the other.
 - **Timing:** a tech finished by an `end_turn` can be used from the owner's next turn. A building finished by an `end_turn` stands when its owner is current again, and its bonus counts from that turn's `end_turn`. It never applies to the contribution that finished it.
 - **Code:** `research_rules.py` and `city_production_rules.py` hold the rules; `world_actions.py` adapts them to snapshot v3 ([CLOUD_API_V0.md](CLOUD_API_V0.md)).
-- **Limits:** the client hides the opponent's research, but the server response still contains it. The three city houses on the map are decoration and do not show Hearth.
+- **Limits:** the client hides the opponent's research, but the server response still contains it. The three city houses on the map are decoration and do not show Hearth or the food buildings.
 
 **Which design applies (owner decision, 2026-12-29):**
 
@@ -469,7 +470,7 @@ Families for **how** we might detect a breakthrough (design vocabulary — not s
 - **Content:** what the current cards show is the starting point for the MVP. It does not mean every effect, cost and behaviour is specified.
 - **Idea material:** extra unlocks and bonuses from older tree images may be used later. They are not brought back automatically.
 
-**Research data:** since 2026-12-30 **`ProgressDefinitions`** (server, and the client's copy for display and the old 2D loop) holds exactly those 21 techs and 22 connections. `server/tests/test_world_victory_v3.py` fails if the tree, the server data or the client data differ. The server registry still lacks some later client building unlocks, for example `pottery_workshop`, `storage_hall` and `armory`; none of them is built in the 3D match.
+**Research data:** since 2026-12-30 **`ProgressDefinitions`** (server, and the client's copy for display and the old 2D loop) holds exactly those 21 techs and 22 connections. `server/tests/test_world_victory_v3.py` fails if the tree, the server data or the client data differ. The server registry still lacks some later client building unlocks, for example `armory`; none of them is built in the 3D match.
 
 **Removed:** `unit_raft` is not an active producerable unit unlock.
 

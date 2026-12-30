@@ -9,6 +9,7 @@ PROJECT_ID_NONE: str = "none"
 
 _ORDERED_IDS: list[str] = [
     "produce_unit:warrior", "produce_unit:settler", "build:hearth",
+    "build:pottery_workshop", "build:storage_hall",
     "produce_unit:bronze_armed_warrior",
 ]
 
@@ -37,6 +38,22 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "produces_building_id": "hearth",
         "cost": 6,
         "role": "controlled_fire_building",
+    },
+    "build:pottery_workshop": {
+        "id": "build:pottery_workshop",
+        "display_name": "Build Pottery Workshop",
+        "project_type": "build_building",
+        "produces_building_id": "pottery_workshop",
+        "cost": 6,
+        "role": "pottery_craft_building",
+    },
+    "build:storage_hall": {
+        "id": "build:storage_hall",
+        "display_name": "Build Storage Hall",
+        "project_type": "build_building",
+        "produces_building_id": "storage_hall",
+        "cost": 6,
+        "role": "seasonal_calendars_building",
     },
     "produce_unit:bronze_armed_warrior": {
         "id": "produce_unit:bronze_armed_warrior",
