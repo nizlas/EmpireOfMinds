@@ -2889,7 +2889,7 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2026-12-30: city territory, realm borders and hex grid.** Rules and presentation: [CITIES.md](CITIES.md), "Territory in the 3D match". Radius 1 at founding; the radius-3 limit is defined for a later expansion mechanic, which is not built. No growth, food, population, worked tiles or changed production. **Manual gate: approved by the owner, 2026-12-30.**
 
-**Ordered 2026-12-30: first city economy.** Population, food, worked and locked tiles, forest versus open ground, and production costs 6/6/6/12. Rules: [CITIES.md](CITIES.md), "City economy in the 3D match"; map data: [MAP_MODEL.md](MAP_MODEL.md), "Ground cover". Not included: territorial expansion, improvements, mining, prospecting, forestry, housing. **Manual gate: PENDING (owner).**
+**Ordered 2026-12-30: first city economy.** Population, food, worked and locked tiles, forest versus open ground, and production costs 6/6/6/12. Rules: [CITIES.md](CITIES.md), "City economy in the 3D match"; map data: [MAP_MODEL.md](MAP_MODEL.md), "Ground cover". Not included: territorial expansion, improvements, mining, prospecting, forestry, housing. **Manual gate: the owner's visual check is approved, 2026-12-30**, including the forest, the citizen markers' mipmaps and the Manage citizens mode with its soft zoom-in. Merged as PR 29 (approved revision `d400eb7967b2f0409c883719a749c1f55ebacf36`, merge commit `adb6640c85a4d81decf24fdf1a63d22b080420e2`). Prolonged playtesting and economic balancing remain; no complete test round has been done.
 
 ### 3. Visual contract per unit type
 
