@@ -36,9 +36,13 @@ from app.domain.actions import found_city as legacy_found_city
 from app.domain.actions import set_city_production as legacy_scp
 from app.domain.hex_coord import HexCoord
 from app.domain.hex_map import HexMap, Terrain, make_tiny_test_map
+from app.domain.map_content_loader import load_world_map
 from app.domain.progress_state import ProgressState
 from app.domain.scenario import Scenario
 from app.domain.unit import Unit
+from app.domain.world_match import DEFAULT_WORLD_MAP_ID
+
+WORLD_MAP = load_world_map(DEFAULT_WORLD_MAP_ID)
 
 # --------------------------------------------------------- canonical naming
 
@@ -508,6 +512,7 @@ def _parity_snapshot(with_city_at_origin: bool = False) -> dict:
                 "unit_id": 1,
                 "position": [0, 0],
             },
+            WORLD_MAP,
         )
     return snap
 
@@ -585,7 +590,9 @@ def test_founding_transition_parity_between_state_adapters() -> None:
     paths: founder consumed, one city appended with the canonical name at the
     founder's tile, owner's next founding named by the same sequence."""
     sc2 = legacy_found_city.apply_found_city(_parity_scenario(), _found_action())
-    snap2 = world_actions.apply_found_city(_parity_snapshot(), _found_action())
+    snap2 = world_actions.apply_found_city(
+        _parity_snapshot(), _found_action(), WORLD_MAP
+    )
 
     legacy_city = sc2.city_by_id(1)
     world_city = next(c for c in snap2["cities"] if int(c["id"]) == 1)
@@ -727,7 +734,9 @@ def test_both_state_adapters_materialize_the_one_founding_transition(
     assert legacy_city.is_capital is False and legacy_city.building_ids == ()
     assert sc2.peek_next_city_id() == 99
 
-    snap2 = world_actions.apply_found_city(_parity_snapshot(), _found_action())
+    snap2 = world_actions.apply_found_city(
+        _parity_snapshot(), _found_action(), WORLD_MAP
+    )
     assert all(int(u["id"]) != 2 for u in snap2["units"])
     assert any(int(u["id"]) == 1 for u in snap2["units"])
     world_city = next(c for c in snap2["cities"] if int(c["id"]) == 77)
@@ -901,7 +910,7 @@ def _imports_of(module_path: Path) -> set[str]:
 
 @pytest.mark.parametrize(
     "module_filename",
-    ["city_founding_rules.py", "city_production_rules.py", "research_rules.py"],
+    ["city_founding_rules.py", "city_production_rules.py", "city_territory_rules.py", "research_rules.py"],
 )
 def test_canonical_rule_modules_are_pure(module_filename) -> None:
     imports = _imports_of(_DOMAIN_DIR / module_filename)

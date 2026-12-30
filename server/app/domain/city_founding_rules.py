@@ -12,10 +12,10 @@ may found cities).
 There is exactly ONE founding validator. State-specific callers are fact
 adapters, never separate algorithms:
 
-- the active WorldMap path (world_actions.py) answers only ``tile_has_city``
-  — snapshot v3 has neither water nor territory layers, so the tile-fact
-  defaults (on map, not water, not owned) apply and those reasons never fire;
-  founding legality never reads elevation;
+- the active WorldMap path (world_actions.py) answers ``tile_has_city`` and
+  ``tile_is_owned`` — snapshot v3 has no water layer, so the other tile-fact
+  defaults (on map, not water) apply and those reasons never fire; founding
+  legality never reads elevation;
 - the deprecated Scenario/HexMap adapter (actions/found_city.py) additionally
   answers the map-dependent tile facts its richer map model has
   (``tile_on_map``, ``tile_is_water``, ``tile_is_owned``).
@@ -25,8 +25,8 @@ wire/envelope checks): not_current_player -> unknown_unit ->
 unit_not_owned_by_player -> unit_cannot_found_city -> unit_not_at_position
 -> tile_not_on_map -> tile_is_water -> tile_already_has_city ->
 tile_already_owned. On the WorldMap path the chain is observably the locked
-N8a order (… -> unit_not_at_position -> tile_already_has_city) because the
-absent map layers cannot fail. Wire-string differences are resolved: the
+N8a order (… -> unit_not_at_position -> tile_already_has_city ->
+tile_already_owned) because the absent map layers cannot fail. Wire-string differences are resolved: the
 rule owns the canonical strings; adapters add none.
 
 Canonical naming rule: a player's first city is "Capital", every later city
@@ -45,8 +45,7 @@ materialize the SAME transition into their storage shapes only: the
 snapshot-v3 city dict vs the legacy rich ``City`` (whose palace/population
 fields derive from the transition's capital semantic, and whose initial
 territory comes from the FROZEN legacy HexMap territory policy in
-actions/found_city.py — deliberately not part of this core and never added
-to the WorldMap path). Revision, persistence, event stamping, and
+actions/found_city.py; the WorldMap path uses city_territory_rules). Revision, persistence, event stamping, and
 collection reconstruction stay in the caller's authority layer.
 """
 
@@ -99,9 +98,7 @@ def validate_found_city(
     already consumed — duplicate/stale founding posts land here with no
     partial mutation on the prior accept). The tile facts are the map/state
     adapter's answers for ``position``; the defaults describe a map model
-    without water or territory layers (the WorldMap schema v1 path), so an
-    existing city on the tile is then the only placement restriction after
-    the unit checks.
+    without water or territory layers.
     """
     if actor_id != current_player_id:
         return _fail("not_current_player")

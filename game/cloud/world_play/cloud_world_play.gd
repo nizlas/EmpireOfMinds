@@ -56,6 +56,7 @@ const WorldAnchorUiScript = preload("res://presentation/world/world_anchor_ui.gd
 const WorldUnitsViewScript = preload("res://presentation/world/world_units_view.gd")
 const WorldCitiesViewScript = preload("res://presentation/world/world_cities_view.gd")
 const WorldMapLabelsScript = preload("res://presentation/world/world_map_labels.gd")
+const WorldGroundOverlayScript = preload("res://presentation/world/world_ground_overlay.gd")
 const WorldSurfaceSamplerScript = preload("res://presentation/world/world_surface_sampler.gd")
 const WorldDestinationMarkersScript = preload("res://presentation/world/world_destination_markers.gd")
 const WorldDebugExtraUnitsScript = preload("res://presentation/world/world_debug_extra_units.gd")
@@ -66,6 +67,7 @@ const Ts08HeightSolver = preload("res://domain/world/ts08_height_solver.gd")
 
 const CloudCredentialStoreScript = preload("res://cloud/cloud_credential_store.gd")
 
+const GRID_KEY := KEY_G
 const FRONT_DOOR_SCENE := "res://cloud/cloud_front_door.tscn"
 const NATIVE_DESCRIPTOR_PATH := "res://bin/eom_native.gdextension"
 
@@ -75,6 +77,8 @@ var anchor_ui = null
 var units_view = null
 var cities_view = null
 var map_labels = null
+# Territory borders, selected-city area and hex grid on the terrain.
+var ground_overlay = null
 # One persistent CloudSession for this match (bootstrap fetch + N7d loop).
 var session = null
 # Held authoritative snapshot (the live server state this scene renders).
@@ -97,6 +101,7 @@ var _city_selection_ui = null
 var _production_panel = null
 var _tech_tree_overview = null
 var _research_label: Label = null
+var _grid_button: Button = null
 var _poll_timer: Timer = null
 # Own seat identity from the boot intent (st_ token + actor id; -1 = none).
 var _boot_actor_id := -1
@@ -391,6 +396,10 @@ func _setup_interaction() -> void:
 		map_labels.name = "WorldMapLabels"
 		add_child(map_labels)
 	map_labels.attach(world, units_view, cities_view)
+	if ground_overlay == null:
+		ground_overlay = WorldGroundOverlayScript.new()
+		add_child(ground_overlay)
+	ground_overlay.attach(world)
 	if not world.terrain_picked.is_connected(_on_terrain_picked):
 		world.terrain_picked.connect(_on_terrain_picked)
 	CloudPlayerIdentityScript.apply_from_snapshot(snapshot)
@@ -453,6 +462,11 @@ func _on_end_turn_pressed() -> void:
 	if interaction == null or _request_busy or not interaction.can_submit_end_turn():
 		return
 	await _submit_action(interaction.end_turn_row)
+
+
+func _on_grid_toggled(shown: bool) -> void:
+	if ground_overlay != null:
+		ground_overlay.set_grid_shown(shown)
 
 
 func _on_found_city_pressed() -> void:
@@ -715,11 +729,19 @@ func _on_poll_timeout() -> void:
 # N7f manual-gate review support (smallest production-path capture): in the
 # one-PC debug mode only, F12 saves a screenshot of the live world viewport
 # to user:// for the visual review. No new scenes, tooling, or terrain path.
+#
+# G toggles the hex grid. A focused text field and the open tech tree take their
+# keys before this handler.
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not _one_pc_debug_active:
-		return
 	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo or key.keycode != KEY_F12:
+	if key == null or not key.pressed or key.echo:
+		return
+	if key.keycode == GRID_KEY and key.get_modifiers_mask() == 0:
+		if ground_overlay != null:
+			_grid_button.button_pressed = not _grid_button.button_pressed
+			get_viewport().set_input_as_handled()
+		return
+	if not _one_pc_debug_active or key.keycode != KEY_F12:
 		return
 	var image: Image = get_viewport().get_texture().get_image()
 	if image == null:
@@ -799,6 +821,20 @@ func _build_status_ui() -> void:
 	tech_tree_button.offset_bottom = 52.0
 	tech_tree_button.pressed.connect(_tech_tree_overview.open)
 	_status_layer.add_child(tech_tree_button)
+	# Local display only: no server call, no effect on selection or turn.
+	_grid_button = Button.new()
+	_grid_button.name = "GridButton"
+	_grid_button.text = "Grid"
+	_grid_button.tooltip_text = "Show or hide the hex grid (%s)" % OS.get_keycode_string(GRID_KEY)
+	_grid_button.toggle_mode = true
+	_grid_button.focus_mode = Control.FOCUS_NONE
+	_grid_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_grid_button.offset_left = 16.0
+	_grid_button.offset_top = 60.0
+	_grid_button.offset_right = 140.0
+	_grid_button.offset_bottom = 96.0
+	_grid_button.toggled.connect(_on_grid_toggled)
+	_status_layer.add_child(_grid_button)
 	_research_label = Label.new()
 	_research_label.name = "ResearchLabel"
 	_research_label.position = Vector2(156.0, 16.0)
@@ -899,6 +935,8 @@ func _refresh_interaction_ui() -> void:
 		map_labels.set_state(
 			snapshot, interaction.my_actor_id, interaction.selected_unit_id, _pending_combat_snapshot
 		)
+	if ground_overlay != null:
+		ground_overlay.set_state(snapshot, interaction.selected_city_id)
 	if _end_turn_button != null:
 		_end_turn_button.disabled = _request_busy or not interaction.can_submit_end_turn()
 	if _city_selection_ui != null:

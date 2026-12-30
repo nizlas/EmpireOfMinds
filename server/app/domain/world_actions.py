@@ -40,10 +40,11 @@ found_city (legacy wire shape: schema_version 1, actor_id, unit_id,
 position): consumes an eligible settler and appends a minimal city row
 ({id, owner_id, position, name, current_project}) allocated from snapshot
 next_city_id. Newly founded cities start with current_project null. After
-the standard action/unit checks, an existing city on the founding tile is
-the ONLY city-placement restriction (no water/territory/elevation/minimum-
-distance reasons on schema v1). A player's first city gets the palace, the
-source of research income. No population or territory.
+the standard action/unit checks, the founding tile must have no city and
+belong to no city's territory; there are no water/elevation/minimum-distance
+reasons on schema v1. A player's first city gets the palace, the source of
+research income. The city row stores its start territory as owned_tiles
+(city_territory_rules over the WorldMap's smooth edges). No population.
 
 set_city_production (legacy wire parity: schema_version 2, actor_id,
 city_id, project_id ∈ produce_unit:warrior | produce_unit:settler |
@@ -88,7 +89,7 @@ Locked first-failure reject order (docs/CLOUD_API_V0.md):
   found_city: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_unit
     -> unit_not_owned_by_player -> unit_cannot_found_city
-    -> unit_not_at_position -> tile_already_has_city
+    -> unit_not_at_position -> tile_already_has_city -> tile_already_owned
   set_city_production: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_city
     -> city_not_owned_by_player -> unknown_city_project
@@ -109,6 +110,7 @@ from typing import Any
 from app.domain import (
     city_founding_rules,
     city_production_rules,
+    city_territory_rules,
     match_lifecycle,
     research_rules,
 )
@@ -213,6 +215,56 @@ def city_building_ids(snap: dict[str, Any], city: dict[str, Any]) -> list[str]:
         int(c["id"]) for c in snap["cities"] if int(c["owner_id"]) == int(city["owner_id"])
     )
     return [building_definitions.BUILDING_ID_PALACE] if int(city["id"]) == first_id else []
+
+
+def _tile(value: Any) -> tuple[int, int]:
+    return (int(value[0]), int(value[1]))
+
+
+def tile_is_owned(snap: dict[str, Any], pos: tuple[int, int]) -> bool:
+    return any(
+        pos == _tile(t) for c in snap.get("cities", []) for t in c.get("owned_tiles", [])
+    )
+
+
+def smooth_edges(world_map: WorldMap):
+    """WorldMap fact for the territory rule: a missing edge record or a cliff
+    does not connect."""
+    return lambda a, b: (
+        world_map.has_edge_between(a, b)
+        and world_map.edge_between(a, b).transition == EDGE_SMOOTH
+    )
+
+
+def lacks_territory(snap: dict[str, Any]) -> bool:
+    return any("owned_tiles" not in c for c in snap.get("cities", []))
+
+
+def with_territory(snap: dict[str, Any], world_map: WorldMap) -> dict[str, Any]:
+    """The snapshot with owned_tiles on every city. Cities saved before
+    territory existed get the derived start territory; nothing else changes,
+    the revision included."""
+    cities = snap.get("cities", [])
+    filled = city_territory_rules.fill_missing(
+        (
+            (
+                int(c["id"]),
+                _tile(c["position"]),
+                [_tile(t) for t in c["owned_tiles"]] if "owned_tiles" in c else None,
+            )
+            for c in cities
+        ),
+        smooth_edges(world_map),
+    )
+    return {
+        **snap,
+        "cities": [
+            {**c, "owned_tiles": [list(t) for t in filled[int(c["id"])]]}
+            if int(c["id"]) in filled
+            else c
+            for c in cities
+        ],
+    }
 
 
 def _founder_facts(
@@ -469,9 +521,9 @@ def validate_found_city(snap: dict[str, Any], action: dict[str, Any]) -> dict[st
     """N8a found_city wire/envelope checks, then the CANONICAL founding
     decision chain (city_founding_rules) over snapshot-v3 facts.
 
-    Locked first-failure order through tile_already_has_city (owned by the
-    canonical rules). No WorldMap reads: an existing city on the tile is the
-    only city-placement restriction after the unit checks.
+    Locked first-failure order through tile_already_owned (owned by the
+    canonical rules). No WorldMap reads: city positions and stored territory
+    are the only city-placement restrictions after the unit checks.
     """
     if action.get("action_type") != FOUND_CITY_ACTION_TYPE:
         return _fail("wrong_action_type")
@@ -499,16 +551,20 @@ def validate_found_city(snap: dict[str, Any], action: dict[str, Any]) -> dict[st
         founder=_founder_facts(snap, int(action["unit_id"])),
         position=pos,
         tile_has_city=city_at(snap, pos) is not None,
+        tile_is_owned=tile_is_owned(snap, pos),
     )
 
 
-def apply_found_city(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+def apply_found_city(
+    snap: dict[str, Any], action: dict[str, Any], world_map: WorldMap
+) -> dict[str, Any]:
     """Atomic founding: materialize the ONE canonical founding transition
     into snapshot v3. Only after validate_found_city returned ok. The
     transition decides founder consumption, city-id allocation, and
     next-city-id advancement — this adapter only reshapes it into v3 rows
     (cities sorted ascending by id; remaining units keep all combat fields
-    unchanged) and bumps revision."""
+    unchanged), adds the start territory and bumps revision."""
+    snap = with_territory(snap, world_map)
     actor_id = int(action["actor_id"])
     t = city_founding_rules.found_city_transition(
         owner_id=actor_id,
@@ -524,6 +580,14 @@ def apply_found_city(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, 
         "name": t.name,
         "current_project": t.current_project,
         "building_ids": [building_definitions.BUILDING_ID_PALACE] if t.is_capital else [],
+        "owned_tiles": [
+            list(tile)
+            for tile in city_territory_rules.starting_tiles(
+                t.position,
+                smooth_edges(world_map),
+                {_tile(o) for c in snap["cities"] for o in c["owned_tiles"]},
+            )
+        ],
     }
     new_cities = [dict(c) for c in snap.get("cities", [])]
     new_cities.append(new_city)

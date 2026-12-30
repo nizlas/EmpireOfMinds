@@ -2672,3 +2672,14 @@ Decision (project owner):
 - Provisional costs: Fishing Methods 18, Exoplanet Expedition 30. All other values are unchanged.
 
 Implementation consequence: `ProgressDefinitions` now follows the decided connections on both sides, also in the old 2D loop. The match result lives only in the snapshot (`match_result`); the status `finished` is derived from it. Rules: PROGRESSION_MODEL.md, "Research in the 3D match".
+
+## 2026-12-30 - City territory: two separate conditions
+
+Decision (project owner):
+
+- A city may own a tile when it lies within the radius as the crow flies **and** is joined to the centre through the city's own tiles over continuous edges. The joining path may be longer than the radius.
+- Radius 1 at founding; 3 is the limit for later expansion. No expansion mechanic now.
+- No tile has two owners. Founding on owned land is rejected; there is no other minimum distance.
+- Territory is server-owned and stored in the match. Older matches get it derived, never reset.
+
+Details: CITIES.md, "Territory in the 3D match".
