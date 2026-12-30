@@ -37,6 +37,7 @@ const LEGAL_PROJECT_ORDER: Array = [
 	"build:storehouse_ledger",
 	"build:archive_hut",
 	"build:armory",
+	"produce_unit:bronze_armed_warrior",
 ]
 
 const _DEFINITIONS: Dictionary = {
@@ -129,6 +130,16 @@ const _DEFINITIONS: Dictionary = {
 		"produces_building_id": BUILDING_ID_ARMORY,
 		"cost": 2,
 		"role": "bronze_alloying_building",
+	},
+	# Cost: provisional MVP value (owner, 2026-12-30).
+	"produce_unit:bronze_armed_warrior":
+	{
+		"id": "produce_unit:bronze_armed_warrior",
+		"display_name": "Train Bronze-Armed Warrior",
+		"project_type": "produce_unit",
+		"produces_unit_type": "bronze_armed_warrior",
+		"cost": 4,
+		"role": "bronze_alloying_unit_training",
 	},
 }
 

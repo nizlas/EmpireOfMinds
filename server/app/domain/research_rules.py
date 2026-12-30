@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Any, Collection
 
+from app.domain import science_availability
 from app.domain.content import progress_definitions as pd
 from app.domain.progress_state import ProgressState
 from app.domain.progress_unlock_resolver import complete_progress
@@ -39,6 +40,8 @@ def validate_set_current_research(
         return _fail("research_not_available_yet" if known else "unknown_science")
     if progress_state.has_completed_progress(actor_id, science_id):
         return _fail("already_completed")
+    if not science_availability.is_available(progress_state, actor_id, science_id):
+        return _fail("prerequisites_not_met")
     if progress_state.current_research_for(actor_id) == science_id:
         return _fail("research_already_set")
     return {"ok": True, "reason": ""}

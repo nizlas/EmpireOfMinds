@@ -293,7 +293,10 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "description": "Charcoal smelting, ore blending, and early bronze implements.",
         "cost": 18,
         "prerequisites": ["basic_mining"],
-        "concrete_unlocks": [{"target_type": "building", "target_id": "bronze_forge"}],
+        "concrete_unlocks": [
+            {"target_type": "building", "target_id": "bronze_forge"},
+            {"target_type": "city_project", "target_id": "produce_unit:bronze_armed_warrior"},
+        ],
         "systemic_effects": [{"target_type": "modifier", "target_id": "melee_unit_small_bonus"}],
         "future_dependencies": [{"target_type": "science", "target_id": "iron_working"}],
     },

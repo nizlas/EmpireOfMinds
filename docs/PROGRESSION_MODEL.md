@@ -447,13 +447,15 @@ Families for **how** we might detect a breakthrough (design vocabulary — not s
 
 **Unit marker assets:** [unit_unlock_assets.gd](../game/domain/content/unit_unlock_assets.gd) maps each **`unit_*`** unlock id to **`res://assets/prototype/map_markers/`** PNGs for City View details and future presentation use.
 
-**3D match:** the **Tech Tree** button in the `world_map` scene opens the same tree with this client's own research ([world_tech_tree_overview.gd](../game/cloud/world_play/world_tech_tree_overview.gd)). Only Controlled Fire can be researched; every other card is tagged as not connected yet. `Warrior` and `Settler` stay trainable from the start (owner decision, 2026-12-29).
+**3D match:** the **Tech Tree** button in the `world_map` scene opens the same tree with this client's own research ([world_tech_tree_overview.gd](../game/cloud/world_play/world_tech_tree_overview.gd)). Controlled Fire, Stone Tools, Basic Mining and Bronze Alloying can be researched; every other card is tagged as not connected yet. `Warrior` and `Settler` stay trainable from the start (owner decision, 2026-12-29).
 
 **Research in the 3D match (owner decision, 2026-12-30; provisional MVP values):**
 
 - **Income:** the capital gives **1** research per own turn (its palace). Before founding it is 0, and more cities add nothing.
 - **Active choice:** without a chosen tech nothing accrues and nothing is saved. The HUD says **Choose research**. The 2D auto-target does not apply here.
-- **Controlled Fire:** cost **6**, no prerequisites, the only researchable tech so far.
+- **Controlled Fire:** cost **6**, no prerequisites.
+- **Stone Tools (6) -> Basic Mining (10) -> Bronze Alloying (18):** each requires the one before, as in the decided tree. The server rejects a choice with `prerequisites_not_met`; the card shows what it requires. Stone Tools and Basic Mining have no effect of their own yet.
+- **Bronze-Armed Warrior:** `produce_unit:bronze_armed_warrior`, unlocked by Bronze Alloying in all the player's cities, cost **4** production (provisional, owner 2026-12-30), strength 30, 100 HP. Armory is not required. The rest of what these cards show (Worker, Slinger, Armory and so on) is not implemented.
 - **Hearth:** `build:hearth`, cost **2** production, **+1** production per turn, once per city. The tech belongs to the player and opens Hearth in all current and later cities; the bonus belongs only to a city that has built it.
 - **Timing:** a tech finished by an `end_turn` can be used from the owner's next turn. A building finished by an `end_turn` stands when its owner is current again, and its bonus counts from that turn's `end_turn`. It never applies to the contribution that finished it.
 - **Code:** `research_rules.py` and `city_production_rules.py` hold the rules; `world_actions.py` adapts them to snapshot v3 ([CLOUD_API_V0.md](CLOUD_API_V0.md)).

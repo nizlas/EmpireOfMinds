@@ -485,9 +485,13 @@ func _create_unit_root(unit_id: int, type_id: String) -> Node3D:
 	return root
 
 
-# Basic Warrior dev override: rig for this unit, or "" (override off, or the
-# type is not a humanoid melee profile). Rigs cycle by unit id.
+# The shared figure path's rig for this unit, or "". A type with its own rig
+# there always uses it. Otherwise the Basic Warrior dev override decides ("" when
+# off, or when the type is not a humanoid melee profile); its rigs cycle by unit id.
 func _basic_warrior_rig_for(unit_id: int, type_id: String) -> String:
+	var own_rig := BasicWarriorVisualScript.own_rig_for_type(type_id)
+	if not own_rig.is_empty():
+		return own_rig
 	if _basic_warrior_rigs == null:
 		_basic_warrior_rigs = BasicWarriorVisualScript.env_rig_paths()
 	var rigs: Array = _basic_warrior_rigs
@@ -524,7 +528,7 @@ func _finish_basic_warrior(
 	var letter := BasicWarriorVisualScript.letter_for_rig(rig)
 	_basic_warrior_by_unit_id[unit_id]["letter"] = letter
 	# Diagnostics only: which generated outcome (A-E) and unit id this is.
-	if OS.get_environment(BasicWarriorVisualScript.ENV_LABELS).strip_edges() != "1":
+	if letter.is_empty() or OS.get_environment(BasicWarriorVisualScript.ENV_LABELS).strip_edges() != "1":
 		return
 	var label := Label3D.new()
 	label.name = "BasicWarriorLetter"

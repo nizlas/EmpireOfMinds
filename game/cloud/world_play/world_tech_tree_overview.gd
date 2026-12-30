@@ -15,9 +15,9 @@ const ProgressDefinitionsScript = preload("res://domain/content/progress_definit
 const InteractionStateScript = preload("res://cloud/world_play/world_interaction_state.gd")
 
 const NOTICE_TEXT := (
-	"Controlled Fire can be researched. It unlocks Hearth in all your cities:\n"
-	+ "2 production to build, once per city, +1 production per turn there.\n"
-	+ "The other cards show the tech design and are not connected yet."
+	"Controlled Fire unlocks Hearth: 2 production, once per city, +1 production per turn there.\n"
+	+ "Stone Tools > Basic Mining > Bronze Alloying (scroll right) unlocks Bronze-Armed Warrior: 4 production.\n"
+	+ "Everything else on the cards is tech design and does not work in the game yet."
 )
 const NOT_CONNECTED_TEXT := "Not connected yet"
 const NO_COST_TEXT := "Planned - no cost decided yet"
@@ -121,6 +121,8 @@ func _show_status() -> void:
 				button.text = "Discovered"
 			InteractionStateScript.RESEARCH_CURRENT:
 				button.text = "Researching " + amount
+			InteractionStateScript.RESEARCH_LOCKED:
+				button.text = "Requires " + ", ".join(info["missing"])
 			_:
 				button.text = "Research " + amount
 

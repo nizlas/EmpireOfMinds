@@ -2881,7 +2881,9 @@ Armory and Bronze-Armed Warrior are unlocked by the same tech. No design says th
 
 One tech that is already defined, from research choice to a working effect, before more are added. Which one is an owner decision when the slice is ordered. A playable research and production loop comes before the general two-handed pipeline; if the chain includes Bronze-Armed Warrior, the MVP shortcut below applies.
 
-**Ordered 2026-12-30: Controlled Fire -> Hearth.** Rules: [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md), "Research in the 3D match". **Manual gate: PENDING (owner).**
+**Ordered 2026-12-30: Controlled Fire -> Hearth.** Rules: [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md), "Research in the 3D match". **Manual gate: approved by the owner, 2026-12-30.**
+
+**Ordered 2026-12-30: Stone Tools -> Basic Mining -> Bronze Alloying -> Bronze-Armed Warrior.** Same rules section. Existing 3D model, existing club and animations, one-handed MVP shortcut. Armory is not a requirement. **Manual gate: PENDING (owner).**
 
 ### 3. Visual contract per unit type
 
@@ -2894,7 +2896,7 @@ Each contract states:
 - icon or menu image, and separately the 3D model on the map;
 - what can be reused and which gaps remain.
 
-**Known today:** all ten have draft stats in the client's `unit_definitions.gd` and a 2D marker image in `game/assets/prototype/map_markers/`. Only Bronze-Armed Warrior also has a 3D model, from before the current chain and not used in the `world_map` match. The server defines none of them. Boats, the cart, the mounted scout and the siege unit are not covered by a humanoid rig chain alone.
+**Known today:** all ten have draft stats in the client's `unit_definitions.gd` and a 2D marker image in `game/assets/prototype/map_markers/`. Only Bronze-Armed Warrior also has a 3D model, from before the current chain; it is used in the `world_map` match since 2026-12-30. The server defines only that unit. Boats, the cart, the mounted scout and the siege unit are not covered by a humanoid rig chain alone.
 
 **Chain, extending the Basic Warrior chain** ([ASSET_PROVIDER_PIPELINE.md](ASSET_PROVIDER_PIPELINE.md) section 7): definition/prompt -> image -> mesh -> rig -> animation and equipment/grip -> game-ready asset.
 
@@ -2908,7 +2910,7 @@ Each contract states:
 
 - A two-handed grip is not a requirement for the first playable version; the long-term two-handed design stays.
 - The shortcut changes no tech dependency, unit stat or production requirement.
-- The older 3D model has **not** been verified with the one-handed solution.
+- In use since 2026-12-30 with the older 3D model. Its hands have no finger bones, so the club is placed in the half-open hand and the fingers do not close ([UNITS.md](UNITS.md)).
 
 ### 4. Generated content: when it is made and how it is kept
 
@@ -2987,6 +2989,15 @@ Must not (roadmap):
 
 Validation:
 Repeatable scenarios, **`ActionLog`**, and tests for **regressions** where practical.
+
+**Later, as one coherent balance pass: research and production (owner, 2026-12-30).** Not started and not ordered. It introduces no values, population mechanics, tile yields or economy now.
+
+- Today's small integers for research and production are provisional test values, not final balance.
+- Introduce a finer numeric scale, so that smaller cost differences and bonuses are possible without large percentage jumps.
+- Balance production costs together with city growth, the population's work on surrounding tiles and what buildings add to yields.
+- Balance rising research costs through the tech tree against how research income develops.
+- Start from the wanted number of turns for research and production, in early and in developed cities. Scaling costs and incomes up together gives finer resolution but does not change the pace.
+- Civ is a comparison for the principle, not a decided cost table to copy.
 
 ## Deferred — Cloud / Self-Host roadmap
 

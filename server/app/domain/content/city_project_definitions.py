@@ -7,7 +7,10 @@ from typing import Any
 
 PROJECT_ID_NONE: str = "none"
 
-_ORDERED_IDS: list[str] = ["produce_unit:warrior", "produce_unit:settler", "build:hearth"]
+_ORDERED_IDS: list[str] = [
+    "produce_unit:warrior", "produce_unit:settler", "build:hearth",
+    "produce_unit:bronze_armed_warrior",
+]
 
 _DEFINITIONS: dict[str, dict[str, Any]] = {
     "produce_unit:warrior": {
@@ -33,6 +36,15 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "produces_building_id": "hearth",
         "cost": 2,
         "role": "controlled_fire_building",
+    },
+    # Cost: provisional MVP value (owner, 2026-12-30).
+    "produce_unit:bronze_armed_warrior": {
+        "id": "produce_unit:bronze_armed_warrior",
+        "display_name": "Train Bronze-Armed Warrior",
+        "project_type": "produce_unit",
+        "produces_unit_type": "bronze_armed_warrior",
+        "cost": 4,
+        "role": "bronze_alloying_unit_training",
     },
 }
 

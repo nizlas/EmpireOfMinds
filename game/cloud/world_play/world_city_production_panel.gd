@@ -50,6 +50,8 @@ static func display_text_for_project_id(project_id: String) -> String:
 		return "Train Settler"
 	if project_id == "build:hearth":
 		return "Build Hearth (+1 production)"
+	if project_id == "produce_unit:bronze_armed_warrior":
+		return "Train Bronze-Armed Warrior"
 	return project_id
 
 

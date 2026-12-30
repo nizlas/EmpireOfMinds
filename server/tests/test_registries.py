@@ -11,7 +11,7 @@ from app.domain.content import (
 
 
 def test_unit_definitions_ids_and_rows() -> None:
-    assert unit_definitions.ids() == ["settler", "warrior"]
+    assert unit_definitions.ids() == ["settler", "warrior", "bronze_armed_warrior"]
     s = unit_definitions.get_definition("settler")
     assert s is not None
     assert s["max_movement"] == 2
@@ -22,6 +22,8 @@ def test_unit_definitions_ids_and_rows() -> None:
     assert w is not None
     assert w["combat_strength"] == 20
     assert unit_definitions.can_found_city("warrior") is False
+    b = unit_definitions.get_definition("bronze_armed_warrior")
+    assert (b["combat_strength"], b["max_hp"], b["max_movement"]) == (30, 100, 2)
     # Debug melee type: registered for world combat, not in production ids().
     gw = unit_definitions.get_definition("generated_warrior")
     assert gw is not None
