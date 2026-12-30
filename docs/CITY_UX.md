@@ -128,6 +128,17 @@ Owner direction, 2026-12-29. The current unit and city labels ([UNITS.md](UNITS.
 
 ---
 
+## City menu in the 3D match (future improvement, not an MVP requirement)
+
+Owner direction, 2026-12-30. The simpler city menu in the 3D match is accepted for the current MVP. Nothing below is required for PR 24 or ordered for implementation.
+
+- **Reuse the 2D City Hub.** Later UI work should reuse and adapt its layout and suitable components (see "Lower-right CityHubPanel concept" above) instead of starting over.
+- **Connect it to the real 3D match:** the match's server data and allowed actions. Do not import the old 2D game loop.
+- **Natural content:** production, yields and completed buildings.
+- **Only when the mechanic exists in 3D:** citizen management, food and worked tiles.
+
+---
+
 ## Explicit out of scope
 
 Until explicitly phased:

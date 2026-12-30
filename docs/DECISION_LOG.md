@@ -2627,3 +2627,13 @@ Decision (project owner):
 - Long term, Bronze-Armed Warrior is the reference implementation for generated units with two-handed melee weapons: a reusable contract plus unit- and weapon-specific parameters (EQUIPMENT_INTERACTION.md, "Two-handed melee").
 - For the MVP it may use the existing one-handed grip with compatible equipment and animation. This is a temporary presentation solution; dependencies, stats and production requirements are unchanged, and the older 3D model is not verified with it.
 - Priority: playable loop first, general two-handed pipeline later.
+
+## 2026-12-30 - Research joins the 3D match: Controlled Fire -> Hearth
+
+Decision (project owner), provisional MVP values:
+
+- Capital gives 1 research per own turn; no active choice means no research and nothing saved; only Controlled Fire (6) can be researched; Hearth costs 2 production, gives +1 production per turn, once per city.
+- Warrior and Settler stay free from the start. This replaces the N8b rule that the world path has no unlock gating and no `progress_state`.
+- Details and timing: PROGRESSION_MODEL.md, "Research in the 3D match".
+
+Implementation consequence: `progress_state.py` and `progress_unlock_resolver.py` are shared, map-neutral modules, so the world modules may import them. Matches saved before this change are read with defaults instead of migrated.

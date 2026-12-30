@@ -21,8 +21,9 @@ neither attacks nor moves (both enforced by the validators).
 N8b: a selected own city returns submit-ready set_city_production rows in
 legacy deterministic order (none, then sorted project ids), filtered through
 the world validators — already-active project and clearing an empty project
-are excluded by project_already_set. Both produce_unit projects are always
-candidates (no unlock gating). city_summaries count those legal rows.
+are excluded by project_already_set, and Hearth appears only when unlocked and
+not yet built in that city. city_summaries count those legal rows. The actor
+summary also carries research_actions: submit-ready set_current_research rows.
 Unknown/unowned city selections keep the legacy selection_error strings.
 
 Strictly read-only: no snapshot, revision, hash, or event changes.
@@ -145,7 +146,7 @@ def _set_city_production_actions_for_city(
 
     Deterministic order matches the legacy envelope: none first, then
     lexicographically sorted registry project ids. Filtered through the
-    world validators only — no unlock / progress_state gating.
+    world validators only.
     """
     project_ids = [cpd.PROJECT_ID_NONE, *sorted(c for c in cpd.ids())]
     out: list[dict[str, Any]] = []
@@ -158,6 +159,22 @@ def _set_city_production_actions_for_city(
             "project_id": pid,
         }
         if world_actions.validate_set_city_production(snap, act)["ok"]:
+            out.append(act)
+    return out
+
+
+def _set_current_research_actions(
+    snap: dict[str, Any], actor_id: int
+) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for science_id in world_actions.RESEARCHABLE_IDS:
+        act = {
+            "schema_version": world_actions.SCHEMA_VERSION,
+            "action_type": world_actions.SET_CURRENT_RESEARCH_ACTION_TYPE,
+            "actor_id": actor_id,
+            "science_id": science_id,
+        }
+        if world_actions.validate_set_current_research(snap, act)["ok"]:
             out.append(act)
     return out
 
@@ -250,6 +267,7 @@ def compute_world_legal_actions_payload(
     # Actor summary: submit-ready end_turn + per-unit action counts
     # (attacks + found_city + moves) and city summaries (production rows).
     out["actions"] = [_end_turn_action(actor_id)]
+    out["research_actions"] = _set_current_research_actions(snap, actor_id)
     unit_summaries: list[dict[str, int]] = []
     for u in snap.get("units", []):
         if int(u["owner_id"]) != actor_id:

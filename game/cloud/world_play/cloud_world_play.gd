@@ -93,6 +93,7 @@ var _end_turn_button: Button = null
 var _city_selection_ui = null
 var _production_panel = null
 var _tech_tree_overview = null
+var _research_label: Label = null
 var _poll_timer: Timer = null
 # Own seat identity from the boot intent (st_ token + actor id; -1 = none).
 var _boot_actor_id := -1
@@ -468,6 +469,13 @@ func _on_production_row_pressed(project_id: String) -> void:
 	await _submit_action(row)
 
 
+func _on_research_chosen(science_id: String) -> void:
+	if interaction == null or _request_busy:
+		return
+	# Exact held served row only — never a client-built payload.
+	await _submit_action(interaction.research_row(science_id))
+
+
 # N7f.1: releases the arrival gate on the REAL visual arrival of exactly
 # the gated unit (WorldUnitsView.unit_arrived, or the scene's degenerate-
 # settlement path). Unrelated or stale completions change nothing. After a
@@ -773,9 +781,10 @@ func _build_status_ui() -> void:
 	_production_panel = WorldCityProductionPanelScript.new()
 	_production_panel.production_row_chosen.connect(_on_production_row_pressed)
 	_status_layer.add_child(_production_panel)
-	# Tech design overview (read-only): research is not on the world path yet.
+	# Tech tree: own research status and the choice of the connected techs.
 	_tech_tree_overview = WorldTechTreeOverviewScript.new()
 	_tech_tree_overview.name = "WorldTechTreeOverview"
+	_tech_tree_overview.research_chosen.connect(_on_research_chosen)
 	add_child(_tech_tree_overview)
 	var tech_tree_button := Button.new()
 	tech_tree_button.name = "TechTreeButton"
@@ -787,6 +796,13 @@ func _build_status_ui() -> void:
 	tech_tree_button.offset_bottom = 52.0
 	tech_tree_button.pressed.connect(_tech_tree_overview.open)
 	_status_layer.add_child(tech_tree_button)
+	_research_label = Label.new()
+	_research_label.name = "ResearchLabel"
+	_research_label.position = Vector2(156.0, 16.0)
+	_research_label.add_theme_font_size_override("font_size", 24)
+	_research_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0))
+	_research_label.add_theme_constant_override("outline_size", 4)
+	_status_layer.add_child(_research_label)
 
 
 func _set_status(message: String) -> void:
@@ -820,6 +836,12 @@ func _refresh_interaction_ui() -> void:
 		_city_selection_ui.refresh(interaction, _request_busy)
 	if _production_panel != null:
 		_production_panel.refresh(interaction, _request_busy)
+	if _research_label != null:
+		_research_label.text = interaction.research_status_line()
+		var missing: bool = _research_label.text == WorldInteractionStateScript.CHOOSE_RESEARCH_TEXT
+		_research_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3) if missing else Color.WHITE)
+	if _tech_tree_overview != null:
+		_tech_tree_overview.refresh(interaction, _request_busy)
 	if bootstrap_error.is_empty() and not snapshot.is_empty():
 		var parsed_map = snapshot.get("map", {})
 		var map_id := str((parsed_map as Dictionary).get("map_id", "")) if typeof(parsed_map) == TYPE_DICTIONARY else ""

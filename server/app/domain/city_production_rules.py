@@ -13,9 +13,9 @@ dependency is the shared canonical city-project registry.
 There is exactly ONE selection validator and ONE tick/delivery loop.
 State-specific callers are fact adapters, never separate algorithms:
 
-- the active WorldMap path (world_actions.py) passes no unlock policy —
-  every registry project is always selectable (locked N8b) — and N8c ticks
-  with FLAT_PRODUCTION_PER_CITY plus a spawn-position resolver that may
+- the active WorldMap path (world_actions.py) passes the player's unlocks as
+  its policy (Warrior and Settler are unlocked from the start) and N8c ticks
+  with flat_production_yield plus a spawn-position resolver that may
   defer a ready city (no id allocation / clear / unit_produced) until a
   legal unit-unoccupied tile exists;
 - the deprecated Scenario/HexMap adapter (actions/set_city_production.py,
@@ -25,13 +25,14 @@ State-specific callers are fact adapters, never separate algorithms:
 Locked selection decision chain and literal rejection reasons (after the
 caller's wire/envelope checks): not_current_player -> unknown_city ->
 city_not_owned_by_player -> unknown_city_project -> city_project_not_unlocked
-(only when the caller supplies an unlock policy) -> project_already_set.
+(only when the caller supplies an unlock policy) -> project_already_set ->
+building_already_present (one of each building per city).
 Selecting the already-active project or clearing an already-empty project
 rejects project_already_set with no mutation.
 
 Canonical project state: {"project_id", "progress" (starts 0 on set/switch),
 "cost" (registry)} — or None when production is cleared ("none").
-Completion is DERIVED (progress >= cost for a produce_unit project), never a
+Completion is DERIVED (progress >= cost), never a
 separate stored truth; the legacy snapshot-v2 "ready" flag is that predicate
 materialized by the Scenario adapter, and tick keeps a stored "ready" key
 synchronized when the caller's project mapping carries one.
@@ -44,11 +45,14 @@ that owner next becomes current, every complete produce_unit project
 delivers: one unit of the registry-produced type spawns at the caller-
 supplied spawn position (city center), unit ids are allocated sequentially
 from the caller's next_unit_id, the project clears, and one unit_produced
-engine event is emitted per city — again in ascending city-id order. Event
+engine event is emitted per city — again in ascending city-id order. A
+complete build_building project is delivered at the same moment, before the
+units, by deliver_completed_buildings. Event
 stamping (index/revision/accepted_at) stays in the caller's authority layer.
 
 Flat yields v2 (locked 2026-08-06, docs/PHASE_PLAN.md N8b): production is a
-constant FLAT_PRODUCTION_PER_CITY per city on each accepted owner end_turn
+constant FLAT_PRODUCTION_PER_CITY per city, plus the production of the city's
+finished buildings, on each accepted owner end_turn
 on the WorldMap path (explicitly a balance placeholder, not final balance).
 The deprecated Scenario path's worked-tile yield math (city_yields.py) is a
 different, frozen yield POLICY feeding the same tick loop — never a second
@@ -61,13 +65,22 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Sequence
 
+from app.domain.content import building_definitions
 from app.domain.content import city_project_definitions as cpd
 
 PROJECT_TYPE_PRODUCE_UNIT = "produce_unit"
+PROJECT_TYPE_BUILD_BUILDING = "build_building"
 ENGINE_EVENT_SCHEMA_VERSION = 1
 
 # Flat production yield applied per city on each accepted owner end_turn (N8c).
 FLAT_PRODUCTION_PER_CITY: int = 1
+
+
+def flat_production_yield(building_ids: Sequence[str]) -> int:
+    """Production per owner end_turn on the flat-yield (WorldMap) path."""
+    return FLAT_PRODUCTION_PER_CITY + building_definitions.total_yield(
+        tuple(building_ids), "production"
+    )
 
 
 @dataclass(frozen=True)
@@ -76,6 +89,7 @@ class CityProductionFacts:
 
     owner_id: int
     active_project_id: str | None
+    building_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -115,10 +129,13 @@ def project_type_of(current_project: Any) -> str:
 
 
 def project_is_complete(current_project: Any) -> bool:
-    """Derived completion: a produce_unit project whose progress reached cost."""
+    """Derived completion: a known project whose progress reached its cost."""
     if current_project is None or not isinstance(current_project, Mapping):
         return False
-    if project_type_of(current_project) != PROJECT_TYPE_PRODUCE_UNIT:
+    if project_type_of(current_project) not in (
+        PROJECT_TYPE_PRODUCE_UNIT,
+        PROJECT_TYPE_BUILD_BUILDING,
+    ):
         return False
     return int(current_project.get("progress", 0)) >= int(current_project["cost"])
 
@@ -164,6 +181,9 @@ def validate_set_city_production(
         return _fail("project_already_set")
     if project_id == cpd.PROJECT_ID_NONE and city.active_project_id is None:
         return _fail("project_already_set")
+    # One of each building per city.
+    if cpd.produces_building_id(project_id) in city.building_ids:
+        return _fail("building_already_present")
     return _ok()
 
 
@@ -268,6 +288,41 @@ def tick_production(
 # -------------------------------------------------------------- delivery
 
 
+def deliver_completed_buildings(
+    cities: Sequence[ProducingCityFacts],
+    owner_id: int,
+) -> tuple[dict[int, str], list[dict[str, Any]]]:
+    """Completed building projects of the player who just became current, in
+    ascending city-id order: {city_id: building_id} plus unstamped
+    building_completed events. A building needs no tile, so it never defers.
+    The adapter adds the building and clears the city's project."""
+    built: dict[int, str] = {}
+    events: list[dict[str, Any]] = []
+    for city in sorted(cities, key=lambda c: c.city_id):
+        if (
+            city.owner_id != owner_id
+            or project_type_of(city.current_project) != PROJECT_TYPE_BUILD_BUILDING
+            or not project_is_complete(city.current_project)
+        ):
+            continue
+        project_id = str(active_project_id(city.current_project))
+        built[city.city_id] = cpd.produces_building_id(project_id)
+        events.append(
+            {
+                "schema_version": ENGINE_EVENT_SCHEMA_VERSION,
+                "action_type": "building_completed",
+                "actor_id": owner_id,
+                "city_id": city.city_id,
+                "building_id": built[city.city_id],
+                "project_type": PROJECT_TYPE_BUILD_BUILDING,
+                "project_id": project_id,
+                "source": "engine",
+                "result": "accepted",
+            }
+        )
+    return built, events
+
+
 def deliver_completed_production(
     cities: Sequence[ProducingCityFacts],
     owner_id: int,
@@ -306,7 +361,9 @@ def deliver_completed_production(
     ready_ids = sorted(
         c.city_id
         for c in cities
-        if c.owner_id == owner_id and project_is_complete(c.current_project)
+        if c.owner_id == owner_id
+        and project_type_of(c.current_project) == PROJECT_TYPE_PRODUCE_UNIT
+        and project_is_complete(c.current_project)
     )
     if not ready_ids:
         return [], [], next_unit_id

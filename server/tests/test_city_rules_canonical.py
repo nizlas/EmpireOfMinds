@@ -857,6 +857,9 @@ _DOMAIN_DIR = Path(__file__).resolve().parents[1] / "app" / "domain"
 
 # Deprecated snapshot-v2 gameplay orchestration and state types: the active
 # WorldMap path must never import these (frozen legacy, N9 removal).
+# progress_state and progress_unlock_resolver are not listed: they hold no map
+# or Scenario state and are shared since research joined the world path
+# (2026-12-30). The Scenario tick adapter, science_tick_rules, stays forbidden.
 _DEPRECATED_GAMEPLAY_MODULES = (
     "app.domain.scenario",
     "app.domain.hex_map",
@@ -866,8 +869,6 @@ _DEPRECATED_GAMEPLAY_MODULES = (
     "app.domain.city_yields",
     "app.domain.food_growth_rules",
     "app.domain.science_tick_rules",
-    "app.domain.progress_state",
-    "app.domain.progress_unlock_resolver",
     "app.domain.snapshot",
     "app.domain.prototype_maps",
     "app.domain.match_state",
@@ -899,7 +900,8 @@ def _imports_of(module_path: Path) -> set[str]:
 
 
 @pytest.mark.parametrize(
-    "module_filename", ["city_founding_rules.py", "city_production_rules.py"]
+    "module_filename",
+    ["city_founding_rules.py", "city_production_rules.py", "research_rules.py"],
 )
 def test_canonical_rule_modules_are_pure(module_filename) -> None:
     imports = _imports_of(_DOMAIN_DIR / module_filename)

@@ -56,8 +56,14 @@
 #   Consumed selected settlers clear selection safely on the next snapshot
 #   apply. Stale production rows clear on revision, selection, or actor
 #   change with the rest of the selection slot.
+# - Research: `progress_state` is mirrored from the snapshot and always read
+#   for `my_actor_id` (never for whoever has the turn). The served
+#   `set_current_research` rows arrive in the summary slot and share its
+#   freshness; the tech view submits the exact served row.
 extends RefCounted
 
+const ProgressDefinitionsScript = preload("res://domain/content/progress_definitions.gd")
+const BuildingDefinitionsScript = preload("res://domain/content/building_definitions.gd")
 const CloudTurnOwnershipScript = preload("res://cloud/cloud_turn_ownership.gd")
 const CloudPlayerIdentityScript = preload("res://cloud/cloud_player_identity.gd")
 
@@ -69,6 +75,18 @@ const PICK_SUBMIT_MOVE := "submit_move"
 const PICK_SUBMIT_ATTACK := "submit_attack"
 
 const NO_SELECTION := -1
+
+# Production per city and turn before buildings; mirrors the server's
+# FLAT_PRODUCTION_PER_CITY and is used for display only.
+const BASE_CITY_PRODUCTION := 1
+
+const CHOOSE_RESEARCH_TEXT := "Choose research"
+const RESEARCH_AVAILABLE := "available"
+const RESEARCH_CURRENT := "current"
+const RESEARCH_DISCOVERED := "discovered"
+const RESEARCH_NOT_CONNECTED := "not_connected"
+# Techs the server accepts in this version (world_actions.RESEARCHABLE_IDS).
+const CONNECTED_RESEARCH_IDS: Array[String] = ["controlled_fire"]
 
 var my_actor_id: int = -1
 
@@ -87,6 +105,7 @@ var revision: int = -1
 var turn_state: Dictionary = {}
 var units: Array = []
 var cities: Array = []
+var progress_state: Dictionary = {}
 
 # Presentation-only selection state (unit id / city id; NO_SELECTION = none).
 # At most one of unit/city is selected at a time.
@@ -108,6 +127,7 @@ var served_city_selection: int = NO_SELECTION
 # the selection slot; both may be fresh at the same time.
 var end_turn_row: Dictionary = {}
 var end_turn_revision: int = -1
+var served_research_rows: Array = []
 
 # Independent freshness bookkeeping per request mode.
 var _serial_counter: int = 0
@@ -269,6 +289,8 @@ func apply_snapshot(snap: Dictionary) -> Dictionary:
 	units = (units_variant as Array).duplicate(true) if typeof(units_variant) == TYPE_ARRAY else []
 	var cities_variant = snap.get("cities", null)
 	cities = (cities_variant as Array).duplicate(true) if typeof(cities_variant) == TYPE_ARRAY else []
+	var progress_variant = snap.get("progress_state", null)
+	progress_state = (progress_variant as Dictionary).duplicate(true) if typeof(progress_variant) == TYPE_DICTIONARY else {}
 
 	# N7g.3: EVERY snapshot apply resolves the combat gate — the deferred
 	# combat apply on sequence completion, and any superseding authoritative
@@ -383,6 +405,10 @@ func accept_summary_legal_actions(serial: int, response: Dictionary) -> bool:
 				end_turn_row = (row_variant as Dictionary).duplicate(true)
 				end_turn_revision = revision
 				break
+		var research_variant = response.get("research_actions", null)
+		for row_variant in (research_variant if typeof(research_variant) == TYPE_ARRAY else []):
+			if typeof(row_variant) == TYPE_DICTIONARY:
+				served_research_rows.append((row_variant as Dictionary).duplicate(true))
 	return true
 
 
@@ -529,6 +555,92 @@ func can_submit_end_turn() -> bool:
 	if arrival_gate_active() or combat_gate_active:
 		return false
 	return is_my_turn() and not end_turn_row.is_empty() and end_turn_revision == revision
+
+
+# Exact served set_current_research row, or {} when none / stale / gated.
+func research_row(science_id: String) -> Dictionary:
+	if not can_submit_end_turn():
+		return {}  # same slot, revision and gates as the end_turn row
+	for row in served_research_rows:
+		if str((row as Dictionary).get("science_id", "")) == science_id:
+			return row
+	return {}
+
+
+# Own research row of the snapshot; {} for a match saved before research.
+func _own_progress() -> Dictionary:
+	var rows = progress_state.get("by_owner", [])
+	for row in (rows if typeof(rows) == TYPE_ARRAY else []):
+		if typeof(row) == TYPE_DICTIONARY and int((row as Dictionary).get("owner_id", -1)) == my_actor_id:
+			return row
+	return {}
+
+
+# {status, progress, cost} of one tech for this client's own player.
+func research_info(science_id: String) -> Dictionary:
+	var own := _own_progress()
+	var status := RESEARCH_AVAILABLE
+	if not CONNECTED_RESEARCH_IDS.has(science_id):
+		status = RESEARCH_NOT_CONNECTED
+	elif (own.get("completed_progress_ids", []) as Array).has(science_id):
+		status = RESEARCH_DISCOVERED
+	elif str(own.get("current_research_id", "")) == science_id:
+		status = RESEARCH_CURRENT
+	return {
+		"status": status,
+		"progress": int((own.get("science_progress", {}) as Dictionary).get(science_id, 0)),
+		"cost": ProgressDefinitionsScript.cost(science_id),
+	}
+
+
+# One HUD line about the own player's research.
+func research_status_line() -> String:
+	if my_actor_id < 0 or turn_state.is_empty():
+		return ""
+	var discovered: Array[String] = []
+	for science_id in CONNECTED_RESEARCH_IDS:
+		var info := research_info(science_id)
+		var title := str(ProgressDefinitionsScript.get_definition(science_id).get("display_name", science_id))
+		if info["status"] == RESEARCH_CURRENT:
+			var line := "Researching: %s %d/%d" % [title, info["progress"], info["cost"]]
+			return line if research_income() > 0 else line + " - needs a capital"
+		if info["status"] == RESEARCH_DISCOVERED:
+			discovered.append(title)
+	if discovered.size() == CONNECTED_RESEARCH_IDS.size():
+		return "Discovered: %s" % ", ".join(discovered)
+	return CHOOSE_RESEARCH_TEXT
+
+
+# Research per own turn. Only the capital (palace) gives any.
+func research_income() -> int:
+	var total := 0
+	for row in cities:
+		if typeof(row) == TYPE_DICTIONARY and int((row as Dictionary).get("owner_id", -1)) == my_actor_id:
+			total += _building_total(building_ids_of(row), "science")
+	return total
+
+
+# Finished buildings of a city row. A city saved before buildings existed has
+# no list; its owner's first city is the capital (same reading as the server).
+func building_ids_of(city: Dictionary) -> Array:
+	var stored = city.get("building_ids", null)
+	if typeof(stored) == TYPE_ARRAY:
+		return stored
+	for row in cities:
+		if (
+			typeof(row) == TYPE_DICTIONARY
+			and int((row as Dictionary).get("owner_id", -1)) == int(city.get("owner_id", -2))
+			and int((row as Dictionary).get("id", -1)) < int(city.get("id", -1))
+		):
+			return []
+	return [BuildingDefinitionsScript.BUILDING_ID_PALACE]
+
+
+static func _building_total(building_ids: Array, key: String) -> int:
+	var total := 0
+	for building_id in building_ids:
+		total += int(BuildingDefinitionsScript.yield_effects(str(building_id)).get(key, 0))
+	return total
 
 
 # Classifies one terrain pick into an interaction directive.
@@ -732,6 +844,22 @@ func selected_city_status_line() -> String:
 	return line
 
 
+# Finished buildings and production per turn of the selected city.
+func selected_city_yield_line() -> String:
+	var city := city_by_id(selected_city_id) if selected_city_id != NO_SELECTION else {}
+	if city.is_empty():
+		return ""
+	var ids := building_ids_of(city)
+	var names: Array[String] = []
+	for building_id in ids:
+		if str(building_id) != BuildingDefinitionsScript.BUILDING_ID_PALACE:
+			names.append(BuildingDefinitionsScript.display_name(str(building_id)))
+	return "Production per turn: %d\nBuilt: %s" % [
+		BASE_CITY_PRODUCTION + _building_total(ids, "production"),
+		"none" if names.is_empty() else ", ".join(names),
+	]
+
+
 # Minimal turn/status line (current player + own seat identity).
 func status_text() -> String:
 	if my_actor_id < 0:
@@ -768,5 +896,6 @@ func _clear_served_move_rows() -> void:
 
 
 func _clear_served_end_turn() -> void:
+	served_research_rows = []
 	end_turn_row = {}
 	end_turn_revision = -1

@@ -119,28 +119,7 @@ def _serialize_city(c: City) -> dict[str, Any]:
 
 
 def serialize_progress_state(ps: ProgressState) -> dict[str, Any]:
-    rows: list[dict[str, Any]] = []
-    for owner_id in sorted(ps._by_owner.keys()):
-        inner = ps._by_owner[owner_id]
-        sp = inner.get("science_progress", {})
-        if not isinstance(sp, dict):
-            sp = {}
-        sp_out = {k: int(sp[k]) for k in sorted(sp.keys(), key=str)}
-        obs = inner.get("science_observation_flags", {})
-        if not isinstance(obs, dict):
-            obs = {}
-        obs_out = {k: True for k in sorted(obs.keys(), key=str) if bool(obs[k])}
-        rows.append(
-            {
-                "owner_id": owner_id,
-                "unlocked_targets": copy.deepcopy(inner["unlocked_targets"]),
-                "completed_progress_ids": list(inner["completed_progress_ids"]),
-                "science_progress": sp_out,
-                "science_observation_flags": obs_out,
-                "current_research_id": str(inner.get("current_research_id", "")),
-            }
-        )
-    return {"by_owner": rows}
+    return ps.to_snapshot_dict()
 
 
 def build_initial_snapshot(
