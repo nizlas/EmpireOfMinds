@@ -14,7 +14,9 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from app.domain import world_actions
+from app.domain.map_content_loader import load_world_map
 from app.domain.state_hash import state_hash
+from app.domain.world_match import DEFAULT_WORLD_MAP_ID
 from app.storage import file_store
 from match_helpers import SEAT_TOKEN_HEADER
 from test_world_map_actions_v3 import (
@@ -25,6 +27,9 @@ from test_world_map_actions_v3 import (
     _post,
     _start_world_match,
 )
+
+WORLD_MAP = load_world_map(DEFAULT_WORLD_MAP_ID)
+CAPITAL_TILES = [[1, 1], [2, 1], [2, 0], [1, 0], [0, 1], [0, 2], [1, 2]]
 
 
 def _found(actor_id: int, unit_id: int, pos, schema: int = 1) -> dict:
@@ -101,6 +106,7 @@ def test_found_city_success_consumes_settler_and_creates_city(client: TestClient
             "name": "Capital",
             "current_project": None,
             "building_ids": ["palace"],
+            "owned_tiles": CAPITAL_TILES,
         }
     ]
     # Settler 1 consumed; warrior 2 and opponent units remain.
@@ -163,6 +169,8 @@ def test_second_city_name_and_id_deterministic(client: TestClient) -> None:
         "name": "Settlement 2",
         "current_project": None,
         "building_ids": [],
+        # The neighbour (2, 1) stays the capital's.
+        "owned_tiles": [[3, 1], [4, 0], [3, 0], [2, 2], [3, 2], [4, 1]],
     }
     assert body["snapshot"]["next_city_id"] == 3
     assert body["event"]["city_name"] == "Settlement 2"
@@ -259,8 +267,8 @@ def test_deterministic_replay_matched_city_state(client: TestClient) -> None:
         "cities": [],
         "next_city_id": 1,
     }
-    a = world_actions.apply_found_city(seed, _found(0, 1, (1, 1)))
-    b = world_actions.apply_found_city(seed, _found(0, 1, (1, 1)))
+    a = world_actions.apply_found_city(seed, _found(0, 1, (1, 1)), WORLD_MAP)
+    b = world_actions.apply_found_city(seed, _found(0, 1, (1, 1)), WORLD_MAP)
     assert a == b
     assert a["cities"] == results[0]["cities"]
     assert a["next_city_id"] == results[0]["next_city_id"]
@@ -271,7 +279,7 @@ def test_deterministic_replay_matched_city_state(client: TestClient) -> None:
 
 
 def test_found_city_rejection_order_domain() -> None:
-    """Locked first-failure order through tile_already_has_city."""
+    """Locked first-failure order through tile_already_owned."""
     base_units = [
         {
             "id": 1,
@@ -362,6 +370,14 @@ def test_found_city_rejection_order_domain() -> None:
     assert world_actions.validate_found_city(snap_city, _found(0, 1, (1, 1))) == {
         "ok": False,
         "reason": "tile_already_has_city",
+    }
+    snap_owned = {
+        **snap,
+        "cities": [{"id": 1, "owner_id": 1, "position": [1, 2], "owned_tiles": [[1, 2], [1, 1]]}],
+    }
+    assert world_actions.validate_found_city(snap_owned, _found(0, 1, (1, 1))) == {
+        "ok": False,
+        "reason": "tile_already_owned",
     }
     assert world_actions.validate_found_city(snap, _found(0, 1, (1, 1))) == {
         "ok": True,
@@ -494,7 +510,7 @@ def test_apply_found_city_atomic_helper() -> None:
         "next_city_id": 1,
         "map": {"map_id": "x", "schema_version": 1, "content_hash": "h"},
     }
-    out = world_actions.apply_found_city(snap, _found(0, 1, (1, 1)))
+    out = world_actions.apply_found_city(snap, _found(0, 1, (1, 1)), WORLD_MAP)
     assert out["revision"] == 4
     assert out["next_city_id"] == 2
     assert out["cities"] == [
@@ -505,6 +521,7 @@ def test_apply_found_city_atomic_helper() -> None:
             "name": "Capital",
             "current_project": None,
             "building_ids": ["palace"],
+            "owned_tiles": CAPITAL_TILES,
         }
     ]
     assert [u["id"] for u in out["units"]] == [2]

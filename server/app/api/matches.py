@@ -157,6 +157,21 @@ def _resolve_world_map_or_500(snap: dict[str, Any]):
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+def _with_territory(snap: dict[str, Any]) -> dict[str, Any]:
+    """World snapshot as served and acted on: a match saved before territory
+    gets it derived here, stored with its next accepted action (a finished
+    match is only read). Unavailable map content leaves the snapshot as it is;
+    every path that needs the map still fails closed on its own."""
+    if not world_actions.lacks_territory(snap):
+        return snap
+    try:
+        return world_actions.with_territory(
+            snap, world_match.resolve_world_map_for_snapshot(snap)
+        )
+    except world_match.WorldMapResolutionError:
+        return snap
+
+
 def _handle_world_move_unit(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
     vr = world_actions.validate_move_unit_pre_map(snap, action)
     if not vr["ok"]:
@@ -371,6 +386,7 @@ def _post_world_action(
     if "action_type" not in action or not isinstance(action["action_type"], str):
         return _reject("unknown_action_type")
 
+    snap = _with_territory(snap)
     at = action["action_type"]
     if at == world_actions.MOVE_UNIT_ACTION_TYPE:
         return _handle_world_move_unit(match_id, snap, action)
@@ -436,9 +452,9 @@ def _handle_world_found_city(
     if not vr["ok"]:
         return _reject(str(vr["reason"]))
 
-    _resolve_world_map_or_500(snap)
+    world_map = _resolve_world_map_or_500(snap)
 
-    new_snap = world_actions.apply_found_city(snap, action)
+    new_snap = world_actions.apply_found_city(snap, action, world_map)
     new_revision = int(new_snap["revision"])
     new_city_id = int(new_snap["next_city_id"]) - 1
     city = world_actions.city_by_id(new_snap, new_city_id)
@@ -761,6 +777,8 @@ def get_match(match_id: str) -> dict[str, Any]:
     snap = file_store.read_snapshot(match_id)
     if snap is None:
         raise HTTPException(status_code=404, detail="match not found")
+    if world_match.is_world_map_snapshot(snap):
+        snap = _with_territory(snap)
     return {
         "match_id": match_id,
         "snapshot": snap,
@@ -1141,6 +1159,7 @@ def get_legal_actions(
     if world_match.is_world_map_snapshot(snap):
         _world_legal_actions_credential_gate(match_id, actor_id, x_empire_seat_token)
         world_map = _resolve_world_map_or_500(snap)
+        snap = world_actions.with_territory(snap, world_map)
         return world_legal_actions.compute_world_legal_actions_payload(
             snap,
             world_map,

@@ -33,9 +33,8 @@ def initial_owned_tiles_for_city(scenario: Scenario, center: HexCoord) -> tuple[
     """FROZEN legacy HexMap territory policy (deprecated path only): center
     then legal neighbors, skip already-owned. This is legacy-only gameplay
     behavior coupled to the HexMap territory layer — NOT shared WorldMap
-    gameplay and NOT generic storage materialization; the WorldMap schema has
-    no territory, so this policy never moves into the canonical core or the
-    world path."""
+    gameplay and NOT generic storage materialization; the world path has its
+    own rule (city_territory_rules), and this policy never moves there."""
     seen: set[tuple[int, int]] = {(center.q, center.r)}
     out: list[HexCoord] = [HexCoord(center.q, center.r)]
     for nb in center.neighbors():
