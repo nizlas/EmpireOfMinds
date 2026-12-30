@@ -2637,3 +2637,15 @@ Decision (project owner), provisional MVP values:
 - Details and timing: PROGRESSION_MODEL.md, "Research in the 3D match".
 
 Implementation consequence: `progress_state.py` and `progress_unlock_resolver.py` are shared, map-neutral modules, so the world modules may import them. Matches saved before this change are read with defaults instead of migrated.
+
+## 2026-12-30 - Generated content: lazy with look-ahead, kept in reusable world packages
+
+Clarification of the intended direction (project owner). Nothing is built or ordered.
+
+- Content is generated in the background as players approach the unlocks that need it, not all before the match. Only what is needed immediately must be ready at the start. Delay or failure never changes rules or blocks the match.
+- A player can save a generated world (tech content, unit definitions, assets) and start new matches from it. This is separate from resuming a saved match.
+- Actual outputs and versioned manifests are saved, so accepted assets and running jobs are reused instead of bought again. Selected packages can be offered as standard worlds.
+- One variant per unit type in a scenario, shared by all clients.
+- Open: how missing parts of a partly generated world are handled on replay, the look-ahead thresholds, and approval and budget for automatic starts.
+
+Details: PHASE_PLAN.md, "Planned - Ancient tech tree", section 4; ASSET_PROVIDER_PIPELINE.md section 7.

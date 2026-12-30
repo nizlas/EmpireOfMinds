@@ -2899,7 +2899,7 @@ Each contract states:
 **Chain, extending the Basic Warrior chain** ([ASSET_PROVIDER_PIPELINE.md](ASSET_PROVIDER_PIPELINE.md) section 7): definition/prompt -> image -> mesh -> rig -> animation and equipment/grip -> game-ready asset.
 
 - One generated variant per unit type in a given scenario, never a new model per produced unit.
-- Saved generated sets are reusable without new API purchases.
+- Saved generated sets are reusable without new API purchases (see section 4).
 - The five-warrior demo is a variation test, not the production model.
 
 **Bronze-Armed Warrior, long-term role:** the reference implementation for generating units with two-handed melee weapons, not a special case for one figure. Its contract must settle the weapon's shape, the contact of both hands, and how the hands stay coordinated in idle, walk and attack. The split between the reusable two-handed contract and the unit- and weapon-specific parameters is owned by [EQUIPMENT_INTERACTION.md](EQUIPMENT_INTERACTION.md), "Two-handed melee".
@@ -2909,6 +2909,35 @@ Each contract states:
 - A two-handed grip is not a requirement for the first playable version; the long-term two-handed design stays.
 - The shortcut changes no tech dependency, unit stat or production requirement.
 - The older 3D model has **not** been verified with the one-handed solution.
+
+### 4. Generated content: when it is made and how it is kept
+
+Owner direction, clarified 2026-12-30. **Nothing here is built or ordered.** Requirements on jobs and saved files: [ASSET_PROVIDER_PIPELINE.md](ASSET_PROVIDER_PIPELINE.md) section 7, "Generation during a match and saved world packages".
+
+**During a match: lazy generation with look-ahead**
+
+- Generation runs in the background and starts when players approach a tech unlock that needs it, early enough that the result is normally ready when it is needed. Not everything is generated before the match.
+- Priority may use prerequisites, research choices, research progress and the production queue. Exact thresholds are decided later.
+- Only assets needed immediately have to be ready before the match starts.
+- A slow or failed generation never changes a rule and never blocks the match. A unit is unlocked, produced and played as its definition says; until its model exists it is shown with a labelled fallback.
+- One variant per unit type in the scenario, the same for every client in the match, never one per produced unit.
+
+**Between matches: a saved world package**
+
+- A player can keep a generated world they like, with its accepted tech content, unit definitions and generated assets, and start **new** matches from it. Resuming a saved match is a different thing: that restores the progress of one match.
+- The package holds the actual outputs and a versioned manifest. A seed, a prompt or a temporary provider link is not enough.
+- Accepted assets and jobs already running are reused, not generated again.
+- Selected packages can be offered as ready-made standard worlds, playable from the start without buying new generation.
+- In a partly generated world, everything already materialized is kept. A complete replay without cost is **not** promised while needed assets are missing.
+
+**First step:** a manually started Bronze-Armed Warrior generation may serve as an integration test of the chain into the game. It is not the final production architecture, and it needs its own order and spending approval.
+
+**Open questions (owner):**
+
+- Replay of a partly generated world: are missing parts generated when needed, shown with the fallback, or left out?
+- Look-ahead thresholds, and what counts as immediately needed at the start.
+- Who approves and pays for generation that starts by itself, and what replaces the visual review that a person does today.
+- Which component starts and runs the jobs, given that provider tooling is outside the client and the server today.
 
 ## Phase 6 — Empire of Minds worldbuilding and identity
 
