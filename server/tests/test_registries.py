@@ -54,10 +54,7 @@ def test_terrain_rule_definitions() -> None:
 
 def test_progress_definitions_ancient_tree() -> None:
     ids = progress_definitions.ids()
-    assert len(ids) == 19
+    assert len(ids) == 21
     assert progress_definitions.cost("foraging_systems") == 6
     assert progress_definitions.prerequisites("controlled_fire") == []
-    assert progress_definitions.prerequisites("agrarian_practice") == [
-        "pottery_craft",
-        "seasonal_calendars",
-    ]
+    assert progress_definitions.prerequisites("agrarian_practice") == ["seasonal_calendars"]

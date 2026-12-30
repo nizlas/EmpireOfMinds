@@ -35,6 +35,10 @@ static var display_name: String = ""
 static var scenario_id: String = "prototype_play"
 ## N6: "" = legacy; MATCH_KIND_WORLD_MAP = world_map match (snapshot v3).
 static var match_kind: String = ""
+## Set when the player leaves an env-booted match for the main menu, so the same
+## start flags do not open or create a match again. Kept for the process; not
+## touched by clear().
+static var env_boot_dismissed: bool = false
 
 
 static func clear() -> void:
@@ -155,6 +159,8 @@ static func cloud_load_status_message(boot_mode: String) -> String:
 
 ## Dev/test: skip front door when **EOM_CLOUD_CLIENT** is set (same as Main cloud gate).
 static func should_skip_front_door_for_env() -> bool:
+	if env_boot_dismissed:
+		return false
 	var flg: String = OS.get_environment("EOM_CLOUD_CLIENT").strip_edges()
 	return flg == "1" or flg.to_lower() == "true"
 

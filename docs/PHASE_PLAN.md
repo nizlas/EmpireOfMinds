@@ -2867,7 +2867,7 @@ For every tech, and for every unlock or effect a card shows, record:
 - how it is presented in the tech tree, in menus and the city view, and on the map;
 - existing definitions and assets, and what is left to decide or implement.
 
-Results go to the existing owners: [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md) (techs), [CITIES.md](CITIES.md) (buildings), [UNITS.md](UNITS.md) (units) and the registries in [CONTENT_MODEL.md](CONTENT_MODEL.md). Adapting `ProgressDefinitions` to the decided dependencies, and setting the two missing costs, belongs here.
+Results go to the existing owners: [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md) (techs), [CITIES.md](CITIES.md) (buildings), [UNITS.md](UNITS.md) (units) and the registries in [CONTENT_MODEL.md](CONTENT_MODEL.md). (`ProgressDefinitions` follows the decided dependencies and has all 21 costs since 2026-12-30.)
 
 **Example - Armory (Bronze Alloying).** Existing 2D client data: city building, project `build:armory`, cost 2 production, +1 production, summary "City armory for bronze gear". The server has none of it. To clarify from the existing design:
 
@@ -2883,7 +2883,9 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2026-12-30: Controlled Fire -> Hearth.** Rules: [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md), "Research in the 3D match". **Manual gate: approved by the owner, 2026-12-30.**
 
-**Ordered 2026-12-30: Stone Tools -> Basic Mining -> Bronze Alloying -> Bronze-Armed Warrior.** Same rules section. Existing 3D model, existing club and animations, one-handed MVP shortcut. Armory is not a requirement. **Manual gate: PENDING (owner).**
+**Ordered 2026-12-30: Stone Tools -> Basic Mining -> Bronze Alloying -> Bronze-Armed Warrior.** Same rules section. Existing 3D model, existing club and animations, one-handed MVP shortcut. Armory is not a requirement. **Manual gate: approved by the owner, 2026-12-30.**
+
+**Ordered 2026-12-30: the whole tree researchable, ending with victory by Exoplanet Expedition.** Same rules section. Effects are still only Hearth, Bronze-Armed Warrior and victory; the other techs' content (units, buildings, bonuses) remains to be defined and built one at a time. **Manual gate: research flow and victory approved by the owner, 2026-12-30; the way back to the main menu and Finished matches ([CLOUD_PLAY.md](CLOUD_PLAY.md), 6b) PENDING (owner).**
 
 ### 3. Visual contract per unit type
 
@@ -2992,7 +2994,7 @@ Repeatable scenarios, **`ActionLog`**, and tests for **regressions** where pract
 
 **Later, as one coherent balance pass: research and production (owner, 2026-12-30).** Not started and not ordered. It introduces no values, population mechanics, tile yields or economy now.
 
-- Today's small integers for research and production are provisional test values, not final balance.
+- Today's small integers for research and production are provisional test values, not final balance. That includes Fishing Methods (18) and Exoplanet Expedition (30).
 - Introduce a finer numeric scale, so that smaller cost differences and bonuses are possible without large percentage jumps.
 - Balance production costs together with city growth, the population's work on surrounding tiles and what buildings add to yields.
 - Balance rising research costs through the tech tree against how research income develops.

@@ -58,7 +58,7 @@ finished Hearth) lives in city_production_rules. N8c feeds that SAME tick/delive
 end_turn (flat yields + WorldMap spawn placement / defer) — never a copy.
 
 set_current_research (schema_version 1, actor_id, science_id): chooses the
-actor's research. Only RESEARCHABLE_IDS can be chosen for now. On the owner's
+actor's research; all of the tech's prerequisites must be completed. On the owner's
 accepted end_turn the palace city adds 1 to the chosen tech; without a palace
 or a choice nothing accrues and nothing is saved. A completed tech clears the
 choice and its unlocks apply to all the player's cities.
@@ -96,7 +96,7 @@ Locked first-failure reject order (docs/CLOUD_API_V0.md):
     -> building_already_present
   set_current_research: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_science
-    -> research_not_available_yet -> already_completed
+    -> already_completed
     -> prerequisites_not_met -> research_already_set
   end_turn: wrong_action_type -> unsupported_schema_version -> malformed_action
     -> not_current_player
@@ -106,9 +106,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.domain import city_founding_rules, city_production_rules, research_rules
+from app.domain import (
+    city_founding_rules,
+    city_production_rules,
+    match_lifecycle,
+    research_rules,
+)
 from app.domain.combat_rules import resolve_combat
-from app.domain.content import building_definitions, unit_definitions
+from app.domain.content import building_definitions, progress_definitions, unit_definitions
 from app.domain.content import city_project_definitions as cpd
 from app.domain.hex_coord import DIRECTIONS
 from app.domain.progress_state import ProgressState
@@ -124,15 +129,6 @@ FOUND_CITY_ACTION_TYPE = "found_city"
 SET_CITY_PRODUCTION_ACTION_TYPE = "set_city_production"
 SET_CURRENT_RESEARCH_ACTION_TYPE = "set_current_research"
 WARRIOR_TYPE = "warrior"
-
-# Techs with a working effect in the world match, or leading to one. A slice
-# limit, not the tech design: the others stay visible in the client as not connected yet.
-RESEARCHABLE_IDS: tuple[str, ...] = (
-    "controlled_fire",
-    "stone_tools",
-    "basic_mining",
-    "bronze_alloying",
-)
 
 # Empty after N8b: every previously deferred legacy action type that the world
 # path now supports is dispatched explicitly. Unknown types still reject as
@@ -651,7 +647,6 @@ def validate_set_current_research(
         current_player_id=_current_player_id(snap),
         progress_state=progress_state_for(snap),
         science_id=action["science_id"],
-        researchable_ids=RESEARCHABLE_IDS,
     )
 
 
@@ -761,8 +756,10 @@ def apply_end_turn(
     its bonus counts from that turn's end_turn, never for the tick that
     finished it.
 
+    Completing the victory tech stores the match result in this same snapshot.
+
     Returns (new_snap, unstamped production_progress + science events,
-    unstamped building_completed + unit_produced events). The API stamps events and keeps the POST primary
+    unstamped building_completed + unit_produced + match_finished events). The API stamps events and keeps the POST primary
     event/index on the accepted end_turn row. No movement refresh (there
     are no movement points on the world path).
     """
@@ -874,4 +871,14 @@ def apply_end_turn(
         "next_unit_id": int(new_next_unit_id),
         "progress_state": progress.to_snapshot_dict(),
     }
-    return new_snap, [*tick_events, *science_events], [*building_events, *delivery_events]
+    after_events = [*building_events, *delivery_events]
+    if any(
+        e["action_type"] == "science_completed"
+        and e["progress_id"] == progress_definitions.VICTORY_SCIENCE_ID
+        for e in science_events
+    ):
+        new_snap, finished_event = match_lifecycle.finish_match(
+            new_snap, ending_player, progress_definitions.VICTORY_SCIENCE_ID
+        )
+        after_events.append(finished_event)
+    return new_snap, [*tick_events, *science_events], after_events

@@ -24,7 +24,7 @@ static func staging_should_run_poll(
 ) -> bool:
 	if poll_stopped or refresh_in_flight or ui_busy:
 		return false
-	return str(match_status).strip_edges() != StagingParsersScript.STATUS_ONGOING
+	return not StagingParsersScript.has_started(match_status)
 
 
 static func staging_should_begin_refresh(refresh_in_flight: bool) -> bool:
@@ -32,4 +32,4 @@ static func staging_should_begin_refresh(refresh_in_flight: bool) -> bool:
 
 
 static func staging_stop_poll_on_status(status: String) -> bool:
-	return str(status).strip_edges() == StagingParsersScript.STATUS_ONGOING
+	return StagingParsersScript.has_started(status)

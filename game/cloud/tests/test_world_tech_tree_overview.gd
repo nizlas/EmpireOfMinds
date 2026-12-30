@@ -1,7 +1,7 @@
 # Headless: godot --headless --path game -s res://cloud/tests/test_world_tech_tree_overview.gd
 #
 # Tech Tree button of the 3D match: opens the existing overlay with the own
-# player's research and tagged unconnected techs, closes with Close and Esc, and keeps mouse and keys from the
+# player's research status on every card, closes with Close and Esc, and keeps mouse and keys from the
 # camera while open. Uses the real scene's UI with the real orbit camera and no
 # terrain; events go through the viewport like a player's.
 extends SceneTree
@@ -46,13 +46,11 @@ func _run() -> void:
 	_check(overlay.tech_ids().size() == 21, "all 21 designed techs are shown")
 	var notice: Label = overlay.get_node("Notice/Rows/NoticeText")
 	_check(notice.text == OverviewScript.NOTICE_TEXT and notice.is_visible_in_tree(), "the notice is visible")
-	var tags := {}
+	var effects := {}
 	for id in overlay.tech_ids():
-		var tag = overlay.tech_item_for_id(id).get_node_or_null("NotConnectedTag")
-		if tag != null:
-			tags[id] = tag.text
-	_check(tags.size() == 17 and not tags.has("controlled_fire") and not tags.has("bronze_alloying"), "every unconnected tech is tagged")
-	_check(tags["fishing_methods"] == OverviewScript.NO_COST_TEXT and tags["oral_surveying"] == OverviewScript.NOT_CONNECTED_TEXT, "a missing cost is told apart from not connected")
+		effects[id] = overlay.tech_item_for_id(id).get_node("Research/Effect").text
+	_check(effects.values().count(OverviewScript.PLANNED_TEXT) == 18, "18 cards say their effects are planned")
+	_check(effects["controlled_fire"] == "In the game: Hearth" and effects["exoplanet_expedition"] == "In the game: wins the match", "working effects are named")
 	await _test_research(overview, overlay)
 
 	_check(not await _camera_reacts(), "drag, wheel and keys do not reach the map while open")
@@ -74,7 +72,7 @@ func _run() -> void:
 
 # Own status on the Controlled Fire card, and the exact served row on click.
 func _test_research(overview, overlay) -> void:
-	var button: Button = overlay.tech_item_for_id("controlled_fire").get_node("ResearchButton")
+	var button: Button = overlay.tech_item_for_id("controlled_fire").get_node("Research/ResearchButton")
 	var status: Label = overlay.get_node("Notice/Rows/ResearchStatus")
 	var chosen := []
 	overview.research_chosen.connect(func(id: String) -> void: chosen.append(id))
@@ -82,7 +80,7 @@ func _test_research(overview, overlay) -> void:
 	var row := {"schema_version": 1, "action_type": "set_current_research", "actor_id": 0, "science_id": "controlled_fire"}
 	state.apply_snapshot(_snap(1, 0, "", 0, [], "controlled_fire", 4))
 	overview.refresh(state, false)
-	_check(status.text == "Choose research", "no choice says Choose research")
+	_check(status.text == "Choose research: Foraging Systems, Stone Tools, Controlled Fire, Oral Surveying", "no choice lists the possible techs: %s" % status.text)
 	_check(button.disabled and state.research_row("controlled_fire").is_empty(), "no choice before the server serves it")
 	var serial: int = state.begin_summary_fetch()
 	var served := {"actor_id": 0, "revision": 1, "is_current_player": true, "selected_unit_id": null,
@@ -100,16 +98,19 @@ func _test_research(overview, overlay) -> void:
 	_check(status.text == "Researching: Controlled Fire 3/6", "status line: %s" % status.text)
 	state.apply_snapshot(_snap(3, 0, "", 6, ["controlled_fire"], "", 0))
 	overview.refresh(state, false)
-	_check(button.disabled and button.text == "Discovered" and status.text == "Choose research", "discovered, others left")
+	_check(button.disabled and button.text == "Discovered" and status.text.begins_with("Choose research: ") and "Pottery Craft" in status.text, "the discovery opens Pottery Craft: %s" % status.text)
 	var texts := func() -> Array:
 		overview.refresh(state, false)
 		return ["stone_tools", "basic_mining", "bronze_alloying"].map(func(id: String) -> String:
-			return overlay.tech_item_for_id(id).get_node("ResearchButton").text)
-	_check(texts.call() == ["Research 0/6", "Requires Stone Tools", "Requires Basic Mining"], "locked techs name what they require: %s" % [texts.call()])
+			return overlay.tech_item_for_id(id).get_node("Research/ResearchButton").text)
+	_check(texts.call() == ["Available 0/6", "Requires Stone Tools", "Requires Basic Mining"], "locked techs name what they require: %s" % [texts.call()])
 	state.apply_snapshot(_snap(4, 0, "", 0, ["stone_tools"], "", 0))
-	_check(texts.call() == ["Discovered", "Research 0/10", "Requires Basic Mining"], "the next tech opens: %s" % [texts.call()])
-	state.apply_snapshot(_snap(5, 0, "", 0, ["basic_mining", "bronze_alloying", "controlled_fire", "stone_tools"], "", 0))
-	_check(state.research_status_line().begins_with("Discovered: Controlled Fire, Stone Tools"), "all connected techs discovered")
+	_check(texts.call() == ["Discovered", "Available 0/10", "Requires Basic Mining"], "the next tech opens: %s" % [texts.call()])
+	state.apply_snapshot(_snap(5, 0, "", 0, ["fishing_methods", "simple_levers", "wheelwrighting"], "", 0))
+	overview.refresh(state, false)
+	var expedition: Button = overlay.tech_item_for_id("exoplanet_expedition").get_node("Research/ResearchButton")
+	_check(expedition.text == "Requires Glyphic Records", "three of four are not enough: %s" % expedition.text)
+	_test_result(overview, status)
 
 	# One-PC debug follows the controlled player; an old match has no research data.
 	var debug = InteractionStateScript.new(0)
@@ -127,6 +128,32 @@ func _test_research(overview, overlay) -> void:
 	built["cities"][0]["building_ids"] = ["hearth", "palace"]
 	state.apply_snapshot(built)
 	_check(state.selected_city_yield_line() == "Production per turn: 2\nBuilt: Hearth", "city with Hearth: %s" % state.selected_city_yield_line())
+
+
+# Only the server's stored result ends the match; each seat reads its own side.
+func _test_result(overview, status: Label) -> void:
+	var snap := _snap(6, 1, "", 0, [], "", 0)
+	snap["match_result"] = {"winner_id": 0, "reason": "exoplanet_expedition", "revision": 6}
+	var titles := []
+	for seat in [0, 1]:
+		var state = InteractionStateScript.new(seat)
+		state.apply_snapshot(snap)
+		titles.append(state.match_result_text()["title"])
+		_check("Player 0) completed Exoplanet Expedition first." in state.match_result_text()["reason"], "the reason names the winner")
+		_check(not state.can_submit_end_turn() and not state.should_poll(false) and state.status_text() == "Match over", "seat %d: nothing more to do" % seat)
+		overview.refresh(state, false)
+		_check("Exoplanet Expedition" in status.text, "the tree shows the result")
+		var button: Button = overview._buttons["stone_tools"]
+		_check(button.disabled and button.text == "Not discovered", "nothing is offered after the end: %s" % button.text)
+	_check(titles == ["Victory!", "Defeat"], "victory and defeat: %s" % [titles])
+	var debug = InteractionStateScript.new(0)
+	debug.one_pc_debug = true
+	for current in [0, 1]:
+		snap["turn_state"]["current_index"] = current
+		debug.apply_snapshot(snap)
+		_check("(Player 0) wins!" in debug.match_result_text()["title"], "one-PC names the winner: %s" % debug.match_result_text()["title"])
+	debug.apply_snapshot(_snap(7, 0, "", 0, [], "", 0))
+	_check(not debug.is_finished() and debug.match_result_text().is_empty(), "a match without a result is running")
 
 
 # Player 0 has a capital; player 1 has `other` research, which must never show.

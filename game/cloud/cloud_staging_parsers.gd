@@ -5,8 +5,11 @@ class_name CloudStagingParsers
 const CloudCredentialStoreScript = preload("res://cloud/cloud_credential_store.gd")
 
 const EXPECTED_SLOT_COUNT: int = 2
+const PlayerIdentityScript = preload("res://cloud/cloud_player_identity.gd")
 const STATUS_STAGING: String = CloudCredentialStoreScript.STATUS_STAGING
 const STATUS_ONGOING: String = "ongoing"
+const STATUS_FINISHED: String = CloudCredentialStoreScript.STATUS_FINISHED
+const FINISHED_BUTTON_TEXT: String = "View finished match"
 const DROPDOWN_PLACEHOLDER_LABEL: String = "Choose civilization…"
 const DROPDOWN_PLACEHOLDER_INDEX: int = 0
 
@@ -513,6 +516,8 @@ static func build_staging_view(lobby_row: Dictionary, local_actor_id: int) -> Di
 
 static func saved_resume_button_label(server_status: String, has_seat_token: bool) -> String:
 	var st: String = str(server_status).strip_edges()
+	if st == STATUS_FINISHED and has_seat_token:
+		return FINISHED_BUTTON_TEXT
 	if st == STATUS_ONGOING and has_seat_token:
 		return "Resume match"
 	if st == STATUS_STAGING:
@@ -520,6 +525,28 @@ static func saved_resume_button_label(server_status: String, has_seat_token: boo
 	if has_seat_token:
 		return "Resume match"
 	return "Continue setup"
+
+
+## "Name - Victory" / "Name - Defeat" from the server's stored result; without an
+## own seat (host credential only) the winner is named instead.
+static func finished_row_text(view: Dictionary) -> String:
+	var title: String = str(view.get("row_text", ""))
+	var lobby_row: Dictionary = view.get("lobby_row", {}) as Dictionary
+	var result = lobby_row.get("match_result", null)
+	if typeof(result) != TYPE_DICTIONARY:
+		return title
+	var winner: int = int((result as Dictionary).get("winner_id", -1))
+	if str(view.get("seat_token", "")).begins_with(CloudCredentialStoreScript.SEAT_TOKEN_PREFIX):
+		return "%s - %s" % [title, "Victory" if int(view.get("actor_id", -1)) == winner else "Defeat"]
+	var winner_name: String = "Player %d" % winner
+	for seat in lobby_row.get("seats", []):
+		if typeof(seat) == TYPE_DICTIONARY and int((seat as Dictionary).get("actor_id", -1)) == winner:
+			var named: String = PlayerIdentityScript.display_name_for_faction_id(
+				normalize_seat_faction_id((seat as Dictionary).get("faction_id"))
+			)
+			if not named.is_empty():
+				winner_name = named
+	return "%s - winner: %s" % [title, winner_name]
 
 
 static func slot_header_text(seat_number: int, is_mine: bool, claimed: bool) -> String:
@@ -580,8 +607,13 @@ static func open_staging_row_text(lobby_row: Dictionary) -> String:
 	return "Join %s" % title
 
 
+# A finished match still opens, for inspection.
 static func can_enter_gameplay_from_staging(has_seat_token: bool, status: String) -> bool:
-	return has_seat_token and str(status).strip_edges() == STATUS_ONGOING
+	return has_seat_token and has_started(status)
+
+
+static func has_started(status: String) -> bool:
+	return str(status).strip_edges() in [STATUS_ONGOING, STATUS_FINISHED]
 
 
 static func host_only_needs_claim(has_host_token: bool, has_seat_token: bool, status: String) -> bool:

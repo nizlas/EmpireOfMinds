@@ -64,6 +64,8 @@ const GeneratedWarriorEquipmentScript = preload(
 )
 const Ts08HeightSolver = preload("res://domain/world/ts08_height_solver.gd")
 
+const CloudCredentialStoreScript = preload("res://cloud/cloud_credential_store.gd")
+
 const FRONT_DOOR_SCENE := "res://cloud/cloud_front_door.tscn"
 const NATIVE_DESCRIPTOR_PATH := "res://bin/eom_native.gdextension"
 
@@ -85,6 +87,7 @@ var markers = null
 
 var _status_layer: CanvasLayer = null
 var _status_label: Label = null
+var _result_panel: PanelContainer = null
 var _action_label: Label = null
 var _end_turn_button: Button = null
 # N8R focused components: city-selection UI (Found City button) and the
@@ -781,7 +784,7 @@ func _build_status_ui() -> void:
 	_production_panel = WorldCityProductionPanelScript.new()
 	_production_panel.production_row_chosen.connect(_on_production_row_pressed)
 	_status_layer.add_child(_production_panel)
-	# Tech tree: own research status and the choice of the connected techs.
+	# Tech tree: own research status and choice.
 	_tech_tree_overview = WorldTechTreeOverviewScript.new()
 	_tech_tree_overview.name = "WorldTechTreeOverview"
 	_tech_tree_overview.research_chosen.connect(_on_research_chosen)
@@ -803,6 +806,72 @@ func _build_status_ui() -> void:
 	_research_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0))
 	_research_label.add_theme_constant_override("outline_size", 4)
 	_status_layer.add_child(_research_label)
+
+
+# The match result, over the map without blocking it: a finished match stays open
+# for inspection.
+func _show_match_result() -> void:
+	var text: Dictionary = interaction.match_result_text()
+	if _result_panel == null:
+		if text.is_empty():
+			return
+		_result_panel = PanelContainer.new()
+		_result_panel.name = "MatchResult"
+		_result_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_result_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_result_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		_result_panel.offset_top = 130.0
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0.10, 0.08, 0.06, 0.92)
+		box.set_corner_radius_all(8)
+		box.set_content_margin_all(24.0)
+		_result_panel.add_theme_stylebox_override("panel", box)
+		var rows := VBoxContainer.new()
+		rows.name = "Rows"
+		rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rows.add_theme_constant_override("separation", 16)
+		_result_panel.add_child(rows)
+		for row in [["Title", 64], ["Reason", 34]]:
+			var label := Label.new()
+			label.name = row[0]
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label.add_theme_font_size_override("font_size", row[1])
+			rows.add_child(label)
+		var menu_button := Button.new()
+		menu_button.name = "MainMenuButton"
+		menu_button.text = "To main menu"
+		menu_button.focus_mode = Control.FOCUS_NONE
+		menu_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		menu_button.add_theme_font_size_override("font_size", 30)
+		for state in [["normal", Color(0.14, 0.38, 0.18)], ["hover", Color(0.20, 0.52, 0.25)], ["pressed", Color(0.10, 0.28, 0.14)]]:
+			var button_box := StyleBoxFlat.new()
+			button_box.bg_color = state[1]
+			button_box.set_corner_radius_all(6)
+			button_box.set_content_margin_all(14.0)
+			menu_button.add_theme_stylebox_override(state[0], button_box)
+		menu_button.pressed.connect(_on_main_menu_pressed)
+		rows.add_child(menu_button)
+		_status_layer.add_child(_result_panel)
+	_result_panel.visible = not text.is_empty()
+	_result_panel.get_node("Rows/Title").text = text.get("title", "")
+	_result_panel.get_node("Rows/Reason").text = text.get("reason", "")
+
+
+# Back to the start menu; the match and the server are not touched. A match opened
+# by start flags is unknown to the menu, so its credential is saved first (in the
+# same profile store), and the flags are not used again in this process.
+func _on_main_menu_pressed() -> void:
+	var store_path: String = CloudCredentialStoreScript.resolved_store_path()
+	if CloudCredentialStoreScript.find(store_path, session.base_url, session.match_id).is_empty():
+		var host: bool = session.seat_token.begins_with(CloudCredentialStoreScript.HOST_TOKEN_PREFIX)
+		CloudCredentialStoreScript.persist_after_bootstrap(
+			store_path, session.base_url, session.match_id, session.seat_token, host,
+			{"revision": interaction.revision}, _boot_actor_id,
+		)
+	_poll_timer.stop()
+	BootIntentScript.clear()
+	BootIntentScript.env_boot_dismissed = true
+	get_tree().change_scene_to_file(FRONT_DOOR_SCENE)
 
 
 func _set_status(message: String) -> void:
@@ -842,6 +911,8 @@ func _refresh_interaction_ui() -> void:
 		_research_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3) if missing else Color.WHITE)
 	if _tech_tree_overview != null:
 		_tech_tree_overview.refresh(interaction, _request_busy)
+	if _status_layer != null:
+		_show_match_result()
 	if bootstrap_error.is_empty() and not snapshot.is_empty():
 		var parsed_map = snapshot.get("map", {})
 		var map_id := str((parsed_map as Dictionary).get("map_id", "")) if typeof(parsed_map) == TYPE_DICTIONARY else ""

@@ -129,6 +129,7 @@ The **shipping playable embryo** today is a **local hotseat prototype**: **one**
 - **`status=staging`** — players can claim slots, choose faction/civ, ready/unready; in the **final** lifecycle, gameplay actions are **not** accepted while staging.
 - **`ready_to_start` (derived, while staging)** — true when all required seats are claimed, factions selected, and `ready=true`. This is a **computed condition**, not a stored status.
 - **`status=ongoing`** — match started; seats/settings **locked**; gameplay actions enabled per turn/seat authorization.
+- **`status=finished`** (world matches, 2026-12-30) — the snapshot has a `match_result`; no gameplay actions are accepted, and the match can still be opened. Derived from the snapshot, not stored in `meta.json` ([CLOUD_API_V0.md](CLOUD_API_V0.md)).
 - A separate **`status=ready`** is **not** introduced unless a strong repo reason emerges; auto-start moves **staging → ongoing** directly.
 
 **5. First-player selection (server-chosen, deterministic).**
@@ -143,6 +144,12 @@ The **shipping playable embryo** today is a **local hotseat prototype**: **one**
   - **Your turn** → gameplay with actions enabled.
   - **Another player’s turn** → read-only/waiting view of the map/state, e.g. “Malmö’s turn”, “You are playing as Västervik”, “Waiting for Malmö to play”, with **Refresh** / **Back** controls.
 - **No** realtime/polling in the first version; **manual Refresh** is acceptable.
+
+**6b. Finished matches (world matches, 2026-12-30).**
+- The result panel (Victory, Defeat or the winner's name, with the reason) has **To main menu**. Nothing returns by itself; map and tech tree can be inspected first. Leaving changes neither the match nor the server.
+- The start menu lists the player's own finished matches under **Finished matches**, apart from running matches and open staging matches, with the stored result. **View finished match** opens one with the credential already saved for it. No seats or rights are added, and the server accepts no actions there.
+- A match opened by start flags (`EOM_CLOUD_CLIENT`) gets its credential saved in the active profile when leaving, and the flags are not used again until the program is restarted.
+- **Later, not built:** statistics, and explicit deletion. Deletion must keep two things apart: removing a match from one player's list, and deleting the shared data on the server.
 
 **7. Delete/abandon (host-token, future).**
 - Host-token should later authorize **delete/abandon match** (remove or mark deleted/abandoned; clean up broken/unwanted matches).

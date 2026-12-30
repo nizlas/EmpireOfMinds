@@ -43,35 +43,26 @@ func _init() -> void:
 	)
 
 	var locked0 = ScienceAvailabilityScript.locked_for(def, 0)
-	_check(locked0.size() == 15, "fifteen locked at start")
+	_check(locked0.size() == 17, "seventeen locked at start")
 
 	var ps_f = def.with_progress_id_completed(0, "foraging_systems")
 	_check(
-		ScienceAvailabilityScript.is_available(ps_f, 0, "textile_work"),
-		"textile after foraging"
+		not ScienceAvailabilityScript.is_available(ps_f, 0, "textile_work"),
+		"textile needs pastoral herding"
 	)
 	_check(
 		not ScienceAvailabilityScript.is_available(ps_f, 0, "animal_tracking"),
 		"animal still needs oral"
 	)
 	_check(
-		not ScienceAvailabilityScript.is_available(ps_f, 0, "seasonal_calendars"),
-		"seasonal needs controlled_fire too"
+		ScienceAvailabilityScript.is_available(ps_f, 0, "seasonal_calendars"),
+		"seasonal after foraging"
 	)
 
 	var ps_fo = ps_f.with_progress_id_completed(0, "oral_surveying")
 	_check(
 		ScienceAvailabilityScript.is_available(ps_fo, 0, "animal_tracking"),
 		"animal after foraging oral"
-	)
-
-	var ps_fc = def.with_progress_id_completed(0, "foraging_systems").with_progress_id_completed(
-		0,
-		"controlled_fire"
-	)
-	_check(
-		ScienceAvailabilityScript.is_available(ps_fc, 0, "seasonal_calendars"),
-		"seasonal after foraging fire"
 	)
 
 	var ps_done_textile = ps_f.with_progress_id_completed(0, "textile_work")

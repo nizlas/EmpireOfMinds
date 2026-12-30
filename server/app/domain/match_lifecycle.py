@@ -1,4 +1,5 @@
-"""Staging → ongoing lifecycle: auto-start and deterministic first player (C14d-2)."""
+"""Match lifecycle: staging → ongoing (auto-start, deterministic first player,
+C14d-2) → finished (a stored result; the snapshot is its only source)."""
 
 from __future__ import annotations
 
@@ -9,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.domain.seats import (
+    MATCH_RESULT_KEY,
     STATUS_ONGOING,
     STATUS_STAGING,
     derive_ready_to_start,
@@ -17,6 +19,37 @@ from app.domain.seats import (
 )
 
 MATCH_STARTED_ACTION_TYPE = "match_started"
+MATCH_FINISHED_ACTION_TYPE = "match_finished"
+
+
+def match_result(snap: dict[str, Any]) -> dict[str, Any] | None:
+    """The stored result, or None while the match is running. Matches saved
+    before results existed have no key and are running."""
+    result = snap.get(MATCH_RESULT_KEY)
+    return result if isinstance(result, dict) else None
+
+
+def finish_match(
+    snap: dict[str, Any], winner_id: int, reason: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Adds the result to the snapshot that caused it, plus the unstamped event.
+    The API accepts no gameplay action afterwards, so it happens once."""
+    if match_result(snap) is not None:
+        raise ValueError("match already has a result")
+    result = {
+        "winner_id": int(winner_id),
+        "reason": reason,
+        "revision": int(snap["revision"]),
+    }
+    event = {
+        "schema_version": 1,
+        "action_type": MATCH_FINISHED_ACTION_TYPE,
+        "source": "engine",
+        "result": "accepted",
+        "winner_id": int(winner_id),
+        "reason": reason,
+    }
+    return {**snap, MATCH_RESULT_KEY: result}, event
 
 
 def _utc_now_iso() -> str:

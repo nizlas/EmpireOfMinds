@@ -27,6 +27,8 @@ const _EXPECTED_IDS: Array = [
 	"bronze_alloying",
 	"wheelwrighting",
 	"glyphic_records",
+	"fishing_methods",
+	"exoplanet_expedition",
 ]
 
 
@@ -70,7 +72,7 @@ func _has_prerequisite_cycle(progress_definitions) -> bool:
 
 
 func _init() -> void:
-	_check(_EXPECTED_IDS.size() == 19, "expected 19 ancient ids")
+	_check(_EXPECTED_IDS.size() == 21, "expected 21 ancient ids")
 	var ii = 0
 	while ii < _EXPECTED_IDS.size():
 		var eid = str(_EXPECTED_IDS[ii])
@@ -93,14 +95,14 @@ func _init() -> void:
 	_check(not ProgressDefinitionsScript.has("rail_logistics"), "no rail_logistics")
 
 	var ids0 = ProgressDefinitionsScript.ids() as Array
-	_check(ids0.size() == 19, "ids size 19")
+	_check(ids0.size() == 21, "ids size 21")
 	var jj = 0
-	while jj < 19:
+	while jj < 21:
 		_check(str(ids0[jj]) == str(_EXPECTED_IDS[jj]), "ids registry order %d" % jj)
 		jj = jj + 1
 	ids0.append("bogus")
 	var ids1 = ProgressDefinitionsScript.ids() as Array
-	_check(ids1.size() == 19, "ids duplicate safe size")
+	_check(ids1.size() == 21, "ids duplicate safe size")
 
 	_check(ProgressDefinitionsScript.cost("controlled_fire") == 6, "controlled_fire cost 6")
 	var at_pr = ProgressDefinitionsScript.prerequisites("animal_tracking") as Array
@@ -111,7 +113,7 @@ func _init() -> void:
 		"animal_tracking prerequisites order"
 	)
 	var tw_pr = ProgressDefinitionsScript.prerequisites("textile_work") as Array
-	_check(tw_pr.size() == 1 and str(tw_pr[0]) == "foraging_systems", "textile_work prereqs")
+	_check(tw_pr.size() == 1 and str(tw_pr[0]) == "pastoral_herding", "textile_work prereqs")
 
 	_check(not _has_prerequisite_cycle(ProgressDefinitionsScript), "prerequisite graph acyclic")
 

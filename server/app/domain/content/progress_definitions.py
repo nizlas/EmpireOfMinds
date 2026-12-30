@@ -5,6 +5,9 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+# Completing this tech first wins the match (match_lifecycle.py).
+VICTORY_SCIENCE_ID = "exoplanet_expedition"
+
 _ORDERED_IDS: list[str] = [
     "foraging_systems",
     "stone_tools",
@@ -25,6 +28,8 @@ _ORDERED_IDS: list[str] = [
     "bronze_alloying",
     "wheelwrighting",
     "glyphic_records",
+    "fishing_methods",
+    "exoplanet_expedition",
 ]
 
 _DEFINITIONS: dict[str, dict[str, Any]] = {
@@ -149,7 +154,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "role": "timekeeping_planting_cycles",
         "description": "Tracking seasons, planting windows, and recurring natural cycles.",
         "cost": 10,
-        "prerequisites": ["foraging_systems", "controlled_fire"],
+        "prerequisites": ["foraging_systems"],
         "concrete_unlocks": [{"target_type": "modifier", "target_id": "seasonal_harvest_timing"}],
         "systemic_effects": [{"target_type": "modifier", "target_id": "planting_cycle_efficiency"}],
         "future_dependencies": [{"target_type": "science", "target_id": "astronomy"}],
@@ -175,7 +180,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "role": "fiber_cordage_travel_gear",
         "description": "Fibers, cordage, and simple fabrics for gear and travel.",
         "cost": 10,
-        "prerequisites": ["foraging_systems"],
+        "prerequisites": ["pastoral_herding"],
         "concrete_unlocks": [{"target_type": "building", "target_id": "loom_shed"}],
         "systemic_effects": [{"target_type": "modifier", "target_id": "travel_fatigue_reduction"}],
         "future_dependencies": [{"target_type": "science", "target_id": "dyeing"}],
@@ -201,7 +206,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "role": "wood_frame_tools",
         "description": "Carpentry, timber frames, and structural wood use.",
         "cost": 10,
-        "prerequisites": ["stone_tools", "controlled_fire"],
+        "prerequisites": ["basic_mining"],
         "concrete_unlocks": [{"target_type": "building", "target_id": "woodwright_shop"}],
         "systemic_effects": [{"target_type": "modifier", "target_id": "wood_production_bonus"}],
         "future_dependencies": [{"target_type": "science", "target_id": "shipbuilding"}],
@@ -214,7 +219,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "role": "sedentary_farming",
         "description": "Field preparation, staple crops, and village-scale farming.",
         "cost": 14,
-        "prerequisites": ["pottery_craft", "seasonal_calendars"],
+        "prerequisites": ["seasonal_calendars"],
         "concrete_unlocks": [{"target_type": "tile_improvement", "target_id": "grain_field"}],
         "systemic_effects": [{"target_type": "modifier", "target_id": "food_surplus_growth"}],
         "future_dependencies": [{"target_type": "science", "target_id": "irrigation_engineering"}],
@@ -227,7 +232,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "role": "tally_admin_records",
         "description": "Tallies, allocation marks, and early administrative memory.",
         "cost": 14,
-        "prerequisites": ["pottery_craft", "oral_surveying"],
+        "prerequisites": ["mudbrick_construction"],
         "concrete_unlocks": [{"target_type": "action", "target_id": "tally_ledger"}],
         "systemic_effects": [{"target_type": "modifier", "target_id": "corruption_resistance_small"}],
         "future_dependencies": [{"target_type": "science", "target_id": "glyphic_records"}],
@@ -240,7 +245,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "role": "cheap_structures",
         "description": "Sun-dried bricks and simple civic structures.",
         "cost": 14,
-        "prerequisites": ["timber_working"],
+        "prerequisites": ["pottery_craft"],
         "concrete_unlocks": [{"target_type": "building", "target_id": "mudbrick_walls"}],
         "systemic_effects": [{"target_type": "modifier", "target_id": "city_hp_small_bonus"}],
         "future_dependencies": [{"target_type": "science", "target_id": "stonemasonry"}],
@@ -253,7 +258,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "role": "mechanical_advantage",
         "description": "Leverage, wedges, and simple machines for labor.",
         "cost": 14,
-        "prerequisites": ["stone_tools"],
+        "prerequisites": ["bronze_alloying"],
         "concrete_unlocks": [{"target_type": "modifier", "target_id": "construction_speed_small"}],
         "systemic_effects": [{"target_type": "modifier", "target_id": "carry_capacity_edge"}],
         "future_dependencies": [{"target_type": "science", "target_id": "geared_devices"}],
@@ -279,7 +284,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "role": "channel_water_field",
         "description": "Channels, shaduf-style lifts, and river-adjacent fields.",
         "cost": 18,
-        "prerequisites": ["seasonal_calendars"],
+        "prerequisites": ["agrarian_practice"],
         "concrete_unlocks": [{"target_type": "tile_improvement", "target_id": "irrigation_ditch"}],
         "systemic_effects": [{"target_type": "modifier", "target_id": "arid_crop_resilience"}],
         "future_dependencies": [{"target_type": "science", "target_id": "aqueducts"}],
@@ -325,6 +330,46 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "concrete_unlocks": [{"target_type": "building", "target_id": "record_house"}],
         "systemic_effects": [{"target_type": "modifier", "target_id": "science_cost_small_discount"}],
         "future_dependencies": [{"target_type": "science", "target_id": "law_codes"}],
+    },
+    "fishing_methods": {
+        "id": "fishing_methods",
+        "display_name": "Fishing Methods",
+        "category": "science",
+        "era_bucket": "ancient_foundations",
+        "role": "coastal_food_small_boats",
+        "description": "Nets, lines, and small craft for coast and lake.",
+        # Cost: provisional MVP value (owner, 2026-12-30).
+        "cost": 18,
+        "prerequisites": [
+            "river_irrigation",
+            "textile_work",
+        ],
+        "concrete_unlocks": [
+            {"target_type": "unit", "target_id": "reed_boat"},
+        ],
+        "systemic_effects": [],
+        "future_dependencies": [],
+    },
+    "exoplanet_expedition": {
+        "id": "exoplanet_expedition",
+        "display_name": "Exoplanet Expedition",
+        "category": "science",
+        "era_bucket": "ancient_foundations",
+        "role": "victory_science",
+        "description": "The deliberate end of the shortened Ancient era: completing it first wins the match.",
+        # Cost: provisional MVP value (owner, 2026-12-30).
+        "cost": 30,
+        "prerequisites": [
+            "fishing_methods",
+            "wheelwrighting",
+            "simple_levers",
+            "glyphic_records",
+        ],
+        "concrete_unlocks": [
+            {"target_type": "victory", "target_id": "first_to_complete"},
+        ],
+        "systemic_effects": [],
+        "future_dependencies": [],
     },
 }
 

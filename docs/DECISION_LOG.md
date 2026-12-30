@@ -2662,3 +2662,13 @@ Decision (project owner), provisional MVP values:
 - It costs **4** production. The older unit data says 75 against Warrior's 40, on a scale the 3D match does not use; 4 keeps roughly that proportion to Warrior's 2.
 - It uses the existing model, club, animations and one-handed MVP grip.
 - Research and production numbers get one coherent balance pass later (PHASE_PLAN.md, Phase 7).
+
+## 2026-12-30 - The whole tech tree is researchable; Exoplanet Expedition wins the match
+
+Decision (project owner):
+
+- All 21 techs can be researched along the decided connections. **All** prerequisites are required. A tech without implemented effects only opens the techs after it.
+- The first player to complete Exoplanet Expedition wins. It is the deliberate end of a shortened Ancient era for playtesting; no further era, expedition production or military victory.
+- Provisional costs: Fishing Methods 18, Exoplanet Expedition 30. All other values are unchanged.
+
+Implementation consequence: `ProgressDefinitions` now follows the decided connections on both sides, also in the old 2D loop. The match result lives only in the snapshot (`match_result`); the status `finished` is derived from it. Rules: PROGRESSION_MODEL.md, "Research in the 3D match".

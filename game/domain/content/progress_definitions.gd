@@ -24,6 +24,8 @@ const _ORDERED_IDS: Array = [
 	"bronze_alloying",
 	"wheelwrighting",
 	"glyphic_records",
+	"fishing_methods",
+	"exoplanet_expedition",
 ]
 
 const _DEFINITIONS: Dictionary = {
@@ -156,7 +158,7 @@ const _DEFINITIONS: Dictionary = {
 		"role": "timekeeping_planting_cycles",
 		"description": "Tracking seasons, planting windows, and recurring natural cycles.",
 		"cost": 10,
-		"prerequisites": ["foraging_systems", "controlled_fire"],
+		"prerequisites": ["foraging_systems"],
 		"concrete_unlocks": [
 			{"target_type": "building", "target_id": "storage_hall"},
 			{"target_type": "modifier", "target_id": "seasonal_harvest_timing"},
@@ -197,7 +199,7 @@ const _DEFINITIONS: Dictionary = {
 		"role": "fiber_cordage_travel_gear",
 		"description": "Fibers, cordage, and simple fabrics for gear and travel.",
 		"cost": 10,
-		"prerequisites": ["foraging_systems"],
+		"prerequisites": ["pastoral_herding"],
 		"concrete_unlocks": [
 			{"target_type": "building", "target_id": "weaver_hut"},
 		],
@@ -237,7 +239,7 @@ const _DEFINITIONS: Dictionary = {
 		"role": "wood_frame_tools",
 		"description": "Carpentry, timber frames, and structural wood use.",
 		"cost": 10,
-		"prerequisites": ["stone_tools", "controlled_fire"],
+		"prerequisites": ["basic_mining"],
 		"concrete_unlocks": [
 			{"target_type": "building", "target_id": "woodwright_shop"},
 		],
@@ -257,7 +259,7 @@ const _DEFINITIONS: Dictionary = {
 		"role": "sedentary_farming",
 		"description": "Field preparation, staple crops, and village-scale farming.",
 		"cost": 14,
-		"prerequisites": ["pottery_craft", "seasonal_calendars"],
+		"prerequisites": ["seasonal_calendars"],
 		"concrete_unlocks": [
 			{"target_type": "tile_improvement", "target_id": "grain_field"},
 		],
@@ -277,7 +279,7 @@ const _DEFINITIONS: Dictionary = {
 		"role": "tally_admin_records",
 		"description": "Tallies, allocation marks, and early administrative memory.",
 		"cost": 14,
-		"prerequisites": ["pottery_craft", "oral_surveying"],
+		"prerequisites": ["mudbrick_construction"],
 		"concrete_unlocks": [
 			{"target_type": "building", "target_id": "storehouse_ledger"},
 			{"target_type": "action", "target_id": "tally_ledger"},
@@ -298,7 +300,7 @@ const _DEFINITIONS: Dictionary = {
 		"role": "cheap_structures",
 		"description": "Sun-dried bricks and simple civic structures.",
 		"cost": 14,
-		"prerequisites": ["timber_working"],
+		"prerequisites": ["pottery_craft"],
 		"concrete_unlocks": [
 			{"target_type": "building", "target_id": "mudbrick_housing"},
 		],
@@ -318,7 +320,7 @@ const _DEFINITIONS: Dictionary = {
 		"role": "mechanical_advantage",
 		"description": "Leverage, wedges, and simple machines for labor.",
 		"cost": 14,
-		"prerequisites": ["stone_tools"],
+		"prerequisites": ["bronze_alloying"],
 		"concrete_unlocks": [
 			{"target_type": "modifier", "target_id": "construction_speed_small"},
 		],
@@ -358,7 +360,7 @@ const _DEFINITIONS: Dictionary = {
 		"role": "channel_water_field",
 		"description": "Channels, shaduf-style lifts, and river-adjacent fields.",
 		"cost": 18,
-		"prerequisites": ["seasonal_calendars"],
+		"prerequisites": ["agrarian_practice"],
 		"concrete_unlocks": [
 			{"target_type": "tile_improvement", "target_id": "irrigation_ditch"},
 		],
@@ -429,6 +431,48 @@ const _DEFINITIONS: Dictionary = {
 		"future_dependencies": [
 			{"target_type": "science", "target_id": "law_codes"},
 		],
+	},
+	"fishing_methods":
+	{
+		"id": "fishing_methods",
+		"display_name": "Fishing Methods",
+		"category": "science",
+		"era_bucket": "ancient_foundations",
+		"role": "coastal_food_small_boats",
+		"description": "Nets, lines, and small craft for coast and lake.",
+		# Cost: provisional MVP value (owner, 2026-12-30).
+		"cost": 18,
+		"prerequisites": [
+			"river_irrigation",
+			"textile_work",
+		],
+		"concrete_unlocks": [
+			{"target_type": "unit", "target_id": "reed_boat"},
+		],
+		"systemic_effects": [],
+		"future_dependencies": [],
+	},
+	"exoplanet_expedition":
+	{
+		"id": "exoplanet_expedition",
+		"display_name": "Exoplanet Expedition",
+		"category": "science",
+		"era_bucket": "ancient_foundations",
+		"role": "victory_science",
+		"description": "The deliberate end of the shortened Ancient era: completing it first wins the match.",
+		# Cost: provisional MVP value (owner, 2026-12-30).
+		"cost": 30,
+		"prerequisites": [
+			"fishing_methods",
+			"wheelwrighting",
+			"simple_levers",
+			"glyphic_records",
+		],
+		"concrete_unlocks": [
+			{"target_type": "victory", "target_id": "first_to_complete"},
+		],
+		"systemic_effects": [],
+		"future_dependencies": [],
 	},
 }
 

@@ -447,14 +447,16 @@ Families for **how** we might detect a breakthrough (design vocabulary — not s
 
 **Unit marker assets:** [unit_unlock_assets.gd](../game/domain/content/unit_unlock_assets.gd) maps each **`unit_*`** unlock id to **`res://assets/prototype/map_markers/`** PNGs for City View details and future presentation use.
 
-**3D match:** the **Tech Tree** button in the `world_map` scene opens the same tree with this client's own research ([world_tech_tree_overview.gd](../game/cloud/world_play/world_tech_tree_overview.gd)). Controlled Fire, Stone Tools, Basic Mining and Bronze Alloying can be researched; every other card is tagged as not connected yet. `Warrior` and `Settler` stay trainable from the start (owner decision, 2026-12-29).
+**3D match:** the **Tech Tree** button in the `world_map` scene opens the same tree with this client's own research ([world_tech_tree_overview.gd](../game/cloud/world_play/world_tech_tree_overview.gd)). Every card shows its research status (locked with the missing techs, available, researching, discovered) and, on a separate line, whether its effects work in the game or are only planned. `Warrior` and `Settler` stay trainable from the start (owner decision, 2026-12-29).
 
 **Research in the 3D match (owner decision, 2026-12-30; provisional MVP values):**
 
 - **Income:** the capital gives **1** research per own turn (its palace). Before founding it is 0, and more cities add nothing.
 - **Active choice:** without a chosen tech nothing accrues and nothing is saved. The HUD says **Choose research**. The 2D auto-target does not apply here.
-- **Controlled Fire:** cost **6**, no prerequisites.
-- **Stone Tools (6) -> Basic Mining (10) -> Bronze Alloying (18):** each requires the one before, as in the decided tree. The server rejects a choice with `prerequisites_not_met`; the card shows what it requires. Stone Tools and Basic Mining have no effect of their own yet.
+- **All 21 techs** can be researched. A tech opens when **all** its prerequisites are completed (AND, never OR). The server decides (`prerequisites_not_met`); a tech without working effects still opens the techs after it.
+- **Working effects so far:** Controlled Fire -> Hearth, Bronze Alloying -> Bronze-Armed Warrior, Exoplanet Expedition -> victory. Everything else on the cards is planned. Unlock rows without an implemented project have no effect.
+- **Victory:** the first player to complete **Exoplanet Expedition** wins. It is the deliberate, slightly tongue-in-cheek end of a shortened Ancient era for playtesting: no further era, no expedition to build, no military victory. The match is then finished and can still be opened.
+- **Whole tree:** 278 research, so 278 own turns at 1 per turn. **Fishing Methods (18)** and **Exoplanet Expedition (30)** have provisional costs (owner, 2026-12-30), part of the later balance pass ([PHASE_PLAN.md](PHASE_PLAN.md), Phase 7).
 - **Bronze-Armed Warrior:** `produce_unit:bronze_armed_warrior`, unlocked by Bronze Alloying in all the player's cities, cost **4** production (provisional, owner 2026-12-30), strength 30, 100 HP. Armory is not required. The rest of what these cards show (Worker, Slinger, Armory and so on) is not implemented.
 - **Hearth:** `build:hearth`, cost **2** production, **+1** production per turn, once per city. The tech belongs to the player and opens Hearth in all current and later cities; the bonus belongs only to a city that has built it.
 - **Timing:** a tech finished by an `end_turn` can be used from the owner's next turn. A building finished by an `end_turn` stands when its owner is current again, and its bonus counts from that turn's `end_turn`. It never applies to the contribution that finished it.
@@ -467,17 +469,13 @@ Families for **how** we might detect a breakthrough (design vocabulary — not s
 - **Content:** what the current cards show is the starting point for the MVP. It does not mean every effect, cost and behaviour is specified.
 - **Idea material:** extra unlocks and bonuses from older tree images may be used later. They are not brought back automatically.
 
-**Research data that must later be adapted to that design (nothing changed yet):**
-
-- **Prerequisites:** **`ProgressDefinitions`** (client and server) holds an older set. Of its 20 prerequisites, 10 match the 22 decided connections; the other 10 are not in the tree, and 12 connections are missing from the data.
-- **Two techs missing from the data:** `fishing_methods` and `exoplanet_expedition` have decided dependencies but no **cost**, and no **`ProgressDefinitions`** row (19 of 21). The overview tags the missing cost only.
-- **Server lag:** the server registry (`server/app/domain/content/progress_definitions.py`) lacks the later client building unlocks, for example `pottery_workshop`, `storage_hall` and `armory`.
+**Research data:** since 2026-12-30 **`ProgressDefinitions`** (server, and the client's copy for display and the old 2D loop) holds exactly those 21 techs and 22 connections. `server/tests/test_world_victory_v3.py` fails if the tree, the server data or the client data differ. The server registry still lacks some later client building unlocks, for example `pottery_workshop`, `storage_hall` and `armory`; none of them is built in the 3D match.
 
 **Removed:** `unit_raft` is not an active producerable unit unlock.
 
 **Inspection UIs** (e.g. **City View prototype**, unlock details) read full **`unlocks`** from **`ScienceUnlocks`** — not the shortened tech-card bullet list.
 
-**Runtime data:** the old 2D loop still reads costs and prerequisites from **`ProgressDefinitions`**. Its costs stand; its prerequisites do **not** override the decided connections above. The definition work is planned in [PHASE_PLAN.md](PHASE_PLAN.md), "Planned - Ancient tech tree". Do **not** duplicate unlock definitions in this doc.
+**Runtime data:** the old 2D loop reads the same **`ProgressDefinitions`**; it has no victory. The remaining definition work is planned in [PHASE_PLAN.md](PHASE_PLAN.md), "Planned - Ancient tech tree". Do **not** duplicate unlock definitions in this doc.
 
 ## Phase 5.1.12 — Ancient science tree (documentation checkpoint)
 
@@ -487,41 +485,37 @@ Families for **how** we might detect a breakthrough (design vocabulary — not s
 
 ### Ancient tree (IDs, costs, prerequisites)
 
-> **Prerequisites superseded as design (owner decision, 2026-12-29).** The **Prerequisites** and **Notes** columns and the dependency rules below describe what **`ProgressDefinitions`** contains today. The decided dependencies are the connections shown in the tech tree, see "Which design applies" above. The table changes when the data is adapted.
+> **Updated 2026-12-30** to the decided connections, see "Which design applies" above.
 
 Dependency rules for this doc table:
 
 - Every listed prerequisite is **real** (the parent science exists in this tree).
 - **No** decorative or **dead** prerequisites.
-- A science with **no outgoing edges** in this view (**no** later science lists it as a prerequisite) is a **leaf** in this curated view.
-- **`counting_marks`** feeds **`glyphic_records`** only — it is **not** a global convergence hub for unrelated branches.
-- **`textile_work`** is unlocked by **`foraging_systems`** alone (travel / material-support branch; avoids a Column 2 science with no inbound edge).
+- **All** listed prerequisites are required. Every tech leads to **`exoplanet_expedition`**, the only one with no outgoing edge.
 
-| Science id | Cost | Prerequisites | Notes |
-| --- | --- | --- | --- |
-| **Column 1 — starting sciences** | | | |
-| `foraging_systems` | 6 | _(none)_ | |
-| `stone_tools` | 6 | _(none)_ | |
-| `controlled_fire` | 6 | _(none)_ | **5.1.12d (shipped):** metadata **bundle** only — no **`produce_unit:settler`** in **`concrete_unlocks`**. |
-| `oral_surveying` | 6 | _(none)_ | |
-| **Column 2 — early specializations** | | | |
-| `animal_tracking` | 10 | `foraging_systems`, `oral_surveying` | |
-| `seasonal_calendars` | 10 | `foraging_systems`, `controlled_fire` | |
-| `pottery_craft` | 10 | `controlled_fire` | |
-| `textile_work` | 10 | `foraging_systems` | |
-| `basic_mining` | 10 | `stone_tools` | |
-| `timber_working` | 10 | `stone_tools`, `controlled_fire` | |
-| **Column 3 — settled economy / administration** | | | |
-| `agrarian_practice` | 14 | `pottery_craft`, `seasonal_calendars` | |
-| `counting_marks` | 14 | `pottery_craft`, `oral_surveying` | Admin / writing branch toward **`glyphic_records`**. |
-| `mudbrick_construction` | 14 | `timber_working` | |
-| `simple_levers` | 14 | `stone_tools` | |
-| **Column 4 — later locked paths** | | | |
-| `pastoral_herding` | 18 | `animal_tracking` | **Leaf** in this view. |
-| `river_irrigation` | 18 | `seasonal_calendars` | **Leaf** in this view. |
-| `bronze_alloying` | 18 | `basic_mining` | **Leaf** in this view. |
-| `wheelwrighting` | 18 | `timber_working` | **Leaf** in this view. |
-| `glyphic_records` | 18 | `counting_marks` | **Leaf**; display / lore may read as **Glyphic Records / Formal Writing**. |
+| Science id | Cost | Prerequisites |
+| --- | --- | --- |
+| `foraging_systems` | 6 | _(none)_ |
+| `stone_tools` | 6 | _(none)_ |
+| `controlled_fire` | 6 | _(none)_ |
+| `oral_surveying` | 6 | _(none)_ |
+| `animal_tracking` | 10 | `foraging_systems`, `oral_surveying` |
+| `seasonal_calendars` | 10 | `foraging_systems` |
+| `pottery_craft` | 10 | `controlled_fire` |
+| `textile_work` | 10 | `pastoral_herding` |
+| `basic_mining` | 10 | `stone_tools` |
+| `timber_working` | 10 | `basic_mining` |
+| `agrarian_practice` | 14 | `seasonal_calendars` |
+| `counting_marks` | 14 | `mudbrick_construction` |
+| `mudbrick_construction` | 14 | `pottery_craft` |
+| `simple_levers` | 14 | `bronze_alloying` |
+| `pastoral_herding` | 18 | `animal_tracking` |
+| `river_irrigation` | 18 | `agrarian_practice` |
+| `bronze_alloying` | 18 | `basic_mining` |
+| `wheelwrighting` | 18 | `timber_working` |
+| `glyphic_records` | 18 | `counting_marks` |
+| `fishing_methods` | 18 | `river_irrigation`, `textile_work` |
+| `exoplanet_expedition` | 30 | `fishing_methods`, `wheelwrighting`, `simple_levers`, `glyphic_records` |
 
 ### Model contracts (5.1.12 rollout)
 

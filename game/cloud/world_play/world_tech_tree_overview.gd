@@ -1,7 +1,6 @@
 # The tech tree in the 3D match: the existing TechTreePreviewOverlay plus this
-# client's OWN research. Connected techs get one button that shows the real
-# status and reports the choice; every other card stays visible as tech design
-# and is tagged as not connected. Status and legality come from the interaction
+# client's OWN research. Every card gets one button that shows the real status and
+# reports the choice, and one line that tells working effects from planned ones. Status and legality come from the interaction
 # state; this layer builds no action and calls no server.
 #
 # While open it owns the input: the overlay stops clicks and drags, and this
@@ -11,16 +10,27 @@ extends CanvasLayer
 signal research_chosen(science_id: String)
 
 const OverlayScript = preload("res://presentation/tech_tree_preview_overlay.gd")
-const ProgressDefinitionsScript = preload("res://domain/content/progress_definitions.gd")
 const InteractionStateScript = preload("res://cloud/world_play/world_interaction_state.gd")
 
 const NOTICE_TEXT := (
-	"Controlled Fire unlocks Hearth: 2 production, once per city, +1 production per turn there.\n"
-	+ "Stone Tools > Basic Mining > Bronze Alloying (scroll right) unlocks Bronze-Armed Warrior: 4 production.\n"
-	+ "Everything else on the cards is tech design and does not work in the game yet."
+	"Every tech can be researched once all techs connected to it from the left are discovered.\n"
+	+ "First to complete Exoplanet Expedition (far right) wins the match."
 )
-const NOT_CONNECTED_TEXT := "Not connected yet"
-const NO_COST_TEXT := "Planned - no cost decided yet"
+# What each card's content does in the game today. Everything else on the cards
+# is planned: the tech can still be discovered and opens the techs after it.
+const WORKING_EFFECTS := {
+	"controlled_fire": "In the game: Hearth",
+	"bronze_alloying": "In the game: Bronze-Armed Warrior",
+	"exoplanet_expedition": "In the game: wins the match",
+}
+const PLANNED_TEXT := "Effects planned, not in the game yet"
+const STATUS_COLORS := {
+	InteractionStateScript.RESEARCH_AVAILABLE: Color(0.14, 0.38, 0.18, 1.0),
+	InteractionStateScript.RESEARCH_CURRENT: Color(0.10, 0.28, 0.48, 1.0),
+	InteractionStateScript.RESEARCH_DISCOVERED: Color(0.42, 0.32, 0.08, 1.0),
+	InteractionStateScript.RESEARCH_LOCKED: Color(0.24, 0.22, 0.20, 0.97),
+}
+const WAITING_COLOR := Color(0.24, 0.33, 0.25, 1.0)
 const WHEEL_BUTTONS := [
 	MOUSE_BUTTON_WHEEL_UP,
 	MOUSE_BUTTON_WHEEL_DOWN,
@@ -83,10 +93,7 @@ func _build() -> void:
 	add_child(_overlay)
 	for tech_id in _overlay.tech_ids():
 		var item: Control = _overlay.tech_item_for_id(tech_id)
-		if InteractionStateScript.CONNECTED_RESEARCH_IDS.has(tech_id):
-			_add_research_button(item, tech_id)
-		else:
-			_tag(item, NOT_CONNECTED_TEXT if ProgressDefinitionsScript.has(tech_id) else NO_COST_TEXT)
+		_add_card_controls(item, tech_id)
 	_overlay.add_child(_build_notice())
 	# The overlay's own Close button, made easy to see on the 3D HUD scale.
 	var close_button: Button = _overlay.find_child("CloseButton", true, false)
@@ -106,7 +113,7 @@ func refresh(interaction, request_busy: bool) -> void:
 
 
 func _show_status() -> void:
-	_status_label.text = "" if _interaction == null else _interaction.research_status_line()
+	_status_label.text = "" if _interaction == null else _status_text()
 	for tech_id in _buttons:
 		var button: Button = _buttons[tech_id]
 		if _interaction == null:
@@ -116,6 +123,12 @@ func _show_status() -> void:
 		var info: Dictionary = _interaction.research_info(tech_id)
 		var amount := "%d/%d" % [info["progress"], info["cost"]]
 		button.disabled = _request_busy or _interaction.research_row(tech_id).is_empty()
+		# Open for research, but not right now: the opponent's turn or a request.
+		var waiting: bool = button.disabled and info["status"] == InteractionStateScript.RESEARCH_AVAILABLE
+		button.add_theme_stylebox_override("disabled", _box(WAITING_COLOR if waiting else STATUS_COLORS[info["status"]], 8.0))
+		if _interaction.is_finished() and info["status"] != InteractionStateScript.RESEARCH_DISCOVERED:
+			button.text = "Not discovered"
+			continue
 		match info["status"]:
 			InteractionStateScript.RESEARCH_DISCOVERED:
 				button.text = "Discovered"
@@ -124,21 +137,43 @@ func _show_status() -> void:
 			InteractionStateScript.RESEARCH_LOCKED:
 				button.text = "Requires " + ", ".join(info["missing"])
 			_:
-				button.text = "Research " + amount
+				button.text = ("Available " if waiting else "Research ") + amount
 
 
-func _add_research_button(item: Control, tech_id: String) -> void:
+# What to do next, in one place: the current research, or the possible choices.
+func _status_text() -> String:
+	if _interaction.is_finished():
+		return _interaction.match_result_text()["reason"]
+	var line: String = _interaction.research_status_line()
+	if line != InteractionStateScript.CHOOSE_RESEARCH_TEXT:
+		return line
+	return "%s: %s" % [line, ", ".join(_interaction.available_research_titles())]
+
+
+func _add_card_controls(item: Control, tech_id: String) -> void:
+	var rows := VBoxContainer.new()
+	rows.name = "Research"
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_theme_constant_override("separation", 0)
+	rows.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	rows.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	item.add_child(rows)
+	var works: bool = WORKING_EFFECTS.has(tech_id)
+	var effect := _notice_label("Effect", 18, Color(0.10, 0.30, 0.10) if works else Color(0.42, 0.24, 0.12))
+	effect.text = WORKING_EFFECTS.get(tech_id, PLANNED_TEXT)
+	effect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	effect.add_theme_stylebox_override("normal", _box(Color(0.93, 0.84, 0.66, 1.0), 2.0))
+	rows.add_child(effect)
 	var button := Button.new()
 	button.name = "ResearchButton"
 	button.focus_mode = Control.FOCUS_NONE
-	_place_at_bottom(button)
-	button.add_theme_font_size_override("font_size", 24)
-	button.add_theme_stylebox_override("normal", _box(Color(0.14, 0.38, 0.18, 1.0), 8.0))
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.add_theme_font_size_override("font_size", 22)
+	button.add_theme_stylebox_override("normal", _box(STATUS_COLORS[InteractionStateScript.RESEARCH_AVAILABLE], 8.0))
 	button.add_theme_stylebox_override("hover", _box(Color(0.20, 0.52, 0.25, 1.0), 8.0))
-	button.add_theme_stylebox_override("disabled", _box(Color(0.10, 0.22, 0.30, 0.97), 8.0))
 	button.add_theme_color_override("font_disabled_color", Color(0.92, 0.94, 0.96))
 	button.pressed.connect(func() -> void: research_chosen.emit(tech_id))
-	item.add_child(button)
+	rows.add_child(button)
 	_buttons[tech_id] = button
 
 
@@ -170,24 +205,6 @@ func _notice_label(label_name: String, font_size: int, color: Color) -> Label:
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	return label
-
-
-func _tag(item: Control, text: String) -> void:
-	var tag := Label.new()
-	tag.name = "NotConnectedTag"
-	tag.text = text
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_place_at_bottom(tag)
-	tag.add_theme_font_size_override("font_size", 18)
-	tag.add_theme_color_override("font_color", Color(1.0, 0.92, 0.75))
-	tag.add_theme_stylebox_override("normal", _box(Color(0.45, 0.16, 0.08, 0.95), 6.0))
-	item.add_child(tag)
-
-
-static func _place_at_bottom(control: Control) -> void:
-	control.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	control.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
 static func _box(color: Color, margin: float) -> StyleBoxFlat:

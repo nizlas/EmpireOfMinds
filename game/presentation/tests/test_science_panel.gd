@@ -54,8 +54,8 @@ func _init() -> void:
 	_check(int(vm0.get("progress", -1)) == 0, "zero progress on effective")
 	_check(int(vm0.get("cost", -1)) == 6, "cf cost")
 	var locked0 = vm0.get("locked_rows", []) as Array
-	_check(locked0.size() == 15, "fresh game locked count")
-	_check(int(vm0.get("locked_more_count", -1)) == 9, "locked clip remainder 15-6")
+	_check(locked0.size() == 17, "fresh game locked count")
+	_check(int(vm0.get("locked_more_count", -1)) == 11, "locked clip remainder 17-6")
 	_check(str((locked0[0] as Dictionary).get("id", "")) == "agrarian_practice", "locked order alphabetical")
 	var at0 = _row_by_id(locked0, "animal_tracking")
 	_check(not at0.is_empty(), "animal_tracking locked row exists")
@@ -70,7 +70,7 @@ func _init() -> void:
 	)
 	var sc0 = _row_by_id(locked0, "seasonal_calendars")
 	_check(
-		str(sc0.get("display", "")) == "Seasonal Calendars — Requires: Foraging Systems, Controlled Fire",
+		str(sc0.get("display", "")) == "Seasonal Calendars — Requires: Foraging Systems",
 		"seasonal_calendars display"
 	)
 	var fs_row = _row_by_id(rows0, "foraging_systems")
@@ -86,17 +86,17 @@ func _init() -> void:
 	var st_row = _row_by_id(rows1, "stone_tools")
 	_check(bool(st_row.get("is_explicit_current", false)), "stone explicit mark")
 	_check(not bool(st_row.get("is_auto_current", true)), "stone not auto when explicit")
-	_check((vm1.get("locked_rows", []) as Array).size() == 15, "pinned research does not change locked count")
+	_check((vm1.get("locked_rows", []) as Array).size() == 17, "pinned research does not change locked count")
 
 	gs.try_apply(CompleteProgressScript.make(0, "foraging_systems"))
 	var vm2 = SciencePanelScript.compute_view_model(gs)
 	var rows2 = vm2.get("available_rows", []) as Array
 	_check(not _has_row(rows2, "foraging_systems"), "completed drops from available")
-	_check(_has_row(rows2, "textile_work"), "textile unlocked by foraging")
+	_check(_has_row(rows2, "seasonal_calendars"), "seasonal unlocked by foraging")
 	_check(_has_row(rows2, "stone_tools"), "stone still available")
 	var locked2 = vm2.get("locked_rows", []) as Array
-	_check(locked2.size() == 14, "one fewer locked after one science completed")
-	_check(int(vm2.get("locked_more_count", -1)) == 8, "locked clip 14-6")
+	_check(locked2.size() == 16, "one fewer locked after one science completed")
+	_check(int(vm2.get("locked_more_count", -1)) == 10, "locked clip 16-6")
 	_check(not _has_row(locked2, "foraging_systems"), "completed not in locked")
 	var at2 = _row_by_id(locked2, "animal_tracking")
 	_check_label_array_eq(
@@ -104,11 +104,7 @@ func _init() -> void:
 		["Oral Surveying"] as Array,
 		"animal_tracking only oral missing after foraging"
 	)
-	var sc2 = _row_by_id(locked2, "seasonal_calendars")
-	_check(
-		str(sc2.get("display", "")) == "Seasonal Calendars — Requires: Controlled Fire",
-		"seasonal only controlled fire missing after foraging"
-	)
+	_check(not _has_row(locked2, "seasonal_calendars"), "seasonal leaves locked")
 
 	gs.try_apply(CompleteProgressScript.make(0, "oral_surveying"))
 	var vm3 = SciencePanelScript.compute_view_model(gs)

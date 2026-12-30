@@ -274,7 +274,7 @@ def _handle_world_end_turn(match_id: str, snap: dict[str, Any], action: dict[str
     )
     accepted_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     # Locked event order: production_progress* → science_* → end_turn →
-    # building_completed* → unit_produced*.
+    # building_completed* → unit_produced* → match_finished.
     # Primary response event/index remains the accepted end_turn row.
     base = len(file_store.read_events(match_id))
     for i, te in enumerate(tick_events):
@@ -363,6 +363,8 @@ def _post_world_action(
     status_reject = _match_status_gate(match_id)
     if status_reject is not None:
         return status_reject
+    if match_lifecycle.match_result(snap) is not None:
+        return _reject("match_finished")
 
     if action is None or not isinstance(action, dict):
         return _reject("unknown_action_type")
@@ -627,7 +629,7 @@ def list_matches(
         snap = file_store.read_snapshot(match_id)
         if snap is None:
             continue
-        st = seats.match_status(meta)
+        st = seats.current_status(meta, snap)
         if status_filter is not None and st != status_filter:
             continue
         summaries.append(seats.lobby_summary(match_id, meta, snap))
