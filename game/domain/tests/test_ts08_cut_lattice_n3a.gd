@@ -15,8 +15,8 @@ var _total := 0
 var _any_fail := false
 
 const MANIFEST_PATH := "res://domain/tests/fixtures/world/handdrawn_test_map_full_01_ts08_n3a_topology_parity_v1.json"
-const REFERENCE_MAP_HASH := "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6"
-const N2_CONTENT_HASH := "4420fe98088ffb8e538b87f5debb8408dc7a16b279da85dcd335a01f166467ce"
+const REFERENCE_MAP_HASH := "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326"
+const N2_CONTENT_HASH := "97ec3e5d6524cbc3a5fc8035a67e5612e022a7c99da6cf8beed4e4cef6d203a2"
 
 # Reference-map golden values (test-only; production lattice code is generic).
 const EXPECTED_NODE_COUNT := 74129

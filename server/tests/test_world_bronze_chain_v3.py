@@ -49,8 +49,11 @@ def test_chain_needs_its_order_and_delivers_the_unit(client: TestClient) -> None
 
     known = {u["id"] for u in snap["units"]}
     snap = _ok(client, match_id, _set_prod(0, 1, BRONZE), tokens)
-    assert snap["cities"][0]["current_project"]["cost"] == 4
-    for _ in range(3):
+    assert snap["cities"][0]["current_project"]["cost"] == 12
+    snap["cities"][0]["current_project"]["progress"] = 9
+    snap["cities"][0]["population"] = 1  # one worker on open ground: 1 per turn
+    file_store.write_snapshot(match_id, snap)
+    for _ in range(2):
         snap = _round(client, match_id, tokens)
         assert {u["id"] for u in snap["units"]} == known
     snap = _round(client, match_id, tokens)

@@ -79,8 +79,14 @@ func _has_sp(L: Array, city_id: int, project_id: String) -> bool:
 
 
 func _deliver_current_project(gs) -> void:
-	_check(gs.try_apply(EndTurnScript.make(0))["accepted"], "end p0 tick")
-	_check(gs.try_apply(EndTurnScript.make(1))["accepted"], "end p1 deliver")
+	for _round in 6:
+		_check(gs.try_apply(EndTurnScript.make(0))["accepted"], "end p0 tick")
+		_check(gs.try_apply(EndTurnScript.make(1))["accepted"], "end p1 deliver")
+		var waiting := false
+		for c in gs.scenario.cities():
+			waiting = waiting or c.current_project != null
+		if not waiting:
+			return
 
 
 func _complete_prereqs(gs, prereqs: Array) -> void:

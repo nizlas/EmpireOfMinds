@@ -522,6 +522,9 @@ static func normalize_api_action_for_post(action: Dictionary) -> Dictionary:
 		out["actor_id"] = int(out["actor_id"])
 	var at: String = str(out.get("action_type", ""))
 	match at:
+		"set_city_locked_tiles":
+			out["city_id"] = int(out["city_id"])
+			out["tiles"] = (out["tiles"] as Array).map(_normalize_qr_array)
 		"move_unit":
 			if out.has("unit_id"):
 				out["unit_id"] = int(out["unit_id"])

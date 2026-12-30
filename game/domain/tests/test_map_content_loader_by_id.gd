@@ -8,7 +8,7 @@ extends SceneTree
 const MapContentLoader = preload("res://domain/world/map_content_loader.gd")
 
 const REFERENCE_MAP_ID := "handdrawn_test_map_full_01"
-const REFERENCE_HASH := "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6"
+const REFERENCE_HASH := "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326"
 const TILE_COUNT_GOLDEN := 168
 
 var _total := 0

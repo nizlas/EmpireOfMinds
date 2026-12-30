@@ -128,7 +128,8 @@ def test_older_match_is_filled_when_read_and_stored_with_next_action(client: Tes
     snap = file_store.read_snapshot(match_id)
     # Two adjacent cities, possible before territory existed.
     snap["cities"] = [
-        {"id": i, "owner_id": o, "position": p, "name": "X", "current_project": None}
+        {"id": i, "owner_id": o, "position": p, "name": "X", "current_project": None,
+         "population": 1, "food_stored": 0, "locked_tiles": []}
         for i, o, p in ((1, 0, [1, 1]), (2, 1, [2, 1]))
     ]
     snap["next_city_id"] = 3

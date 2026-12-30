@@ -67,7 +67,7 @@ Parsed today by `parse_terrain_map_ir` in [tools/blender/terrain/eom_terrain_mat
 - `elevation_base` — **optional**; **absent** on the current reference file. Effective base **1** comes from the parser default (`DEFAULT_ELEVATION_BASE = 1`). Adding explicit `"elevation_base": 1` is an approved **future hygiene change** (with TS-08 regression validation); not part of N0.
 - `edge_rule` / cliff threshold — the locked derivation rule for edge classification.
 - `edge_overrides` — **reserved for possible future use; must be an empty array (or absent) in schema v1.** Override behavior is not implemented; loaders reject a non-empty list as unsupported.
-- `tiles` — array of `{q, r, elevation}`
+- `tiles` — array of `{q, r, elevation}`, optionally with `ground_cover` (`"open"` or `"forest"`; missing means open; anything else is rejected). See [MAP_MODEL.md](MAP_MODEL.md), "Ground cover".
 
 **No rendering, mesh, material, camera, collision, or Blender object state** belongs in `logical_map`.
 
@@ -177,7 +177,7 @@ The new model **retires** fixed intrinsic yield tables keyed by categorical `ter
 
 Old content wording (“Hill Production Bonus”) is **design intent** for later translation — not a schema requirement. **`Hill`** is normally a **derived classification**, not primitive terrain truth.
 
-**Implemented now:** nothing in the new yield model (legacy `CityYields.raw_terrain_yield` still runs on `HexMap`). **Planned:** N8 introduces yields v2 on `WorldMap` using flat base yields on the existing canonical schema v1 — no content-schema expansion is pre-approved; water, terrain categories, and passability require a separately justified schema change in N8 or later.
+**Implemented now:** city yields from `ground_cover` ([CITIES.md](CITIES.md), "City economy in the 3D match"; legacy `CityYields.raw_terrain_yield` still runs on `HexMap`). `ground_cover` is an optional addition within schema v1. Any further content-schema expansion (water, terrain categories, passability) needs its own decision.
 
 ---
 

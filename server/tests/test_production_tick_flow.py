@@ -5,10 +5,11 @@ from __future__ import annotations
 import copy
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.domain.city import City, WORKED_TILES_MODE_AUTO
-from app.domain.content import unit_definitions
+from app.domain.content import city_project_definitions, unit_definitions
 from app.domain.hex_coord import HexCoord
 from app.domain.hex_map import make_tiny_test_map
 from app.domain.production_rules import apply_production_tick_for_player
@@ -17,6 +18,13 @@ from app.storage import file_store
 
 from tick_test_helpers import inject_p1_city_for_tick_tests
 from match_helpers import create_seated_match, post_match_action
+
+
+@pytest.fixture(autouse=True)
+def _cheap_warrior_and_settler(monkeypatch) -> None:
+    """These flows check the order of the frozen 2D turn loop, not prices."""
+    for pid in ("produce_unit:warrior", "produce_unit:settler"):
+        monkeypatch.setitem(city_project_definitions._DEFINITIONS[pid], "cost", 2)
 
 
 

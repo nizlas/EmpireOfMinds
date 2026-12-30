@@ -2887,7 +2887,9 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2026-12-30: the whole tree researchable, ending with victory by Exoplanet Expedition.** Same rules section. Effects are still only Hearth, Bronze-Armed Warrior and victory; the other techs' content (units, buildings, bonuses) remains to be defined and built one at a time. **Manual gate: research flow and victory approved by the owner, 2026-12-30; the way back to the main menu and Finished matches ([CLOUD_PLAY.md](CLOUD_PLAY.md), 6b) approved by the owner, 2026-12-30.**
 
-**Ordered 2026-12-30: city territory, realm borders and hex grid.** Rules and presentation: [CITIES.md](CITIES.md), "Territory in the 3D match". Radius 1 at founding; the radius-3 limit is defined for a later expansion mechanic, which is not built. No growth, food, population, worked tiles or changed production. **Manual gate: PENDING (owner).**
+**Ordered 2026-12-30: city territory, realm borders and hex grid.** Rules and presentation: [CITIES.md](CITIES.md), "Territory in the 3D match". Radius 1 at founding; the radius-3 limit is defined for a later expansion mechanic, which is not built. No growth, food, population, worked tiles or changed production. **Manual gate: approved by the owner, 2026-12-30.**
+
+**Ordered 2026-12-30: first city economy.** Population, food, worked and locked tiles, forest versus open ground, and production costs 6/6/6/12. Rules: [CITIES.md](CITIES.md), "City economy in the 3D match"; map data: [MAP_MODEL.md](MAP_MODEL.md), "Ground cover". Not included: territorial expansion, improvements, mining, prospecting, forestry, housing. **Manual gate: PENDING (owner).**
 
 ### 3. Visual contract per unit type
 
@@ -2997,6 +2999,7 @@ Repeatable scenarios, **`ActionLog`**, and tests for **regressions** where pract
 **Later, as one coherent balance pass: research and production (owner, 2026-12-30).** Not started and not ordered. It introduces no values, population mechanics, tile yields or economy now.
 
 - Today's small integers for research and production are provisional test values, not final balance. That includes Fishing Methods (18) and Exoplanet Expedition (30).
+- The city economy's yields, growth thresholds and production costs (6/6/6/12) are provisional too. Look at more cities always being better: a Settler costs no population and every city has a free centre.
 - Introduce a finer numeric scale, so that smaller cost differences and bonuses are possible without large percentage jumps.
 - Balance production costs together with city growth, the population's work on surrounding tiles and what buildings add to yields.
 - Balance rising research costs through the tech tree against how research income develops.

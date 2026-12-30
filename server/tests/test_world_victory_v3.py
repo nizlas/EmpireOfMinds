@@ -155,7 +155,8 @@ def test_the_other_player_can_win(client: TestClient) -> None:
     ps = ps.with_science_progress_added(1, EXPEDITION, pd.cost(EXPEDITION) - 1)
     snap["progress_state"] = ps.to_snapshot_dict()
     snap["cities"] = [{"id": 1, "owner_id": 1, "position": [3, 3], "name": "Capital",
-                       "current_project": None, "building_ids": ["palace"]}]
+                       "current_project": None, "building_ids": ["palace"],
+                       "population": 1, "food_stored": 0, "locked_tiles": []}]
     snap["next_city_id"] = 2
     file_store.write_snapshot(match_id, snap)
     _ok(client, match_id, _end_turn(0), tokens)

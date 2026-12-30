@@ -34,7 +34,7 @@ func _init() -> void:
 	_check(d["display_name"] == "Train Warrior", "def display_name")
 	_check(d["project_type"] == "produce_unit", "def project_type")
 	_check(d["produces_unit_type"] == "warrior", "def produces_unit_type")
-	_check(int(d["cost"]) == 2, "def cost")
+	_check(int(d["cost"]) == 6, "def cost")
 	_check(d["role"] == "basic_unit_training", "def role")
 
 	var ds = CityProjectDefinitionsScript.get_definition("produce_unit:settler") as Dictionary
@@ -42,7 +42,7 @@ func _init() -> void:
 	_check(ds["display_name"] == "Train Settler", "settler display_name")
 	_check(ds["project_type"] == "produce_unit", "settler project_type")
 	_check(ds["produces_unit_type"] == "settler", "settler produces_unit_type")
-	_check(int(ds["cost"]) == 2, "settler cost")
+	_check(int(ds["cost"]) == 6, "settler cost")
 	_check(ds["role"] == "founder_unit_training", "settler role")
 
 	_check(CityProjectDefinitionsScript.get_definition("nope") == null, "unknown null")
@@ -50,12 +50,12 @@ func _init() -> void:
 	var m0 = CityProjectDefinitionsScript.get_definition("produce_unit:warrior") as Dictionary
 	m0["cost"] = 999
 	var m1 = CityProjectDefinitionsScript.get_definition("produce_unit:warrior") as Dictionary
-	_check(int(m1["cost"]) == 2, "get_definition deep copy")
+	_check(int(m1["cost"]) == 6, "get_definition deep copy")
 
 	_check(CityProjectDefinitionsScript.project_type("produce_unit:warrior") == "produce_unit", "project_type ok")
 	_check(CityProjectDefinitionsScript.project_type("nope") == "", "project_type unknown")
 
-	_check(CityProjectDefinitionsScript.cost("produce_unit:warrior") == 2, "cost ok")
+	_check(CityProjectDefinitionsScript.cost("produce_unit:warrior") == 6, "cost ok")
 	_check(CityProjectDefinitionsScript.cost("nope") == 0, "cost unknown")
 
 	_check(CityProjectDefinitionsScript.produces_unit_type("produce_unit:warrior") == "warrior", "produces ok")

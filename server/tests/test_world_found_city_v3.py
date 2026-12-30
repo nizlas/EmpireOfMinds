@@ -55,7 +55,7 @@ def _seed_city(match_id: str, city: dict, next_city_id: int | None = None) -> No
     snap = file_store.read_snapshot(match_id)
     assert snap is not None
     cities = list(snap.get("cities", []))
-    cities.append(dict(city))
+    cities.append({"population": 1, "food_stored": 0, "locked_tiles": [], **city})
     cities.sort(key=lambda c: int(c["id"]))
     snap["cities"] = cities
     if next_city_id is not None:
@@ -107,6 +107,9 @@ def test_found_city_success_consumes_settler_and_creates_city(client: TestClient
             "current_project": None,
             "building_ids": ["palace"],
             "owned_tiles": CAPITAL_TILES,
+            "population": 1,
+            "food_stored": 0,
+            "locked_tiles": [],
         }
     ]
     # Settler 1 consumed; warrior 2 and opponent units remain.
@@ -171,6 +174,9 @@ def test_second_city_name_and_id_deterministic(client: TestClient) -> None:
         "building_ids": [],
         # The neighbour (2, 1) stays the capital's.
         "owned_tiles": [[3, 1], [4, 0], [3, 0], [2, 2], [3, 2], [4, 1]],
+        "population": 1,
+        "food_stored": 0,
+        "locked_tiles": [],
     }
     assert body["snapshot"]["next_city_id"] == 3
     assert body["event"]["city_name"] == "Settlement 2"
@@ -522,6 +528,9 @@ def test_apply_found_city_atomic_helper() -> None:
             "current_project": None,
             "building_ids": ["palace"],
             "owned_tiles": CAPITAL_TILES,
+            "population": 1,
+            "food_stored": 0,
+            "locked_tiles": [],
         }
     ]
     assert [u["id"] for u in out["units"]] == [2]

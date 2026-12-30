@@ -37,6 +37,7 @@ $Script:SliceTests = @{
 		"tests/test_world_map_match_v3.py"
 	)
 	"n8a" = @(
+		"tests/test_world_city_economy_v3.py"
 		"tests/test_world_territory_v3.py"
 		"tests/test_world_found_city_v3.py"
 		"tests/test_world_legal_actions_v3.py"

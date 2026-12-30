@@ -2631,7 +2631,7 @@
       ]
     }
   ],
-  "content_hash": "4420fe98088ffb8e538b87f5debb8408dc7a16b279da85dcd335a01f166467ce",
+  "content_hash": "97ec3e5d6524cbc3a5fc8035a67e5612e022a7c99da6cf8beed4e4cef6d203a2",
   "dataset_id": "handdrawn_test_map_full_01_ts08_stage2_reference_v1",
   "node_count": 74129,
   "nodes": {
@@ -1412969,7 +1412969,7 @@
     "z_min_blender": -0.0953001335506
   },
   "source_map_identity": {
-    "content_hash": "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6",
+    "content_hash": "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326",
     "map_id": "handdrawn_test_map_full_01",
     "schema_version": 1,
     "source_path": "content/maps/reference/handdrawn_test_map_full_01.json"

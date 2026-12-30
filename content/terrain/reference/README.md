@@ -70,6 +70,6 @@ The checker validates:
 
 ## Current committed hash
 
-`4420fe98088ffb8e538b87f5debb8408dc7a16b279da85dcd335a01f166467ce`
+`97ec3e5d6524cbc3a5fc8035a67e5612e022a7c99da6cf8beed4e4cef6d203a2`
 
 See also: [docs/TERRAIN_SURFACE_TARGET.md](../../../docs/TERRAIN_SURFACE_TARGET.md), [tools/blender/terrain/TERRAIN_PROTOTYPE_MANIFEST.md](../../../tools/blender/terrain/TERRAIN_PROTOTYPE_MANIFEST.md), [docs/PHASE_PLAN.md](../../../docs/PHASE_PLAN.md) (slice N2).

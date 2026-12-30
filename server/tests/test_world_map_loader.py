@@ -31,7 +31,7 @@ from app.domain.world_map import (
 )
 
 REFERENCE_MAP_ID = "handdrawn_test_map_full_01"
-REFERENCE_HASH = "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6"
+REFERENCE_HASH = "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326"
 # Shared canonical edge-stream digest; the same constant is pinned in
 # game/domain/tests/test_world_map_foundation.gd.
 EDGE_STREAM_DIGEST = "b3f613b49ef518cd4ee229ac7e89c12560e145cb235916dbc7d301e6d040cb7f"

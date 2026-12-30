@@ -20,17 +20,20 @@
       {
         "q": 1,
         "r": 0,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 2,
         "r": 0,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 3,
         "r": 0,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 4,
@@ -55,12 +58,14 @@
       {
         "q": 8,
         "r": 0,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 9,
         "r": 0,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 10,
@@ -95,12 +100,14 @@
       {
         "q": 5,
         "r": 1,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": 6,
         "r": 1,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": 7,
@@ -115,7 +122,8 @@
       {
         "q": 9,
         "r": 1,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -1,
@@ -125,7 +133,8 @@
       {
         "q": 0,
         "r": 2,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 1,
@@ -140,12 +149,14 @@
       {
         "q": 3,
         "r": 2,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": 4,
         "r": 2,
-        "elevation": 3
+        "elevation": 3,
+        "ground_cover": "forest"
       },
       {
         "q": 5,
@@ -165,7 +176,8 @@
       {
         "q": 8,
         "r": 2,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 9,
@@ -175,12 +187,14 @@
       {
         "q": -1,
         "r": 3,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 0,
         "r": 3,
-        "elevation": 3
+        "elevation": 3,
+        "ground_cover": "forest"
       },
       {
         "q": 1,
@@ -195,7 +209,8 @@
       {
         "q": 3,
         "r": 3,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": 4,
@@ -210,12 +225,14 @@
       {
         "q": 6,
         "r": 3,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 7,
         "r": 3,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 8,
@@ -230,7 +247,8 @@
       {
         "q": -1,
         "r": 4,
-        "elevation": 3
+        "elevation": 3,
+        "ground_cover": "forest"
       },
       {
         "q": 0,
@@ -270,7 +288,8 @@
       {
         "q": 7,
         "r": 4,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 8,
@@ -295,12 +314,14 @@
       {
         "q": 1,
         "r": 5,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 2,
         "r": 5,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 3,
@@ -335,12 +356,14 @@
       {
         "q": -2,
         "r": 6,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": -1,
         "r": 6,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 0,
@@ -355,7 +378,8 @@
       {
         "q": 2,
         "r": 6,
-        "elevation": 6
+        "elevation": 6,
+        "ground_cover": "forest"
       },
       {
         "q": 3,
@@ -365,12 +389,14 @@
       {
         "q": 4,
         "r": 6,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 5,
         "r": 6,
-        "elevation": 3
+        "elevation": 3,
+        "ground_cover": "forest"
       },
       {
         "q": 6,
@@ -385,12 +411,14 @@
       {
         "q": -3,
         "r": 7,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -2,
         "r": 7,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -1,
@@ -410,7 +438,8 @@
       {
         "q": 2,
         "r": 7,
-        "elevation": 5
+        "elevation": 5,
+        "ground_cover": "forest"
       },
       {
         "q": 3,
@@ -420,7 +449,8 @@
       {
         "q": 4,
         "r": 7,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 5,
@@ -440,7 +470,8 @@
       {
         "q": -3,
         "r": 8,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": -2,
@@ -480,12 +511,14 @@
       {
         "q": 5,
         "r": 8,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": 6,
         "r": 8,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -4,
@@ -495,7 +528,8 @@
       {
         "q": -3,
         "r": 9,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": -2,
@@ -510,7 +544,8 @@
       {
         "q": 0,
         "r": 9,
-        "elevation": 5
+        "elevation": 5,
+        "ground_cover": "forest"
       },
       {
         "q": 1,
@@ -525,7 +560,8 @@
       {
         "q": 3,
         "r": 9,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": 4,
@@ -540,12 +576,14 @@
       {
         "q": -5,
         "r": 10,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -4,
         "r": 10,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": -3,
@@ -575,7 +613,8 @@
       {
         "q": 2,
         "r": 10,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 3,
@@ -595,7 +634,8 @@
       {
         "q": -5,
         "r": 11,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -4,
@@ -635,12 +675,14 @@
       {
         "q": 3,
         "r": 11,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": 4,
         "r": 11,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -6,
@@ -690,7 +732,8 @@
       {
         "q": 3,
         "r": 12,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": 4,
@@ -700,12 +743,14 @@
       {
         "q": -6,
         "r": 13,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": -5,
         "r": 13,
-        "elevation": 3
+        "elevation": 3,
+        "ground_cover": "forest"
       },
       {
         "q": -4,
@@ -715,7 +760,8 @@
       {
         "q": -3,
         "r": 13,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": -2,
@@ -745,7 +791,8 @@
       {
         "q": 3,
         "r": 13,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -7,
@@ -770,12 +817,14 @@
       {
         "q": -3,
         "r": 14,
-        "elevation": 2
+        "elevation": 2,
+        "ground_cover": "forest"
       },
       {
         "q": -2,
         "r": 14,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -1,
@@ -785,7 +834,8 @@
       {
         "q": 0,
         "r": 14,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 1,
@@ -800,7 +850,8 @@
       {
         "q": 3,
         "r": 14,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -7,
@@ -810,12 +861,14 @@
       {
         "q": -6,
         "r": 15,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -5,
         "r": 15,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": -4,
@@ -840,12 +893,14 @@
       {
         "q": 0,
         "r": 15,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 1,
         "r": 15,
-        "elevation": 1
+        "elevation": 1,
+        "ground_cover": "forest"
       },
       {
         "q": 2,

@@ -57,6 +57,8 @@ const WorldUnitsViewScript = preload("res://presentation/world/world_units_view.
 const WorldCitiesViewScript = preload("res://presentation/world/world_cities_view.gd")
 const WorldMapLabelsScript = preload("res://presentation/world/world_map_labels.gd")
 const WorldGroundOverlayScript = preload("res://presentation/world/world_ground_overlay.gd")
+const WorldForestViewScript = preload("res://presentation/world/world_forest_view.gd")
+const WorldCityTilesViewScript = preload("res://presentation/world/world_city_tiles_view.gd")
 const WorldSurfaceSamplerScript = preload("res://presentation/world/world_surface_sampler.gd")
 const WorldDestinationMarkersScript = preload("res://presentation/world/world_destination_markers.gd")
 const WorldDebugExtraUnitsScript = preload("res://presentation/world/world_debug_extra_units.gd")
@@ -79,6 +81,9 @@ var cities_view = null
 var map_labels = null
 # Territory borders, selected-city area and hex grid on the terrain.
 var ground_overlay = null
+# Trees on logical forest, and the selected city's tiles with their workers.
+var forest_view = null
+var city_tiles_view = null
 # One persistent CloudSession for this match (bootstrap fetch + N7d loop).
 var session = null
 # Held authoritative snapshot (the live server state this scene renders).
@@ -376,6 +381,11 @@ func _render_cities() -> void:
 	cities_view.set_tile_anchors(world.tile_anchors)
 	var cities_variant = snapshot.get("cities", [])
 	cities_view.apply_snapshot_cities(cities_variant if cities_variant is Array else [])
+	if forest_view == null:
+		forest_view = WorldForestViewScript.new()
+		add_child(forest_view)
+		forest_view.attach(world)
+	forest_view.set_cities(cities_variant if cities_variant is Array else [])
 
 
 # N7d wiring: interaction state + projected marker layer + pick routing +
@@ -400,6 +410,10 @@ func _setup_interaction() -> void:
 		ground_overlay = WorldGroundOverlayScript.new()
 		add_child(ground_overlay)
 	ground_overlay.attach(world)
+	if city_tiles_view == null:
+		city_tiles_view = WorldCityTilesViewScript.new()
+		add_child(city_tiles_view)
+	city_tiles_view.attach(world)
 	if not world.terrain_picked.is_connected(_on_terrain_picked):
 		world.terrain_picked.connect(_on_terrain_picked)
 	CloudPlayerIdentityScript.apply_from_snapshot(snapshot)
@@ -438,6 +452,8 @@ func _on_terrain_picked(pick: Dictionary) -> void:
 			await _submit_action(directive["action"])
 		WorldInteractionStateScript.PICK_SUBMIT_ATTACK:
 			# N7g.3: a marked defender tile submits that EXACT served row.
+			await _submit_action(directive["action"])
+		WorldInteractionStateScript.PICK_SUBMIT_CITY_TILE:
 			await _submit_action(directive["action"])
 		WorldInteractionStateScript.PICK_SELECT_UNIT:
 			# Selection changes refetch ONLY selection legality — a fresh
@@ -484,6 +500,13 @@ func _on_production_row_pressed(project_id: String) -> void:
 	if row.is_empty() or not interaction.can_submit_production_row(row):
 		return
 	await _submit_action(row)
+
+
+func _on_manage_citizens_toggled(on: bool) -> void:
+	if interaction == null:
+		return
+	interaction.managing_citizens = on
+	_refresh_interaction_ui()
 
 
 func _on_research_chosen(science_id: String) -> void:
@@ -805,6 +828,7 @@ func _build_status_ui() -> void:
 	# only; progress/cost from the authoritative snapshot city row.
 	_production_panel = WorldCityProductionPanelScript.new()
 	_production_panel.production_row_chosen.connect(_on_production_row_pressed)
+	_production_panel.manage_citizens_toggled.connect(_on_manage_citizens_toggled)
 	_status_layer.add_child(_production_panel)
 	# Tech tree: own research status and choice.
 	_tech_tree_overview = WorldTechTreeOverviewScript.new()
@@ -937,6 +961,8 @@ func _refresh_interaction_ui() -> void:
 		)
 	if ground_overlay != null:
 		ground_overlay.set_state(snapshot, interaction.selected_city_id)
+	if city_tiles_view != null:
+		city_tiles_view.set_tiles(interaction.city_economy().get("tiles", []))
 	if _end_turn_button != null:
 		_end_turn_button.disabled = _request_busy or not interaction.can_submit_end_turn()
 	if _city_selection_ui != null:

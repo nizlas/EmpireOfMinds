@@ -247,13 +247,13 @@ The image ships the canonical map content at `/app/content/maps` (committed deri
    python tools/content/check_server_image_map_content.py
    ```
 
-   Expected: `OK: image 'empire-server' serves 'handdrawn_test_map_full_01' with content_hash 16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6, 168 tiles, 452 edges, 78 cliff edges; unknown map id fails with UnknownMapIdError.`
+   Expected: `OK: image 'empire-server' serves 'handdrawn_test_map_full_01' with content_hash 9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326, 168 tiles, 452 edges, 78 cliff edges; unknown map id fails with UnknownMapIdError.`
 
 ### Troubleshooting fallback — raw Docker probes
 
 If the automated check fails (or Docker needs manual inspection), run the underlying probes directly:
 
-1. Positive probe — must print the golden hash `16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6` and `168 452 78` (the container has no git; this raw-byte hash probe is its byte-stability check):
+1. Positive probe — must print the golden hash `9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326` and `168 452 78` (the container has no git; this raw-byte hash probe is its byte-stability check):
 
    ```powershell
    docker build -t empire-server ./server

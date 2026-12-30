@@ -135,7 +135,7 @@ Owner direction, 2026-12-30. The simpler city menu in the 3D match is accepted f
 - **Reuse the 2D City Hub.** Later UI work should reuse and adapt its layout and suitable components (see "Lower-right CityHubPanel concept" above) instead of starting over.
 - **Connect it to the real 3D match:** the match's server data and allowed actions. Do not import the old 2D game loop.
 - **Natural content:** production, yields and completed buildings.
-- **Only when the mechanic exists in 3D:** citizen management, food and worked tiles.
+- **Citizen management, food and worked tiles** exist in 3D since 2026-12-30, in the simple city menu ([CITIES.md](CITIES.md), "City economy in the 3D match"). It reuses the 2D citizen and yield markers and the **Manage citizens** idea, but with locked tiles and automatic placement of the rest instead of 2D's idle citizens.
 
 ---
 

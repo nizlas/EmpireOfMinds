@@ -26,6 +26,8 @@ from app.domain.hex_coord import DIRECTIONS
 from app.domain.world_map import (
     EDGE_CLIFF,
     EDGE_SMOOTH,
+    GROUND_COVERS,
+    GROUND_OPEN,
     MapIdentity,
     WorldEdge,
     WorldMap,
@@ -322,7 +324,10 @@ def _parse_logical_map(logical_map: dict[str, Any], source: Path) -> dict[str, A
         coord = (q, r)
         if coord in tiles:
             raise InvalidMapContentError(f"Duplicate tile ({q},{r}) in {source}")
-        tiles[coord] = WorldTile(q, r, elevation)
+        ground_cover = tile_entry.get("ground_cover", GROUND_OPEN)
+        if ground_cover not in GROUND_COVERS:
+            raise InvalidMapContentError(f"Unknown {tile_path}.ground_cover in {source}")
+        tiles[coord] = WorldTile(q, r, elevation, ground_cover)
 
     # edge_overrides is reserved: schema v1 requires it to be absent or an
     # empty array (same rule as the Godot loader and the sync tool).

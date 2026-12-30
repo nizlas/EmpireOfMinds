@@ -312,7 +312,10 @@ static func _parse_logical_map(logical_map: Dictionary, source: String) -> Dicti
 				"ok": false,
 				"error": "Duplicate tile (%d,%d) in %s" % [q, r, source],
 			}
-		tiles_dict[coord] = WorldMapScript.WorldTile.new(q, r, elevation)
+		var ground_cover = tile_entry.get("ground_cover", WorldMapScript.GROUND_OPEN)
+		if not WorldMapScript.GROUND_COVERS.has(ground_cover):
+			return {"ok": false, "error": "Unknown %s.ground_cover in %s" % [tile_path, source]}
+		tiles_dict[coord] = WorldMapScript.WorldTile.new(q, r, elevation, ground_cover)
 
 	# edge_overrides is reserved for possible future use. Override behavior is
 	# not implemented: in schema v1 the field must be an empty array (or

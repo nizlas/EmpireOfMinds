@@ -148,6 +148,7 @@ $Script:SliceTests = @{
 	# N8a focused subset (only test_world_ground_overlay builds the terrain — city projection + founding
 	# /selection interaction; existing world interaction state for regressions).
 	"n8a" = @(
+		"res://cloud/tests/test_world_city_economy.gd"
 		"res://presentation/tests/test_world_cities_view.gd"
 		"res://cloud/tests/test_world_ground_overlay.gd"
 		"res://presentation/tests/test_world_map_labels.gd"

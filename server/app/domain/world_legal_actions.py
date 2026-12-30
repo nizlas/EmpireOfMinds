@@ -24,6 +24,9 @@ the world validators — already-active project and clearing an empty project
 are excluded by project_already_set, and Hearth appears only when unlocked and
 not yet built in that city. city_summaries count those legal rows. The actor
 summary also carries research_actions: submit-ready set_current_research rows.
+After the production rows comes one set_city_locked_tiles row per owned tile
+except the centre: the new locked tiles if the player picks that tile. The same
+response carries city_economy, the city's present yields and tiles for display.
 Unknown/unowned city selections keep the legacy selection_error strings.
 
 A finished match serves no actions.
@@ -35,7 +38,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.domain import match_lifecycle, world_actions
+from app.domain import city_economy_rules, match_lifecycle, world_actions
 from app.domain.content import city_project_definitions as cpd
 from app.domain.content import progress_definitions
 from app.domain.hex_coord import DIRECTIONS
@@ -166,6 +169,54 @@ def _set_city_production_actions_for_city(
     return out
 
 
+def _city_economy_payload(
+    snap: dict[str, Any], world_map: WorldMap, city: dict[str, Any]
+) -> dict[str, Any]:
+    """The city's economy as it stands, with one row per workable tile. ``pick``
+    is the submit-ready action for picking that tile."""
+    e = world_actions.economy_of_city(
+        city, world_actions.city_building_ids(snap, city), world_map
+    )
+    locked = [tuple(t) for t in city["locked_tiles"]]
+    tiles = []
+    for t in sorted(tuple(t) for t in city["owned_tiles"] if t != city["position"]):
+        ground = world_map.tile_at(*t).ground_cover
+        tiles.append(
+            {
+                "tile": list(t),
+                "ground_cover": ground,
+                **city_economy_rules.GROUND_YIELDS[ground],
+                "worked": t in e.worked,
+                "locked": t in locked,
+                "pick": {
+                    "schema_version": world_actions.SCHEMA_VERSION,
+                    "action_type": world_actions.SET_CITY_LOCKED_TILES_ACTION_TYPE,
+                    "actor_id": int(city["owner_id"]),
+                    "city_id": int(city["id"]),
+                    "tiles": [
+                        list(x)
+                        for x in city_economy_rules.toggled_lock(e.population, locked, t)
+                    ],
+                },
+            }
+        )
+    return {
+        "city_id": int(city["id"]),
+        "population": e.population,
+        "unemployed": e.unemployed,
+        "food_income": e.food_income,
+        "food_consumption": e.food_consumption,
+        "food_net": e.food_net,
+        "food_stored": int(city["food_stored"]),
+        "growth_threshold": city_economy_rules.growth_threshold(e.population),
+        "production": e.production,
+        "production_center": e.production_center,
+        "production_tiles": e.production_tiles,
+        "production_buildings": e.production_buildings,
+        "tiles": tiles,
+    }
+
+
 def _set_current_research_actions(
     snap: dict[str, Any], actor_id: int
 ) -> list[dict[str, Any]]:
@@ -257,6 +308,7 @@ def compute_world_legal_actions_payload(
                     snap, actor_id, int(selected_city_id)
                 )
             )
+            out["city_economy"] = _city_economy_payload(snap, world_map, city)
 
     if selection_error is not None:
         out["selection_error"] = selection_error

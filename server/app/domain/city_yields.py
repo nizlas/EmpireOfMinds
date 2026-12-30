@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from functools import cmp_to_key
-
 from app.domain.city import WORKED_TILES_MODE_MANUAL, City
+from app.domain.city_economy_rules import worked_tile_rank
 from app.domain.content import building_definitions
 from app.domain.content.building_definitions import BUILDING_ID_PALACE
 from app.domain.hex_coord import HexCoord
@@ -84,23 +83,6 @@ def _raw_yield_nonzero(raw: dict[str, int]) -> bool:
     )
 
 
-def _worked_tile_precedes(hmap: HexMap, a: HexCoord, b: HexCoord) -> bool:
-    ra = raw_terrain_yield(hmap, a)
-    rb = raw_terrain_yield(hmap, b)
-    fa, pa = get_yield(ra, "food"), get_yield(ra, "production")
-    fb, pb = get_yield(rb, "food"), get_yield(rb, "production")
-    sa, sb = fa + pa, fb + pb
-    if sa != sb:
-        return sa > sb
-    if fa != fb:
-        return fa > fb
-    if pa != pb:
-        return pa > pb
-    if a.q != b.q:
-        return a.q < b.q
-    return a.r < b.r
-
-
 def _city_tile_owned(city: City, q: int, r: int) -> bool:
     for h in city.owned_tiles:
         if h.q == q and h.r == r:
@@ -140,20 +122,10 @@ def worked_tiles_for_city(scenario: Scenario, city: City) -> list[HexCoord]:
         if not _raw_yield_nonzero(rw):
             continue
         candidates.append(h)
-    if candidates:
-
-        def _cmp(a: HexCoord, b: HexCoord) -> int:
-            if _worked_tile_precedes(hmap, a, b):
-                return -1
-            if _worked_tile_precedes(hmap, b, a):
-                return 1
-            return 0
-
-        candidates.sort(key=cmp_to_key(_cmp))
-        take = min(lim, len(candidates))
-        for i in range(take):
-            ch = candidates[i]
-            out.append(HexCoord(ch.q, ch.r))
+    candidates.sort(
+        key=lambda h: worked_tile_rank(raw_terrain_yield(hmap, h), (h.q, h.r))
+    )
+    out.extend(HexCoord(h.q, h.r) for h in candidates[:lim])
     return out
 
 

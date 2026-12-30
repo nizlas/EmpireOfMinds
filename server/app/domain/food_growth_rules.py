@@ -1,24 +1,17 @@
-"""Food surplus -> food_stored -> population growth. Parity: food_growth_tick.gd."""
+"""Deprecated 2D adapter: food surplus -> food_stored -> population growth.
+
+The threshold and growth step live in city_economy_rules. This path keeps its own
+policy: 2 food per inhabitant, and a deficit changes nothing.
+"""
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
+from app.domain import city_economy_rules
 from app.domain.city import City
 from app.domain.city_yields import city_total_yield, get_yield
 from app.domain.scenario import Scenario
-
-SCHEMA_VERSION = 1
-EVENT_TYPE_PROGRESS = "food_growth_progress"
-EVENT_TYPE_GREW = "city_grew"
-
-
-def growth_threshold(pop: int) -> int:
-    p = max(1, int(pop))
-    j = p - 1
-    return 15 + j * 8 + int(math.floor(math.pow(float(j), 1.5)))
-
 
 def apply_food_growth_for_player(scenario: Scenario, owner_id: int) -> tuple[Scenario, list[dict[str, Any]]]:
     owned = scenario.cities_owned_by(owner_id)
@@ -40,46 +33,15 @@ def apply_food_growth_for_player(scenario: Scenario, owner_id: int) -> tuple[Sce
         if surplus <= 0:
             continue
 
-        old_pop = int(city.population)
-        old_stored = int(city.food_stored)
-        threshold = growth_threshold(old_pop)
-        new_stored = old_stored + surplus
-        new_pop = old_pop
-        if new_stored >= threshold:
-            new_pop = old_pop + 1
-            new_stored -= threshold
-
-        prog: dict[str, Any] = {
-            "schema_version": SCHEMA_VERSION,
-            "action_type": EVENT_TYPE_PROGRESS,
-            "source": "engine",
-            "result": "accepted",
-            "actor_id": owner_id,
-            "city_id": cid,
-            "food_stored_before": old_stored,
-            "food_stored_after": new_stored,
-            "population_before": old_pop,
-            "population_after": new_pop,
-            "total_food": total_food,
-            "consumption": consumption,
-            "surplus": surplus,
-            "growth_threshold": threshold,
-        }
-        events.append(prog)
-
-        if new_pop > old_pop:
-            grew: dict[str, Any] = {
-                "schema_version": SCHEMA_VERSION,
-                "action_type": EVENT_TYPE_GREW,
-                "source": "engine",
-                "result": "accepted",
-                "actor_id": owner_id,
-                "city_id": cid,
-                "population_before": old_pop,
-                "population_after": new_pop,
-                "food_stored_after": new_stored,
-            }
-            events.append(grew)
+        new_pop, new_stored, city_events = city_economy_rules.advance_food(
+            city_id=cid,
+            owner_id=owner_id,
+            population=int(city.population),
+            food_stored=int(city.food_stored),
+            total_food=int(total_food),
+            consumption=consumption,
+        )
+        events.extend(city_events)
 
         updates[cid] = {"population": new_pop, "food_stored": new_stored}
 

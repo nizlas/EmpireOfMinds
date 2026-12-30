@@ -60,6 +60,11 @@
 #   for `my_actor_id` (never for whoever has the turn). The served
 #   `set_current_research` rows arrive in the summary slot and share its
 #   freshness; the tech view submits the exact served row.
+# - City economy: the selection response of an own city carries `city_economy`,
+#   the server's numbers and tiles. Nothing is worked out here. While
+#   `managing_citizens` is on, picking one of the city's tiles submits that
+#   tile's served `pick` action (lock, unlock or move a lock) instead of the
+#   normal pick; any other pick works as usual and ends the mode.
 extends RefCounted
 
 const ProgressDefinitionsScript = preload("res://domain/content/progress_definitions.gd")
@@ -73,12 +78,9 @@ const PICK_SELECT_UNIT := "select_unit"
 const PICK_SELECT_CITY := "select_city"
 const PICK_SUBMIT_MOVE := "submit_move"
 const PICK_SUBMIT_ATTACK := "submit_attack"
+const PICK_SUBMIT_CITY_TILE := "submit_city_tile"
 
 const NO_SELECTION := -1
-
-# Production per city and turn before buildings; mirrors the server's
-# FLAT_PRODUCTION_PER_CITY and is used for display only.
-const BASE_CITY_PRODUCTION := 1
 
 const CHOOSE_RESEARCH_TEXT := "Choose research"
 const RESEARCH_AVAILABLE := "available"
@@ -119,6 +121,10 @@ var served_found_city_row: Dictionary = {}
 var served_production_rows: Array = []
 var served_move_revision: int = -1
 var served_move_selection: int = NO_SELECTION
+# Last served economy. Kept while a newer one is on its way so the panel does not
+# flicker; its tile actions are used only while the city rows are fresh.
+var _city_economy: Dictionary = {}
+var managing_citizens := false
 var served_city_selection: int = NO_SELECTION
 
 # Served summary legality (end_turn row), bound to revision — independent of
@@ -323,8 +329,7 @@ func apply_snapshot(snap: Dictionary) -> Dictionary:
 				clear_arrival_gate()
 
 	if not is_my_turn():
-		selected_unit_id = NO_SELECTION
-		selected_city_id = NO_SELECTION
+		clear_selection()
 		return {"summary": false, "selection": false}
 	# N8a: a consumed settler (or any vanished/unowned unit) clears unit
 	# selection safely — never retain a stale unit id after founding.
@@ -337,7 +342,7 @@ func apply_snapshot(snap: Dictionary) -> Dictionary:
 	if selected_city_id != NO_SELECTION:
 		var city := city_by_id(selected_city_id)
 		if city.is_empty() or int(city.get("owner_id", -1)) != my_actor_id:
-			selected_city_id = NO_SELECTION
+			clear_selection()
 	if arrival_gate_active():
 		return {"summary": false, "selection": false}
 	var has_selection := (
@@ -457,6 +462,9 @@ func accept_selection_legal_actions(serial: int, response: Dictionary) -> bool:
 				served_found_city_row = (row_variant as Dictionary).duplicate(true)
 			elif action_type == "set_city_production":
 				served_production_rows.append((row_variant as Dictionary).duplicate(true))
+		var economy = response.get("city_economy", null)
+		if typeof(economy) == TYPE_DICTIONARY:
+			_city_economy = (economy as Dictionary).duplicate(true)
 		served_move_revision = revision
 		served_move_selection = _pending_selection_unit
 		served_city_selection = _pending_selection_city
@@ -700,14 +708,20 @@ func classify_pick(pick: Dictionary) -> Dictionary:
 	if str(pick.get("kind", "")) != "tile":
 		return {"kind": PICK_NONE}
 	var tile: Vector2i = pick.get("tile", Vector2i.ZERO)
+	if managing_citizens:
+		var row := city_tile_row(tile)
+		if not row.is_empty():
+			return {"kind": PICK_SUBMIT_CITY_TILE, "action": row["pick"]} if _served_city_rows_fresh() else {"kind": PICK_NONE}
+		if selected_tile() == tile:
+			return {"kind": PICK_NONE}
 	# A marked defender tile is enemy-occupied and can never also be a
 	# served move destination (occupied tiles are never legal moves).
 	var attack := attack_row_for_tile(tile)
 	if not attack.is_empty():
 		return {"kind": PICK_SUBMIT_ATTACK, "action": attack}
-	var row := move_row_for_tile(tile)
-	if not row.is_empty():
-		return {"kind": PICK_SUBMIT_MOVE, "action": row}
+	var move := move_row_for_tile(tile)
+	if not move.is_empty():
+		return {"kind": PICK_SUBMIT_MOVE, "action": move}
 	var own_id := own_unit_id_at(tile)
 	var city_id := city_id_at(tile)
 	if own_id >= 0 and city_id >= 0:
@@ -734,18 +748,21 @@ func classify_pick(pick: Dictionary) -> Dictionary:
 func select_unit(unit_id: int) -> void:
 	selected_unit_id = int(unit_id)
 	selected_city_id = NO_SELECTION
+	managing_citizens = false
 	_clear_served_move_rows()
 
 
 func select_city(city_id: int) -> void:
 	selected_city_id = int(city_id)
 	selected_unit_id = NO_SELECTION
+	managing_citizens = false
 	_clear_served_move_rows()
 
 
 func clear_selection() -> void:
 	selected_unit_id = NO_SELECTION
 	selected_city_id = NO_SELECTION
+	managing_citizens = false
 	_clear_served_move_rows()
 
 
@@ -879,20 +896,49 @@ func selected_city_status_line() -> String:
 	return line
 
 
-# Finished buildings and production per turn of the selected city.
-func selected_city_yield_line() -> String:
+# The server's economy of the selected own city, or {} before it has been served.
+func city_economy() -> Dictionary:
+	if selected_city_id == NO_SELECTION or int(_city_economy.get("city_id", -1)) != selected_city_id:
+		return {}
+	return _city_economy
+
+
+# Served row of one of the selected city's workable tiles, or {}.
+func city_tile_row(tile: Vector2i) -> Dictionary:
+	for row in city_economy().get("tiles", []):
+		if Vector2i(int(row["tile"][0]), int(row["tile"][1])) == tile:
+			return row
+	return {}
+
+
+# Population, food, production and finished buildings of the selected city.
+func selected_city_economy_text() -> String:
 	var city := city_by_id(selected_city_id) if selected_city_id != NO_SELECTION else {}
 	if city.is_empty():
 		return ""
-	var ids := building_ids_of(city)
+	var lines: Array[String] = []
+	var e := city_economy()
+	if not e.is_empty():
+		var net := int(e["food_net"])
+		var stored := int(e["food_stored"])
+		var threshold := int(e["growth_threshold"])
+		lines.append("Population: %d (%d without work)" % [int(e["population"]), int(e["unemployed"])])
+		lines.append("Food per turn: %d - %d eaten = %+d" % [int(e["food_income"]), int(e["food_consumption"]), net])
+		var growth := "no growth"
+		if net > 0:
+			growth = "grows in %d turns" % maxi(1, ceili(float(threshold - stored) / net))
+		elif net < 0:
+			growth = "store shrinking" if stored > 0 else "food shortage"
+		lines.append("Food stored: %d/%d, %s" % [stored, threshold, growth])
+		lines.append("Production per turn: %d (centre %d, tiles %d, buildings %d)" % [
+			int(e["production"]), int(e["production_center"]), int(e["production_tiles"]), int(e["production_buildings"]),
+		])
 	var names: Array[String] = []
-	for building_id in ids:
+	for building_id in building_ids_of(city):
 		if str(building_id) != BuildingDefinitionsScript.BUILDING_ID_PALACE:
 			names.append(BuildingDefinitionsScript.display_name(str(building_id)))
-	return "Production per turn: %d\nBuilt: %s" % [
-		BASE_CITY_PRODUCTION + _building_total(ids, "production"),
-		"none" if names.is_empty() else ", ".join(names),
-	]
+	lines.append("Built: %s" % ("none" if names.is_empty() else ", ".join(names)))
+	return "\n".join(lines)
 
 
 # Minimal turn/status line (current player + own seat identity).

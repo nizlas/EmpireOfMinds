@@ -14,7 +14,6 @@ from fastapi.testclient import TestClient
 from app.domain import world_actions
 from app.domain.content import city_project_definitions as cpd
 from app.domain.state_hash import state_hash
-from app.domain.city_production_rules import FLAT_PRODUCTION_PER_CITY
 from app.storage import file_store
 from test_world_found_city_v3 import _found, _get_legal, _seed_city
 from test_world_map_actions_v3 import (
@@ -51,14 +50,13 @@ def _found_capital(client: TestClient, match_id: str, token: str) -> dict:
 # ----------------------------------------------------------- rules / shape
 
 
-def test_flat_production_constant_is_one() -> None:
-    """N8b establishes the locked flat yield; N8c ticks it — never tile reads."""
-    assert FLAT_PRODUCTION_PER_CITY == 1
-
-
-def test_registry_costs_warrior_and_settler_are_two() -> None:
-    assert cpd.cost("produce_unit:warrior") == 2
-    assert cpd.cost("produce_unit:settler") == 2
+def test_registry_costs() -> None:
+    assert {p: cpd.cost(p) for p in cpd.ids()} == {
+        "produce_unit:warrior": 6,
+        "produce_unit:settler": 6,
+        "build:hearth": 6,
+        "produce_unit:bronze_armed_warrior": 12,
+    }
 
 
 def test_newly_founded_city_starts_with_null_project(client: TestClient) -> None:
@@ -74,6 +72,9 @@ def test_newly_founded_city_starts_with_null_project(client: TestClient) -> None
         "current_project",
         "building_ids",
         "owned_tiles",
+        "population",
+        "food_stored",
+        "locked_tiles",
     }
     assert city["building_ids"] == ["palace"]
 
@@ -104,7 +105,7 @@ def test_set_city_production_success_sets_project_and_event(
     assert snap["cities"][0]["current_project"] == {
         "project_id": "produce_unit:warrior",
         "progress": 0,
-        "cost": 2,
+        "cost": 6,
     }
     assert body["state_hash"] == state_hash(snap)
     assert body["state_hash"] != hash_before
@@ -144,7 +145,7 @@ def test_switch_project_resets_progress(client: TestClient) -> None:
     assert body["snapshot"]["cities"][0]["current_project"] == {
         "project_id": "produce_unit:settler",
         "progress": 0,
-        "cost": 2,
+        "cost": 6,
     }
     assert body["event"]["project_id"] == "produce_unit:settler"
     assert body["event"]["project_progress"] == 0
@@ -166,8 +167,7 @@ def test_clear_project_with_none(client: TestClient) -> None:
     assert body["event"]["project_progress"] is None
 
 
-def test_end_turn_accrues_flat_production_constant(client: TestClient) -> None:
-    """N8b's FLAT_PRODUCTION_PER_CITY is the yield N8c accrues on end_turn."""
+def test_end_turn_accrues_the_citys_production(client: TestClient) -> None:
     match_id, tokens, _ = _start_world_match(client)
     _found_capital(client, match_id, tokens[0])
     assert _post(
@@ -182,8 +182,8 @@ def test_end_turn_accrues_flat_production_constant(client: TestClient) -> None:
     assert r.status_code == 200, r.text
     assert r.json()["accepted"] is True
     city = r.json()["snapshot"]["cities"][0]
-    assert city["current_project"]["progress"] == FLAT_PRODUCTION_PER_CITY
-    assert city["current_project"]["cost"] == 2
+    assert city["current_project"]["progress"] == 1  # centre only
+    assert city["current_project"]["cost"] == 6
 
 
 # ----------------------------------------------------------- rejection order
@@ -262,7 +262,7 @@ def test_validate_set_city_production_rejection_order() -> None:
                 "current_project": {
                     "project_id": "produce_unit:warrior",
                     "progress": 0,
-                    "cost": 2,
+                    "cost": 6,
                 },
             }
         ],
@@ -458,7 +458,7 @@ def test_apply_set_city_production_atomic_helper() -> None:
     assert out["cities"][0]["current_project"] == {
         "project_id": "produce_unit:settler",
         "progress": 0,
-        "cost": 2,
+        "cost": 6,
     }
     # Original snap untouched.
     assert snap["cities"][0]["current_project"] is None

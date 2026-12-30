@@ -2683,3 +2683,25 @@ Decision (project owner):
 - Territory is server-owned and stored in the match. Older matches get it derived, never reset.
 
 Details: CITIES.md, "Territory in the 3D match".
+
+## 2026-12-30 - Mining from the foot of a cliff (direction only)
+
+Decision (project owner), nothing implemented:
+
+- A tile on the lower side of a cliff edge can have a particular mining advantage, by digging horizontally into the mountainside. It is directed towards the higher neighbour, concerns access and extraction only, guarantees no deposit, and does not change passability or territory. Bonus, tech, ownership and several cliff edges are open.
+- Deposits exist from the start; technology and prospecting decide what a player can discover and extract.
+
+Details: MAP_MODEL.md, "Mining from the foot of a cliff".
+
+## 2026-12-30 - First city economy in the 3D match
+
+Decision (project owner), provisional values for playtesting:
+
+- Worked open ground gives 2 food, worked forest 1 food and 1 production, the centre 1 and 1 for free. Each inhabitant eats 1. Growth uses the 2D formula.
+- No population limit: people without a tile give nothing and still eat. A shortage empties the store, and nobody is lost.
+- The player locks inhabitants to tiles; the server places the rest, open ground first.
+- Production costs: Warrior, Settler and Hearth 6, Bronze-Armed Warrior 12. The project registry is shared, so the old 2D loop gets the same costs.
+- Forest is a tile property on the existing map. No parallel map and no compatibility path: matches created before this cannot be opened. Their files are not deleted.
+- Forest is shown with simple firs until real assets exist.
+
+Implementation consequence: `city_economy_rules` owns growth, tile ranking and yields; the old 2D server adapters use the same growth step and ranking. Rules: CITIES.md, "City economy in the 3D match".

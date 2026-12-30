@@ -83,7 +83,7 @@ func _test_raw_hash_from_bytes() -> void:
 	var raw := FileAccess.get_file_as_bytes(path)
 	var hash_value = MapContentLoader.sha256_hex_lower(raw)
 	_check(
-		hash_value == "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6",
+		hash_value == "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326",
 		"raw-byte hash from res copy"
 	)
 

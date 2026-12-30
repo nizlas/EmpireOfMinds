@@ -72,7 +72,7 @@ def test_accepted_warrior_project(client: TestClient) -> None:
     assert cp["project_id"] == "produce_unit:warrior"
     assert cp["project_type"] == "produce_unit"
     assert cp["progress"] == 0
-    assert cp["cost"] == 2
+    assert cp["cost"] == 6
     assert cp["ready"] is False
     nu = len(body["snapshot"]["scenario"]["units"])
     assert nu == 2

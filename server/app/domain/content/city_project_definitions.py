@@ -12,13 +12,14 @@ _ORDERED_IDS: list[str] = [
     "produce_unit:bronze_armed_warrior",
 ]
 
+# Costs: provisional playtest values (owner, 2026-12-30).
 _DEFINITIONS: dict[str, dict[str, Any]] = {
     "produce_unit:warrior": {
         "id": "produce_unit:warrior",
         "display_name": "Train Warrior",
         "project_type": "produce_unit",
         "produces_unit_type": "warrior",
-        "cost": 2,
+        "cost": 6,
         "role": "basic_unit_training",
     },
     "produce_unit:settler": {
@@ -26,7 +27,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "display_name": "Train Settler",
         "project_type": "produce_unit",
         "produces_unit_type": "settler",
-        "cost": 2,
+        "cost": 6,
         "role": "founder_unit_training",
     },
     "build:hearth": {
@@ -34,16 +35,15 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "display_name": "Build Hearth",
         "project_type": "build_building",
         "produces_building_id": "hearth",
-        "cost": 2,
+        "cost": 6,
         "role": "controlled_fire_building",
     },
-    # Cost: provisional MVP value (owner, 2026-12-30).
     "produce_unit:bronze_armed_warrior": {
         "id": "produce_unit:bronze_armed_warrior",
         "display_name": "Train Bronze-Armed Warrior",
         "project_type": "produce_unit",
         "produces_unit_type": "bronze_armed_warrior",
-        "cost": 4,
+        "cost": 12,
         "role": "bronze_alloying_unit_training",
     },
 }

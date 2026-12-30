@@ -27,7 +27,7 @@ GODOT_ROOT = REPO_ROOT / "game" / "content" / "maps"
 SERVER_CONTENT_ROOT = SERVER_ROOT / "content" / "maps"
 
 REFERENCE_REL = "reference/handdrawn_test_map_full_01.json"
-REFERENCE_HASH = "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6"
+REFERENCE_HASH = "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326"
 REFERENCE_MAP_ID = "handdrawn_test_map_full_01"
 
 
