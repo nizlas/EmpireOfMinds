@@ -2912,14 +2912,28 @@ Each contract states:
 
 ### 4. Generated content: when it is made and how it is kept
 
-Owner direction, clarified 2026-12-30. **Nothing here is built or ordered.** Requirements on jobs and saved files: [ASSET_PROVIDER_PIPELINE.md](ASSET_PROVIDER_PIPELINE.md) section 7, "Generation during a match and saved world packages".
+Owner direction, clarified 2026-12-30. The runtime generation and the world package format are **not built**, and this section orders no work and permits no paid calls. Requirements on jobs and saved files: [ASSET_PROVIDER_PIPELINE.md](ASSET_PROVIDER_PIPELINE.md) section 7, "Generation during a match and saved world packages".
 
-**During a match: lazy generation with look-ahead**
+**Two parallel tracks**
+
+1. **The first standard world, built now, step by step.** ONE persistent world with the decided tech tree, content definitions and saved assets. It is used for recurring playtests and completed into the first standard world shipped with the game.
+2. **Lazy generation with look-ahead inside the game, later,** for new generated worlds. The standard world does not wait for it.
+
+Both follow the same principles for versioned world packages, stored outputs, provenance and reuse.
+
+**The first standard world**
+
+- Its assets may be generated with the development tools, separately from running matches, through the whole progression. "Offline" here means outside the game's runtime; the external APIs still need a connection and cost money. Each generation is ordered and approved separately.
+- There is always a working, playable version with the gameplay implemented so far. New assets are brought in under control when they are ready.
+- Saved assets are reused without new generation purchases. Existing models or labelled placeholders cover the remaining gaps.
+- The current Basic Warrior is a temporary figure for testing function, **not** the world's approved final art direction. It is to be replaced later by a rougher warrior closer to the game's expression. This is a planning note, not an order to generate.
+
+**During a match: lazy generation with look-ahead (later track)**
 
 - Generation runs in the background and starts when players approach a tech unlock that needs it, early enough that the result is normally ready when it is needed. Not everything is generated before the match.
 - Priority may use prerequisites, research choices, research progress and the production queue. Exact thresholds are decided later.
 - Only assets needed immediately have to be ready before the match starts.
-- A slow or failed generation never changes a rule and never blocks the match. A unit is unlocked, produced and played as its definition says; until its model exists it is shown with a labelled fallback.
+- A slow or failed generation never changes a rule and never blocks the match. A unit is unlocked, produced and played as its definition says; until its model exists it is shown with a labelled, compatible fallback.
 - One variant per unit type in the scenario, the same for every client in the match, never one per produced unit.
 
 **Between matches: a saved world package**
@@ -2928,16 +2942,25 @@ Owner direction, clarified 2026-12-30. **Nothing here is built or ordered.** Req
 - The package holds the actual outputs and a versioned manifest. A seed, a prompt or a temporary provider link is not enough.
 - Accepted assets and jobs already running are reused, not generated again.
 - Selected packages can be offered as ready-made standard worlds, playable from the start without buying new generation.
-- In a partly generated world, everything already materialized is kept. A complete replay without cost is **not** promised while needed assets are missing.
+- In a partly generated world, everything already materialized is kept. A complete set of generated assets without further cost is **not** promised while some are missing.
+- A missing model or other visual asset never removes or changes a unit, tech or rule. It is shown with a labelled, compatible fallback, and no new paid generation starts silently.
+
+**Decided long-term direction: automatic generation**
+
+- Runtime generation works without a person reviewing each job. It relies on automatic checks, a limited number of retries and the fallback.
+- A backend asset service owns orchestration, provider keys, the job queue, validation, cache and distribution.
+- People review during development and when a generation profile is qualified, not as a mandatory stop for every new unit in every match.
+- Today's manual safety and cost barriers apply unchanged until a replacing policy has been explicitly approved **and** implemented.
 
 **First step:** a manually started Bronze-Armed Warrior generation may serve as an integration test of the chain into the game. It is not the final production architecture, and it needs its own order and spending approval.
 
 **Open questions (owner):**
 
-- Replay of a partly generated world: are missing parts generated when needed, shown with the fallback, or left out?
-- Look-ahead thresholds, and what counts as immediately needed at the start.
-- Who approves and pays for generation that starts by itself, and what replaces the visual review that a person does today.
-- Which component starts and runs the jobs, given that provider tooling is outside the client and the server today.
+- How and when content not yet generated in a partly finished world package is completed. This concerns the assets only; the gameplay is always there.
+- Look-ahead thresholds and scheduling, and what counts as immediately needed at the start.
+- Who approves and pays for automatic generation, and within which budget limits.
+- The criteria for the automatic validation.
+- How the asset service is deployed.
 
 ## Phase 6 — Empire of Minds worldbuilding and identity
 

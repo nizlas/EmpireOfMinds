@@ -2640,12 +2640,16 @@ Implementation consequence: `progress_state.py` and `progress_unlock_resolver.py
 
 ## 2026-12-30 - Generated content: lazy with look-ahead, kept in reusable world packages
 
-Clarification of the intended direction (project owner). Nothing is built or ordered.
+Clarification of the intended direction (project owner). Runtime generation and the package format are not built; this entry orders no work and permits no paid calls.
 
-- Content is generated in the background as players approach the unlocks that need it, not all before the match. Only what is needed immediately must be ready at the start. Delay or failure never changes rules or blocks the match.
+- **Two parallel tracks.** One persistent standard world is built now, step by step, with development tools outside the game's runtime. It stays playable throughout, is used for playtests and becomes the first standard world shipped. Generation inside the game comes later, for new worlds; the standard world does not wait for it. Both use the same package, storage, provenance and reuse principles.
+- **The current Basic Warrior is a temporary test figure**, not approved final art direction. A rougher warrior replaces it later.
+- **Automatic runtime generation without human review of each job is the decided long-term goal.** A backend asset service owns orchestration, provider keys, job queue, validation, cache and distribution. People review during development and when generation profiles are qualified. Today's manual safety and cost barriers stay until a replacing policy is approved and implemented.
+- **A missing visual asset never removes or changes gameplay.** It gets a labelled, compatible fallback, and no paid generation starts silently.
+- In generated worlds, content is generated in the background as players approach the unlocks that need it, not all before the match. Only what is needed immediately must be ready at the start. Delay or failure never changes rules or blocks the match.
 - A player can save a generated world (tech content, unit definitions, assets) and start new matches from it. This is separate from resuming a saved match.
 - Actual outputs and versioned manifests are saved, so accepted assets and running jobs are reused instead of bought again. Selected packages can be offered as standard worlds.
 - One variant per unit type in a scenario, shared by all clients.
-- Open: how missing parts of a partly generated world are handled on replay, the look-ahead thresholds, and approval and budget for automatic starts.
+- Open: how assets not yet generated in a partly finished package are completed, look-ahead thresholds and scheduling, validation criteria, deployment of the service, and who approves and pays within which budget limits.
 
 Details: PHASE_PLAN.md, "Planned - Ancient tech tree", section 4; ASSET_PROVIDER_PIPELINE.md section 7.
