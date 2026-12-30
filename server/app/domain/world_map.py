@@ -12,6 +12,11 @@ from dataclasses import dataclass
 EDGE_SMOOTH = "smooth"
 EDGE_CLIFF = "cliff"
 
+# Vegetation on a tile. Never affects height, edges, movement or combat.
+GROUND_OPEN = "open"
+GROUND_FOREST = "forest"
+GROUND_COVERS = (GROUND_OPEN, GROUND_FOREST)
+
 TileCoord = tuple[int, int]
 
 
@@ -37,6 +42,7 @@ class WorldTile:
     q: int
     r: int
     elevation: int
+    ground_cover: str = GROUND_OPEN
 
     def coord(self) -> TileCoord:
         return (self.q, self.r)

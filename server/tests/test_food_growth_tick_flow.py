@@ -5,16 +5,18 @@ from __future__ import annotations
 import copy
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.domain.city import City, WORKED_TILES_MODE_AUTO
 from app.domain.city_yields import city_total_yield, get_yield
-from app.domain.food_growth_rules import (
+from app.domain.city_economy_rules import (
     EVENT_TYPE_GREW,
     EVENT_TYPE_PROGRESS,
-    apply_food_growth_for_player,
     growth_threshold,
 )
+from app.domain.content import city_project_definitions
+from app.domain.food_growth_rules import apply_food_growth_for_player
 from app.domain.hex_coord import HexCoord
 from app.domain.hex_map import make_tiny_test_map
 from app.domain.scenario import Scenario
@@ -23,6 +25,13 @@ from app.storage import file_store
 
 from tick_test_helpers import inject_p1_city_for_tick_tests
 from match_helpers import create_seated_match, post_match_action
+
+
+@pytest.fixture(autouse=True)
+def _cheap_warrior_and_settler(monkeypatch) -> None:
+    """These flows check the order of the frozen 2D turn loop, not prices."""
+    for pid in ("produce_unit:warrior", "produce_unit:settler"):
+        monkeypatch.setitem(city_project_definitions._DEFINITIONS[pid], "cost", 2)
 
 
 
@@ -288,7 +297,7 @@ def test_city_grew_via_end_turn(client: TestClient) -> None:
 
     from app.domain import snapshot as snap_mod
     from app.domain.city_yields import city_total_yield, get_yield
-    from app.domain.food_growth_rules import growth_threshold
+    from app.domain.city_economy_rules import growth_threshold
 
     sc = snap_mod.scenario_from_snapshot_dict(snap["scenario"])
     city = sc.city_by_id(1)

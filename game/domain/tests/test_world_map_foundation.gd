@@ -9,7 +9,7 @@ const WorldMap = preload("res://domain/world/world_map.gd")
 var _total := 0
 var _any_fail := false
 
-const REFERENCE_HASH := "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6"
+const REFERENCE_HASH := "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326"
 const CLIFF_EDGE_GOLDEN := 78
 const SMOOTH_EDGE_GOLDEN := 374
 const TOTAL_EDGE_GOLDEN := 452

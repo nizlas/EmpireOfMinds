@@ -236,9 +236,9 @@ def test_new_project_state_uses_registry_costs() -> None:
     assert cpr.new_project_state("produce_unit:warrior") == {
         "project_id": "produce_unit:warrior",
         "progress": 0,
-        "cost": 2,
+        "cost": 6,
     }
-    assert cpr.new_project_state("produce_unit:settler")["cost"] == 2
+    assert cpr.new_project_state("produce_unit:settler")["cost"] == 6
 
 
 def test_project_progress_for_event_representation() -> None:
@@ -255,10 +255,6 @@ def test_project_progress_for_event_representation() -> None:
     assert cpr.active_project_id({"project_id": "produce_unit:settler"}) == (
         "produce_unit:settler"
     )
-
-
-def test_flat_production_constant_is_canonical() -> None:
-    assert cpr.FLAT_PRODUCTION_PER_CITY == 1
 
 
 # --------------------------------------- canonical tick/delivery (pure facts)
@@ -435,15 +431,15 @@ def test_delivery_resolver_updates_occupancy_across_ready_cities() -> None:
     assert next_uid == 7
 
 
-def test_n8c_can_tick_and_deliver_from_flat_yields_without_scenario() -> None:
+def test_n8c_can_tick_and_deliver_from_plain_yields_without_scenario() -> None:
     """N8c readiness: the SAME canonical loop runs from snapshot-v3-shaped
-    facts and the flat yield constant — no Scenario, HexMap, snapshot
+    facts and plain yields — no Scenario, HexMap, snapshot
     persistence, or new loop required."""
     cities = [
         _prod_city(1, pos=(0, 0), project=_v3_project(progress=1, cost=2)),
         _prod_city(2, pos=(1, 0), project=_v3_project(cost=2, pid="produce_unit:settler")),
     ]
-    yields = {c.city_id: cpr.FLAT_PRODUCTION_PER_CITY for c in cities}
+    yields = {c.city_id: 1 for c in cities}
     new_projects, tick_events = cpr.tick_production(cities, 0, yields)
     assert new_projects[1]["progress"] == 2 and new_projects[2]["progress"] == 1
     assert len(tick_events) == 2
@@ -809,6 +805,9 @@ def test_world_legal_actions_derive_from_the_same_canonical_rules(monkeypatch) -
         def has_tile_coord(self, _c):
             return False
 
+        def tile_at(self, *c):
+            return WORLD_MAP.tile_at(*c)
+
     snap = _parity_snapshot(with_city_at_origin=True)
     payload = world_legal_actions.compute_world_legal_actions_payload(
         snap, _NoTileMap(), 0, None, 1
@@ -910,7 +909,7 @@ def _imports_of(module_path: Path) -> set[str]:
 
 @pytest.mark.parametrize(
     "module_filename",
-    ["city_founding_rules.py", "city_production_rules.py", "city_territory_rules.py", "research_rules.py"],
+    ["city_economy_rules.py", "city_founding_rules.py", "city_production_rules.py", "city_territory_rules.py", "research_rules.py"],
 )
 def test_canonical_rule_modules_are_pure(module_filename) -> None:
     imports = _imports_of(_DOMAIN_DIR / module_filename)
@@ -947,6 +946,8 @@ def test_world_modules_never_import_deprecated_gameplay(module_filename) -> None
         "actions/found_city.py",
         "actions/set_city_production.py",
         "production_rules.py",
+        "food_growth_rules.py",
+        "city_yields.py",
     ],
 )
 def test_deprecated_adapters_import_the_canonical_rules(module_path) -> None:
@@ -956,6 +957,7 @@ def test_deprecated_adapters_import_the_canonical_rules(module_path) -> None:
     assert any(
         imp.startswith("app.domain.city_founding_rules")
         or imp.startswith("app.domain.city_production_rules")
+        or imp.startswith("app.domain.city_economy_rules")
         for imp in imports
     ), f"{module_path} no longer delegates to the canonical rules"
 

@@ -106,11 +106,15 @@ func _init() -> void:
 	_check(r_sp["accepted"], "start hearth build")
 	var cy_proj = gs.scenario.city_by_id(city_id).current_project as Dictionary
 	_check(str(cy_proj.get("project_id", "")) == SetCityProductionScript.PROJECT_ID_BUILD_HEARTH, "project id")
-	_check(int(cy_proj.get("cost", -1)) == 2, "hearth cost 2")
+	_check(int(cy_proj.get("cost", -1)) == 6, "hearth cost 6")
 
-	_check(gs.try_apply(EndTurnScript.make(0))["accepted"], "end p0 tick")
+	for i in 6:
+		_check(gs.try_apply(EndTurnScript.make(0))["accepted"], "end p0 tick")
+		if bool((gs.scenario.city_by_id(city_id).current_project as Dictionary).get("ready", false)):
+			break
+		_check(gs.try_apply(EndTurnScript.make(1))["accepted"], "end p1, not ready yet")
 	var pp = gs.scenario.city_by_id(city_id).current_project as Dictionary
-	_check(bool(pp.get("ready", false)), "hearth ready after one tick")
+	_check(bool(pp.get("ready", false)), "hearth ready when its cost is reached")
 	_check(gs.try_apply(EndTurnScript.make(1))["accepted"], "end p1 deliver hearth")
 
 	var cy_done = gs.scenario.city_by_id(city_id)

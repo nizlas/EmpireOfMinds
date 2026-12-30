@@ -100,13 +100,15 @@ func _init() -> void:
 	var pr_a = (gs.scenario.city_by_id(city_id).current_project as Dictionary)
 	_check(str(pr_a["project_type"]) == "produce_unit", "project type")
 	_check(str(pr_a["project_id"]) == SetCityProductionScript.PROJECT_ID_PRODUCE_UNIT_SETTLER, "project id")
-	_check(int(pr_a["progress"]) == 0 and int(pr_a["cost"]) == 2 and pr_a.get("ready", false) == false, "initial progress")
+	_check(int(pr_a["progress"]) == 0 and int(pr_a["cost"]) == 6 and pr_a.get("ready", false) == false, "initial progress")
 
 	var et1 = gs.try_apply(EndTurnScript.make(0))
 	_check(et1["accepted"], "end turn P0 first")
 	var pp1 = _last_production_progress_for_city(gs, city_id)
 	_check(pp1 != null, "tick after et1 present")
 	_check(int((pp1 as Dictionary)["progress_after"]) == 3, "center + worked plains-woods neighbor yields +3 production (0 to 3)")
+	_check(gs.try_apply(EndTurnScript.make(1))["accepted"], "end turn P1, project half done")
+	_check(gs.try_apply(EndTurnScript.make(0))["accepted"], "end turn P0 second")
 	_check(
 		bool((gs.scenario.city_by_id(city_id).current_project as Dictionary).get("ready", false)),
 		"project marked ready pending delivery"

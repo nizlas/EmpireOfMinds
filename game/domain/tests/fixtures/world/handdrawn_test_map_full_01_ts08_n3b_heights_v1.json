@@ -3,7 +3,7 @@
   "golden_id": "handdrawn_test_map_full_01_ts08_n3b_heights_v1",
   "purpose": "test-only numerical parity golden for the Godot-native N3b height solver; not a persisted lattice cache, not a runtime terrain source",
   "source_n2_dataset_id": "handdrawn_test_map_full_01_ts08_stage2_reference_v1",
-  "source_n2_content_hash": "4420fe98088ffb8e538b87f5debb8408dc7a16b279da85dcd335a01f166467ce",
+  "source_n2_content_hash": "97ec3e5d6524cbc3a5fc8035a67e5612e022a7c99da6cf8beed4e4cef6d203a2",
   "encoding": "little-endian IEEE-754 float64 solved heights (Godot Y), one per cut-lattice node in N3a node-index order, from N2 nodes.positions_xyz[*][1]",
   "node_count": 74129,
   "binary_byte_size": 593032,

@@ -6,6 +6,11 @@ extends RefCounted
 const EDGE_SMOOTH := "smooth"
 const EDGE_CLIFF := "cliff"
 
+# Vegetation on a tile. Never affects height, edges, movement or combat.
+const GROUND_OPEN := "open"
+const GROUND_FOREST := "forest"
+const GROUND_COVERS := [GROUND_OPEN, GROUND_FOREST]
+
 const HexCoordScript = preload("res://domain/hex_coord.gd")
 const MapIdentityScript = preload("res://domain/world/map_identity.gd")
 
@@ -14,11 +19,13 @@ class WorldTile extends RefCounted:
 	var q: int
 	var r: int
 	var elevation: int
+	var ground_cover: String
 
-	func _init(p_q: int, p_r: int, p_elevation: int) -> void:
+	func _init(p_q: int, p_r: int, p_elevation: int, p_ground_cover := GROUND_OPEN) -> void:
 		q = p_q
 		r = p_r
 		elevation = p_elevation
+		ground_cover = p_ground_cover
 
 	func coord() -> Vector2i:
 		return Vector2i(q, r)

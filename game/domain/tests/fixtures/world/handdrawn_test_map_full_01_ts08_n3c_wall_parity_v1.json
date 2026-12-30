@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "manifest_id": "handdrawn_test_map_full_01_ts08_n3c_wall_parity_v1",
-  "source_map_content_hash": "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6",
+  "source_map_content_hash": "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326",
   "source_n2_dataset_id": "handdrawn_test_map_full_01_ts08_stage2_reference_v1",
-  "source_n2_content_hash": "4420fe98088ffb8e538b87f5debb8408dc7a16b279da85dcd335a01f166467ce",
+  "source_n2_content_hash": "97ec3e5d6524cbc3a5fc8035a67e5612e022a7c99da6cf8beed4e4cef6d203a2",
   "canonical_encoding": {
     "text": "UTF-8 lines terminated by '\\n'; integer fields joined by ';'",
     "digest": "sha256 lowercase hex over concatenated line bytes; all wall faces hashed",

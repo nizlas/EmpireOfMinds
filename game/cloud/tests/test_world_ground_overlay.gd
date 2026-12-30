@@ -11,7 +11,7 @@ extends SceneTree
 const OverlayScript = preload("res://presentation/world/world_ground_overlay.gd")
 const HexWorldProjectionScript = preload("res://domain/world/hex_world_projection.gd")
 const WorldMapScript = preload("res://domain/world/world_map.gd")
-const REFERENCE_HASH := "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6"
+const REFERENCE_HASH := "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326"
 
 # As the server hands them out on the reference map; 1 and 2 touch.
 const CAPITAL := [[1, 1], [2, 1], [2, 0], [1, 0], [0, 1], [0, 2], [1, 2]]

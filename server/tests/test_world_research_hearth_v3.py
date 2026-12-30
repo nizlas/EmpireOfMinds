@@ -97,21 +97,23 @@ def test_full_chain_and_opponent_is_untouched(client: TestClient) -> None:
     assert "build:hearth" in _projects(client, match_id, tokens)
 
     _ok(client, match_id, _set_prod(0, 1, "build:hearth"), tokens)
-    snap = _round(client, match_id, tokens)
-    assert _city(snap)["current_project"]["progress"] == 1
+    for n in range(1, 6):
+        snap = _round(client, match_id, tokens)
+        assert _city(snap)["current_project"]["progress"] == n
     assert _city(snap)["building_ids"] == ["palace"]
     snap = _round(client, match_id, tokens)
     assert _city(snap)["building_ids"] == ["hearth", "palace"]
     assert _city(snap)["current_project"] is None
     assert _event_types(match_id).count("building_completed") == 1
 
-    # One contribution of 2 now completes a Warrior; it stands next own turn.
+    # Three contributions of 2 now complete a Warrior; it stands next own turn.
     units_before = len(snap["units"])
     _ok(client, match_id, _set_prod(0, 1, "produce_unit:warrior"), tokens)
-    snap = _round(client, match_id, tokens)
+    for _ in range(3):
+        snap = _round(client, match_id, tokens)
     assert len(snap["units"]) == units_before + 1
     last = [e for e in file_store.read_events(match_id) if e["action_type"] == "production_progress"][-1]
-    assert (last["progress_before"], last["progress_after"]) == (0, 2)
+    assert (last["progress_before"], last["progress_after"]) == (4, 6)
 
     assert "build:hearth" not in _projects(client, match_id, tokens)
     _assert_reject(
@@ -137,13 +139,13 @@ def test_second_city_gets_the_tech_but_not_the_bonus_or_income(client: TestClien
     snap = _discover(client, match_id, tokens)  # six rounds: two cities give no extra income
     assert _event_types(match_id).count("science_progress") == 6
     _ok(client, match_id, _set_prod(0, 1, "build:hearth"), tokens)
-    for _ in range(2):
+    for _ in range(6):
         snap = _round(client, match_id, tokens)
     _ok(client, match_id, _set_prod(0, 2, "produce_unit:warrior"), tokens)
     snap = _round(client, match_id, tokens)
     assert _city(snap, 2)["current_project"]["progress"] == 1  # no Hearth here
     _ok(client, match_id, _set_prod(0, 2, "build:hearth"), tokens)
-    for _ in range(2):
+    for _ in range(6):
         snap = _round(client, match_id, tokens)
     assert _city(snap, 2)["building_ids"] == ["hearth"]
 

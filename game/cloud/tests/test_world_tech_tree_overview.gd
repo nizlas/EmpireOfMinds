@@ -123,11 +123,11 @@ func _test_research(overview, overlay) -> void:
 	state.apply_snapshot(old)
 	_check(state.research_status_line() == "Choose research" and state.research_income() == 1, "an old match reads as not started, with its capital")
 	state.select_city(1)
-	_check(state.selected_city_yield_line() == "Production per turn: 1\nBuilt: none", "city without Hearth")
+	_check(state.selected_city_economy_text() == "Built: none", "city without Hearth, before the economy is served")
 	var built := _snap(8, 0, "", 6, ["controlled_fire"], "", 0)
 	built["cities"][0]["building_ids"] = ["hearth", "palace"]
 	state.apply_snapshot(built)
-	_check(state.selected_city_yield_line() == "Production per turn: 2\nBuilt: Hearth", "city with Hearth: %s" % state.selected_city_yield_line())
+	_check(state.selected_city_economy_text() == "Built: Hearth", "city with Hearth: %s" % state.selected_city_economy_text())
 
 
 # Only the server's stored result ends the match; each seat reads its own side.

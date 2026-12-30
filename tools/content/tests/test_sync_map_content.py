@@ -36,7 +36,7 @@ SERVER_MANIFEST = SERVER_DEST_ROOT_PATH / "manifest.json"
 FIXTURES = REPO_ROOT / "game/domain/tests/fixtures/world"
 VALID_MINIMAL = FIXTURES / "envelope_valid_minimal.json"
 
-REFERENCE_HASH = "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6"
+REFERENCE_HASH = "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326"
 
 INVALID_FIXTURES = [
     "envelope_invalid_missing_schema.json",
@@ -132,7 +132,7 @@ def test_source_and_dest_bytes_match() -> None:
     dest_raw = DEST_MAP.read_bytes()
     assert source_raw == dest_raw
     assert _sha256(source_raw) == REFERENCE_HASH
-    assert len(source_raw) == 12680
+    assert len(source_raw) == 14550
 
 
 def test_manifest_hash_agreement() -> None:

@@ -288,7 +288,8 @@ def _handle_world_end_turn(match_id: str, snap: dict[str, Any], action: dict[str
         new_snap["turn_state"]["players"][int(new_snap["turn_state"]["current_index"])]
     )
     accepted_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-    # Locked event order: production_progress* → science_* → end_turn →
+    # Locked event order: production_progress* → food_growth_progress* /
+    # city_grew* → science_* → end_turn →
     # building_completed* → unit_produced* → match_finished.
     # Primary response event/index remains the accepted end_turn row.
     base = len(file_store.read_events(match_id))
@@ -400,6 +401,8 @@ def _post_world_action(
         return _handle_world_set_city_production(match_id, snap, action)
     if at == world_actions.SET_CURRENT_RESEARCH_ACTION_TYPE:
         return _handle_world_set_current_research(match_id, snap, action)
+    if at == world_actions.SET_CITY_LOCKED_TILES_ACTION_TYPE:
+        return _handle_world_set_city_locked_tiles(match_id, snap, action)
     if at in world_actions.LEGACY_ONLY_ACTION_TYPES:
         return _reject("unsupported_action_for_match_kind")
     return _reject("unknown_action_type")
@@ -425,6 +428,43 @@ def _handle_world_set_current_research(
         "action_type": world_actions.SET_CURRENT_RESEARCH_ACTION_TYPE,
         "actor_id": int(action["actor_id"]),
         "science_id": str(action["science_id"]),
+        "result": "accepted",
+        "accepted_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
+    file_store.write_snapshot(match_id, new_snap)
+    file_store.append_event(match_id, event)
+    return {
+        "accepted": True,
+        "reason": "",
+        "index": log_index,
+        "revision": int(new_snap["revision"]),
+        "snapshot": new_snap,
+        "state_hash": state_hash(new_snap),
+        "event": event,
+    }
+
+
+def _handle_world_set_city_locked_tiles(
+    match_id: str, snap: dict[str, Any], action: dict[str, Any]
+) -> dict[str, Any]:
+    """Validate fully before any write, fail-closed map resolve, then store the
+    city's locked tiles. Food and production move only on accepted end_turn."""
+    vr = world_actions.validate_set_city_locked_tiles(snap, action)
+    if not vr["ok"]:
+        return _reject(str(vr["reason"]))
+
+    _resolve_world_map_or_500(snap)
+
+    new_snap = world_actions.apply_set_city_locked_tiles(snap, action)
+    log_index = len(file_store.read_events(match_id))
+    event = {
+        "index": log_index,
+        "revision": int(new_snap["revision"]),
+        "schema_version": int(action["schema_version"]),
+        "action_type": world_actions.SET_CITY_LOCKED_TILES_ACTION_TYPE,
+        "actor_id": int(action["actor_id"]),
+        "city_id": int(action["city_id"]),
+        "tiles": action["tiles"],
         "result": "accepted",
         "accepted_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     }

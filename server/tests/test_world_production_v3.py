@@ -13,7 +13,6 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from app.domain import world_actions
-from app.domain.city_production_rules import FLAT_PRODUCTION_PER_CITY
 from app.domain.content import city_project_definitions as cpd
 from app.domain.content import unit_definitions
 from app.domain.hex_coord import DIRECTIONS
@@ -110,14 +109,10 @@ def test_create_snapshot_initializes_next_unit_id(client: TestClient) -> None:
     assert max(int(u["id"]) for u in snap["units"]) == 4
 
 
-def test_flat_yield_constant_unchanged() -> None:
-    assert FLAT_PRODUCTION_PER_CITY == 1
-
-
 # ----------------------------------------------------------- accrual / stop
 
 
-def test_end_turn_accrues_flat_yield_and_stops_when_complete(client: TestClient) -> None:
+def test_end_turn_accrues_and_stops_when_complete(client: TestClient) -> None:
     match_id, tokens, _ = _start_world_match(client)
     _found_capital(client, match_id, tokens[0])
     r = _post(client, match_id, _set_prod(0, 1, "produce_unit:warrior"), tokens[0])
@@ -125,25 +120,26 @@ def test_end_turn_accrues_flat_yield_and_stops_when_complete(client: TestClient)
     assert _city_project(r.json()["snapshot"]) == {
         "project_id": "produce_unit:warrior",
         "progress": 0,
-        "cost": 2,
+        "cost": 6,
     }
 
     r1 = _post(client, match_id, _end_turn(0), tokens[0])
     assert r1.json()["accepted"] is True
-    # After P0 end_turn: tick for P0 then P1 becomes current — project at 1/2.
+    # After P0 end_turn: tick for P0 then P1 becomes current — project at 1/6.
     assert _city_project(r1.json()["snapshot"])["progress"] == 1
 
-    # P1 end_turn: no tick for P0's city; still 1/2; P0 becomes current (not ready).
+    # P1 end_turn: no tick for P0's city; still 1/6; P0 becomes current (not ready).
     r2 = _post(client, match_id, _end_turn(1), tokens[1])
     assert r2.json()["accepted"] is True
     assert _city_project(r2.json()["snapshot"])["progress"] == 1
     assert 5 not in _unit_ids(r2.json()["snapshot"])
 
-    # P0 end_turn: tick to 2/2 (complete). Delivery waits until P0 becomes current again.
+    # P0 end_turn: tick to 6/6 (complete). Delivery waits until P0 becomes current again.
+    _seed_project(match_id, 1, "produce_unit:warrior", 5)
     r3 = _post(client, match_id, _end_turn(0), tokens[0])
     assert r3.json()["accepted"] is True
     proj = _city_project(r3.json()["snapshot"])
-    assert proj == {"project_id": "produce_unit:warrior", "progress": 2, "cost": 2}
+    assert proj == {"project_id": "produce_unit:warrior", "progress": 6, "cost": 6}
     assert 5 not in _unit_ids(r3.json()["snapshot"])
 
     # Completed projects must not accrue further on a later P0 end_turn.
@@ -161,13 +157,13 @@ def test_end_turn_accrues_flat_yield_and_stops_when_complete(client: TestClient)
     assert body["snapshot"]["next_unit_id"] == 6
 
     # Seed a completed project and end P0's turn: progress must stay at cost.
-    _seed_project(match_id, 1, "produce_unit:settler", 2)
+    _seed_project(match_id, 1, "produce_unit:settler", 6)
     r5 = _post(client, match_id, _end_turn(0), tokens[0])
     assert r5.json()["accepted"] is True
     assert _city_project(r5.json()["snapshot"]) == {
         "project_id": "produce_unit:settler",
-        "progress": 2,
-        "cost": 2,
+        "progress": 6,
+        "cost": 6,
     }
 
 
@@ -175,11 +171,10 @@ def test_produced_unit_absent_during_intervening_opponent_turn(client: TestClien
     match_id, tokens, _ = _start_world_match(client)
     _found_capital(client, match_id, tokens[0])
     _post(client, match_id, _set_prod(0, 1, "produce_unit:warrior"), tokens[0])
-    _post(client, match_id, _end_turn(0), tokens[0])  # 1/2
-    _post(client, match_id, _end_turn(1), tokens[1])
-    r = _post(client, match_id, _end_turn(0), tokens[0])  # 2/2, P1 current
+    _seed_project(match_id, 1, "produce_unit:warrior", 5)
+    r = _post(client, match_id, _end_turn(0), tokens[0])  # 6/6, P1 current
     snap = r.json()["snapshot"]
-    assert _city_project(snap)["progress"] == 2
+    assert _city_project(snap)["progress"] == 6
     assert 5 not in _unit_ids(snap)
     # Opponent cannot see/act with a unit that does not exist yet.
     assert all(int(u["owner_id"]) != 0 or int(u["id"]) in (2,) for u in snap["units"])
@@ -191,7 +186,7 @@ def test_produced_unit_absent_during_intervening_opponent_turn(client: TestClien
 def test_delivery_prefers_unoccupied_city_tile(client: TestClient) -> None:
     match_id, tokens, _ = _start_world_match(client)
     _found_capital(client, match_id, tokens[0])
-    _seed_project(match_id, 1, "produce_unit:warrior", 2)
+    _seed_project(match_id, 1, "produce_unit:warrior", 6)
     # City tile (1,1) free (settler consumed); warrior remains at (2,1).
     r = _post(client, match_id, _end_turn(0), tokens[0])  # tick no-op (complete); P1
     r = _post(client, match_id, _end_turn(1), tokens[1])  # deliver for P0
@@ -204,7 +199,7 @@ def test_delivery_prefers_unoccupied_city_tile(client: TestClient) -> None:
 def test_delivery_falls_back_to_first_smooth_neighbor(client: TestClient) -> None:
     match_id, tokens, _ = _start_world_match(client)
     _found_capital(client, match_id, tokens[0])
-    _seed_project(match_id, 1, "produce_unit:settler", 2)
+    _seed_project(match_id, 1, "produce_unit:settler", 6)
     # Occupy city tile with the remaining warrior moved onto (1,1).
     snap = file_store.read_snapshot(match_id)
     assert snap is not None
@@ -240,8 +235,8 @@ def test_occupancy_updates_across_multiple_ready_cities(client: TestClient) -> N
         },
         next_city_id=3,
     )
-    _seed_project(match_id, 1, "produce_unit:warrior", 2)
-    _seed_project(match_id, 2, "produce_unit:warrior", 2)
+    _seed_project(match_id, 1, "produce_unit:warrior", 6)
+    _seed_project(match_id, 2, "produce_unit:warrior", 6)
     # Occupy both city tiles so each must take a neighbor; first city claims
     # (2,1) (first DIRECTIONS of (1,1) after city occupied — wait city occupied).
     snap = file_store.read_snapshot(match_id)
@@ -270,7 +265,7 @@ def test_occupancy_updates_across_multiple_ready_cities(client: TestClient) -> N
 def test_deferred_delivery_retains_project_and_retries(client: TestClient) -> None:
     match_id, tokens, _ = _start_world_match(client)
     _found_capital(client, match_id, tokens[0])
-    _seed_project(match_id, 1, "produce_unit:warrior", 2)
+    _seed_project(match_id, 1, "produce_unit:warrior", 6)
     city = (1, 1)
     neighbors = [(city[0] + dq, city[1] + dr) for dq, dr in DIRECTIONS]
     # Occupy city + all six smooth neighbors.
@@ -293,8 +288,8 @@ def test_deferred_delivery_retains_project_and_retries(client: TestClient) -> No
     assert body["accepted"] is True
     assert _city_project(body["snapshot"]) == {
         "project_id": "produce_unit:warrior",
-        "progress": 2,
-        "cost": 2,
+        "progress": 6,
+        "cost": 6,
     }
     assert body["snapshot"]["next_unit_id"] == next_before
     assert next_before not in _unit_ids(body["snapshot"])
@@ -328,13 +323,13 @@ def test_event_order_and_primary_response_is_end_turn(client: TestClient) -> Non
     assert body["index"] == body["event"]["index"]
     events = file_store.read_events(match_id)[before:]
     types = [e["action_type"] for e in events]
-    assert types == ["production_progress", "end_turn"]
+    assert types == ["production_progress", "food_growth_progress", "end_turn"]
     assert events[0]["progress_before"] == 0 and events[0]["progress_after"] == 1
-    assert events[1]["index"] == body["index"]
+    assert events[2]["index"] == body["index"]
 
     # Complete and deliver: progress* → end_turn → unit_produced*.
     _post(client, match_id, _end_turn(1), tokens[1])
-    before = len(file_store.read_events(match_id))
+    _seed_project(match_id, 1, "produce_unit:warrior", 5)
     r = _post(client, match_id, _end_turn(0), tokens[0])  # tick to complete
     _post(client, match_id, _end_turn(1), tokens[1])  # deliver
     # Inspect the delivery end_turn (P1's).
@@ -385,6 +380,7 @@ def test_two_seat_produce_spawn_act_round(client: TestClient) -> None:
     # Accrue across the intervening opponent turn, then deliver.
     assert _post(client, match_id, _end_turn(0), tokens[0]).json()["accepted"]
     assert _post(client, match_id, _end_turn(1), tokens[1]).json()["accepted"]
+    _seed_project(match_id, 1, "produce_unit:warrior", 5)
     assert _post(client, match_id, _end_turn(0), tokens[0]).json()["accepted"]
     body = _post(client, match_id, _end_turn(1), tokens[1]).json()
     assert body["accepted"] is True

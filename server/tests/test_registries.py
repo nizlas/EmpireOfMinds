@@ -38,7 +38,7 @@ def test_unit_definitions_ids_and_rows() -> None:
 def test_city_project_definitions() -> None:
     assert "produce_unit:warrior" in city_project_definitions.ids()
     assert "produce_unit:settler" in city_project_definitions.ids()
-    assert city_project_definitions.cost("produce_unit:warrior") == 2
+    assert city_project_definitions.cost("produce_unit:warrior") == 6
     assert city_project_definitions.produces_unit_type("produce_unit:warrior") == "warrior"
 
 

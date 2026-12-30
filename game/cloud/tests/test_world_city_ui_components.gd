@@ -81,7 +81,7 @@ func _run() -> void:
 func _panel_buttons(panel: Node) -> Array:
 	var out: Array = []
 	for child in panel.get_children():
-		if child is Button:
+		if child is Button and child.name != "ManageCitizensButton":
 			out.append(child)
 	return out
 

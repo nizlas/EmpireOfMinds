@@ -29,6 +29,7 @@ SCHEMA_VERSION_V1 = 1
 VALID_ORIGINS = {"reference", "authored", "generated"}
 SUPPORTED_ORIENTATION = "pointy_top_custom_axes"
 EDGE_RULE_DEFAULT = "smooth"
+GROUND_COVERS = {"open", "forest"}  # optional per tile; missing = open
 SOURCE_ROOT = Path("content") / "maps"
 DEST_ROOT = Path("game") / "content" / "maps"
 SERVER_DEST_ROOT = Path("server") / "content" / "maps"
@@ -142,6 +143,8 @@ def _validate_tiles_strict(logical_map: dict[str, Any], source: Path) -> dict[tu
         q = _require_json_int(tile["q"], f"{field_prefix}.q")
         r = _require_json_int(tile["r"], f"{field_prefix}.r")
         elevation = _require_json_int(tile["elevation"], f"{field_prefix}.elevation")
+        if tile.get("ground_cover", "open") not in GROUND_COVERS:
+            raise MapContentValidationError(f"Unknown {field_prefix}.ground_cover in {source}")
         coord = (q, r)
         if coord in tiles:
             raise MapContentValidationError(f"Duplicate tile {coord} in {source}")

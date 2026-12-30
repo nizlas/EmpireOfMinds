@@ -26,7 +26,7 @@ from app.storage import file_store
 from match_helpers import SEAT_TOKEN_HEADER, _auto_start_via_staging_api
 
 REFERENCE_MAP_ID = "handdrawn_test_map_full_01"
-REFERENCE_HASH = "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6"
+REFERENCE_HASH = "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326"
 
 SNAPSHOT_V3_KEYS = {
     "match_id",

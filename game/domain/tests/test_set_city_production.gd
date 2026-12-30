@@ -221,7 +221,7 @@ func _init() -> void:
 		pr["project_id"] == SetCityProductionScript.PROJECT_ID_PRODUCE_UNIT_WARRIOR,
 		"project_id warrior"
 	)
-	_check(pr["progress"] == 0 and pr["cost"] == 2 and pr["ready"] == false, "produce shape")
+	_check(pr["progress"] == 0 and pr["cost"] == 6 and pr["ready"] == false, "produce shape")
 	_check(new_sc.city_by_id(6) == sc.city_by_id(6), "other city same ref")
 	_check(new_sc.peek_next_unit_id() == before_nu and new_sc.peek_next_city_id() == before_nc, "peek preserved")
 	_check(new_sc.units().size() == nu_before, "unit count")

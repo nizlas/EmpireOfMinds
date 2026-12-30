@@ -44,19 +44,23 @@ the standard action/unit checks, the founding tile must have no city and
 belong to no city's territory; there are no water/elevation/minimum-distance
 reasons on schema v1. A player's first city gets the palace, the source of
 research income. The city row stores its start territory as owned_tiles
-(city_territory_rules over the WorldMap's smooth edges). No population.
+(city_territory_rules over the WorldMap's smooth edges) and starts with one
+inhabitant, no stored food and no locked tiles.
 
 set_city_production (legacy wire parity: schema_version 2, actor_id,
 city_id, project_id ∈ produce_unit:warrior | produce_unit:settler |
 build:hearth | produce_unit:bronze_armed_warrior | none): sets or clears city
-current_project. Costs come from CityProjectDefinitions (2 each, Bronze-Armed
-Warrior 4). Warrior and Settler are unlocked from the start; Hearth needs its owner's Controlled Fire, once per city;
+current_project. Costs come from CityProjectDefinitions (6 each, Bronze-Armed
+Warrior 12). Warrior and Settler are unlocked from the start; Hearth needs its owner's Controlled Fire, once per city;
 Bronze-Armed Warrior needs Bronze Alloying. Progress resets to 0
 on set/switch; none clears. Selecting the already-active project or
 clearing an already-empty project rejects project_already_set with no
-mutation. Flat production yield (1 per city on owner end_turn, +1 with a
-finished Hearth) lives in city_production_rules. N8c feeds that SAME tick/delivery loop from world
-end_turn (flat yields + WorldMap spawn placement / defer) — never a copy.
+mutation. World end_turn feeds the shared tick/delivery loop with the city's
+production from city_economy_rules (centre + worked tiles + buildings).
+
+set_city_locked_tiles (schema_version 1, actor_id, city_id, tiles): replaces the
+tiles the player has locked inhabitants to. The rest are placed automatically by
+city_economy_rules. Which tiles are worked is derived from the state, not stored.
 
 set_current_research (schema_version 1, actor_id, science_id): chooses the
 actor's research; all of the tech's prerequisites must be completed. On the owner's
@@ -71,6 +75,7 @@ canonical WorldMap between them (world_match.resolve_world_map_for_snapshot):
   found_city:           envelope/unit/tile checks  ->  map resolve  ->  apply
   set_city_production:  envelope/city/project      ->  map resolve  ->  apply
   set_current_research: envelope/player/science    ->  map resolve  ->  apply
+  set_city_locked_tiles: envelope/city/tiles       ->  map resolve  ->  apply
   end_turn:             envelope/current-player    ->  map resolve  ->  apply
 
 Locked first-failure reject order (docs/CLOUD_API_V0.md):
@@ -99,6 +104,10 @@ Locked first-failure reject order (docs/CLOUD_API_V0.md):
     -> malformed_action -> not_current_player -> unknown_science
     -> already_completed
     -> prerequisites_not_met -> research_already_set
+  set_city_locked_tiles: wrong_action_type -> unsupported_schema_version
+    -> malformed_action -> not_current_player -> unknown_city
+    -> city_not_owned_by_player -> duplicate_tile -> tile_is_center
+    -> tile_not_owned -> too_many_tiles -> assignment_unchanged
   end_turn: wrong_action_type -> unsupported_schema_version -> malformed_action
     -> not_current_player
 """
@@ -108,6 +117,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.domain import (
+    city_economy_rules,
     city_founding_rules,
     city_production_rules,
     city_territory_rules,
@@ -130,6 +140,7 @@ ATTACK_UNIT_ACTION_TYPE = "attack_unit"
 FOUND_CITY_ACTION_TYPE = "found_city"
 SET_CITY_PRODUCTION_ACTION_TYPE = "set_city_production"
 SET_CURRENT_RESEARCH_ACTION_TYPE = "set_current_research"
+SET_CITY_LOCKED_TILES_ACTION_TYPE = "set_city_locked_tiles"
 WARRIOR_TYPE = "warrior"
 
 # Empty after N8b: every previously deferred legacy action type that the world
@@ -265,6 +276,20 @@ def with_territory(snap: dict[str, Any], world_map: WorldMap) -> dict[str, Any]:
             for c in cities
         ],
     }
+
+
+def economy_of_city(
+    city: dict[str, Any], building_ids: list[str], world_map: WorldMap
+) -> city_economy_rules.CityEconomy:
+    """Snapshot-v3 and WorldMap facts for the canonical economy rule."""
+    return city_economy_rules.city_economy(
+        population=int(city["population"]),
+        center=_tile(city["position"]),
+        owned_tiles=[_tile(t) for t in city["owned_tiles"]],
+        locked_tiles=[_tile(t) for t in city["locked_tiles"]],
+        building_ids=building_ids,
+        ground_at=lambda t: world_map.tile_at(*t).ground_cover,
+    )
 
 
 def _founder_facts(
@@ -588,6 +613,9 @@ def apply_found_city(
                 {_tile(o) for c in snap["cities"] for o in c["owned_tiles"]},
             )
         ],
+        "population": city_economy_rules.STARTING_POPULATION,
+        "food_stored": 0,
+        "locked_tiles": [],
     }
     new_cities = [dict(c) for c in snap.get("cities", [])]
     new_cities.append(new_city)
@@ -692,6 +720,51 @@ def project_progress_for_event(city: dict[str, Any]) -> int | None:
     return city_production_rules.project_progress_for_event(
         city.get("current_project", None)
     )
+
+
+def validate_set_city_locked_tiles(
+    snap: dict[str, Any], action: dict[str, Any]
+) -> dict[str, Any]:
+    if action.get("action_type") != SET_CITY_LOCKED_TILES_ACTION_TYPE:
+        return _fail("wrong_action_type")
+    schema = action.get("schema_version")
+    if not _is_exact_int(schema) or schema != SCHEMA_VERSION:
+        return _fail("unsupported_schema_version")
+    tiles = action.get("tiles")
+    if (
+        not _is_exact_int(action.get("actor_id"))
+        or not _is_exact_int(action.get("city_id"))
+        or not isinstance(tiles, list)
+        or not all(_is_coord_pair(t) for t in tiles)
+    ):
+        return _fail("malformed_action")
+    city = city_by_id(snap, action["city_id"])
+    return city_economy_rules.validate_locked_tiles(
+        actor_id=action["actor_id"],
+        current_player_id=_current_player_id(snap),
+        city_owner_id=None if city is None else int(city["owner_id"]),
+        population=0 if city is None else int(city["population"]),
+        center=(0, 0) if city is None else _tile(city["position"]),
+        owned_tiles=[] if city is None else [_tile(t) for t in city["owned_tiles"]],
+        current=[] if city is None else [_tile(t) for t in city["locked_tiles"]],
+        requested=[_tile(t) for t in tiles],
+    )
+
+
+def apply_set_city_locked_tiles(
+    snap: dict[str, Any], action: dict[str, Any]
+) -> dict[str, Any]:
+    """Only after validate_set_city_locked_tiles returned ok."""
+    return {
+        **snap,
+        "revision": int(snap["revision"]) + 1,
+        "cities": [
+            {**c, "locked_tiles": [list(t) for t in action["tiles"]]}
+            if int(c["id"]) == action["city_id"]
+            else c
+            for c in snap["cities"]
+        ],
+    }
 
 
 def validate_set_current_research(
@@ -808,8 +881,9 @@ def apply_end_turn(
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
     """N8c locked end_turn apply (legacy-equivalent timing):
 
-    (1) production tick for the ending player's eligible cities via the
-        canonical loop + flat_production_yield, then one research tick;
+    (1) for each of the ending player's cities, what it yields is worked out
+        ONCE from the state before this end_turn; then the production tick,
+        then food (store and growth), then one research tick;
     (2) turn advance + N7g.1 has_attacked reset for ALL units;
     (3) delivery for the player who has just become current: buildings, then
         units with WorldMap spawn placement / defer through the SAME canonical
@@ -818,11 +892,12 @@ def apply_end_turn(
     Timing: a tech completed here is usable from its owner's next turn. A
     building completed by this tick stands when its owner is current again, so
     its bonus counts from that turn's end_turn, never for the tick that
-    finished it.
+    finished it. A new inhabitant works, and eats, first at its owner's next
+    end_turn.
 
     Completing the victory tech stores the match result in this same snapshot.
 
-    Returns (new_snap, unstamped production_progress + science events,
+    Returns (new_snap, unstamped production_progress + food + science events,
     unstamped building_completed + unit_produced + match_finished events). The API stamps events and keeps the POST primary
     event/index on the accepted end_turn row. No movement refresh (there
     are no movement points on the world path).
@@ -832,13 +907,13 @@ def apply_end_turn(
         {**c, "building_ids": city_building_ids(snap, c)} for c in snap.get("cities", [])
     ]
     city_facts = _producing_city_facts(city_rows)
-    yields = {
-        int(c["id"]): city_production_rules.flat_production_yield(c["building_ids"])
+    economies = {
+        int(c["id"]): economy_of_city(c, c["building_ids"], world_map)
         for c in city_rows
         if int(c["owner_id"]) == ending_player
     }
     new_project_by_id, tick_events = city_production_rules.tick_production(
-        city_facts, ending_player, yields
+        city_facts, ending_player, {cid: e.production for cid, e in economies.items()}
     )
     if new_project_by_id:
         updated: list[dict[str, Any]] = []
@@ -849,6 +924,22 @@ def apply_end_turn(
             else:
                 updated.append(row)
         city_rows = updated
+
+    food_events: list[dict[str, Any]] = []
+    for i, row in enumerate(city_rows):
+        economy = economies.get(int(row["id"]))
+        if economy is None:
+            continue
+        population, food_stored, events = city_economy_rules.advance_food(
+            city_id=int(row["id"]),
+            owner_id=ending_player,
+            population=economy.population,
+            food_stored=int(row["food_stored"]),
+            total_food=economy.food_income,
+            consumption=economy.food_consumption,
+        )
+        city_rows[i] = {**row, "population": population, "food_stored": food_stored}
+        food_events.extend(events)
 
     progress, science_events = _apply_research_tick(snap, ending_player)
 
@@ -945,4 +1036,4 @@ def apply_end_turn(
             new_snap, ending_player, progress_definitions.VICTORY_SCIENCE_ID
         )
         after_events.append(finished_event)
-    return new_snap, [*tick_events, *science_events], after_events
+    return new_snap, [*tick_events, *food_events, *science_events], after_events

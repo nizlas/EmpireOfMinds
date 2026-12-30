@@ -3,8 +3,7 @@
 Map-neutral pure module: the production-selection decision sequence, the
 canonical project-state semantics, the production tick/completion decisions,
 delivery eligibility (project clearing, unit-id allocation, engine-event
-construction), the event progress representation, and the flat production
-yield constant are independent of presentation, transport, snapshot format,
+construction), and the event progress representation are independent of presentation, transport, snapshot format,
 and map rendering. This module never imports Scenario, HexMap, WorldMap,
 snapshot, storage, or API code — callers pass plain facts and materialize the
 returned project/spawn semantics into their own storage. The only allowed
@@ -15,7 +14,7 @@ State-specific callers are fact adapters, never separate algorithms:
 
 - the active WorldMap path (world_actions.py) passes the player's unlocks as
   its policy (Warrior and Settler are unlocked from the start) and N8c ticks
-  with flat_production_yield plus a spawn-position resolver that may
+  with the city economy's production plus a spawn-position resolver that may
   defer a ready city (no id allocation / clear / unit_produced) until a
   legal unit-unoccupied tile exists;
 - the deprecated Scenario/HexMap adapter (actions/set_city_production.py,
@@ -50,13 +49,9 @@ complete build_building project is delivered at the same moment, before the
 units, by deliver_completed_buildings. Event
 stamping (index/revision/accepted_at) stays in the caller's authority layer.
 
-Flat yields v2 (locked 2026-08-06, docs/PHASE_PLAN.md N8b): production is a
-constant FLAT_PRODUCTION_PER_CITY per city, plus the production of the city's
-finished buildings, on each accepted owner end_turn
-on the WorldMap path (explicitly a balance placeholder, not final balance).
-The deprecated Scenario path's worked-tile yield math (city_yields.py) is a
-different, frozen yield POLICY feeding the same tick loop — never a second
-loop.
+Production per turn is always the caller's input: city_economy_rules on the
+WorldMap path (centre + worked tiles + finished buildings), the frozen worked-tile
+math in city_yields.py on the deprecated Scenario path. Never a second loop.
 """
 
 from __future__ import annotations
@@ -65,22 +60,11 @@ import copy
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Sequence
 
-from app.domain.content import building_definitions
 from app.domain.content import city_project_definitions as cpd
 
 PROJECT_TYPE_PRODUCE_UNIT = "produce_unit"
 PROJECT_TYPE_BUILD_BUILDING = "build_building"
 ENGINE_EVENT_SCHEMA_VERSION = 1
-
-# Flat production yield applied per city on each accepted owner end_turn (N8c).
-FLAT_PRODUCTION_PER_CITY: int = 1
-
-
-def flat_production_yield(building_ids: Sequence[str]) -> int:
-    """Production per owner end_turn on the flat-yield (WorldMap) path."""
-    return FLAT_PRODUCTION_PER_CITY + building_definitions.total_yield(
-        tuple(building_ids), "production"
-    )
 
 
 @dataclass(frozen=True)

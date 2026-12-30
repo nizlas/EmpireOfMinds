@@ -95,7 +95,7 @@ def _happy_path_runner() -> FakeRunner:
 
 def test_pinned_expectations_match_deploy_doc() -> None:
     assert REFERENCE_HASH == (
-        "16cc82c3392c66f1e47273e7da94cf8a804ae9885a051fc81c4b0a9a4261d8c6"
+        "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326"
     )
     assert (EXPECTED_TILE_COUNT, EXPECTED_EDGE_COUNT, EXPECTED_CLIFF_EDGE_COUNT) == (
         168,
