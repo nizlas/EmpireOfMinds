@@ -16,6 +16,9 @@ SEAT_TOKEN_PREFIX = "st_"
 HOST_TOKEN_PREFIX = "ht_"
 STATUS_STAGING = "staging"
 STATUS_ONGOING = "ongoing"
+# Never stored in meta: derived from the result in the snapshot, its one source.
+STATUS_FINISHED = "finished"
+MATCH_RESULT_KEY = "match_result"
 
 
 def _new_seat_token() -> str:
@@ -112,6 +115,13 @@ def match_status(meta: dict[str, Any]) -> str:
     if isinstance(st, str) and st.strip():
         return st.strip()
     return STATUS_ONGOING
+
+
+def current_status(meta: dict[str, Any], snap: dict[str, Any]) -> str:
+    """The match's status including a stored result."""
+    if isinstance(snap.get(MATCH_RESULT_KEY), dict):
+        return STATUS_FINISHED
+    return match_status(meta)
 
 
 def seat_actor_ids(meta: dict[str, Any]) -> list[int]:
@@ -264,7 +274,7 @@ def lobby_summary(match_id: str, meta: dict[str, Any], snap: dict[str, Any]) -> 
     summary: dict[str, Any] = {
         "match_id": match_id,
         "display_name": display_name_from_meta(meta, match_id),
-        "status": match_status(meta),
+        "status": current_status(meta, snap),
         "scenario_id": str(meta.get("scenario_id", snap.get("scenario_id", ""))),
         "created_at": meta.get("created_at", ""),
         "player_count": len(seat_rows),

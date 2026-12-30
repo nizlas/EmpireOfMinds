@@ -37,9 +37,8 @@ def test_chain_needs_its_order_and_delivers_the_unit(client: TestClient) -> None
         assert science_id not in _progress(snap, 0)["completed_progress_ids"]
         snap = _round(client, match_id, tokens)
         assert science_id in _progress(snap, 0)["completed_progress_ids"]
-        assert _choices(client, match_id, tokens) == ["controlled_fire"] + (
-            [opened[science_id]] if science_id in opened else []
-        )
+        if science_id in opened:
+            assert opened[science_id] in _choices(client, match_id, tokens)
 
     # Warrior and Settler stay available, no Armory is needed, and the
     # opponent has unlocked nothing.

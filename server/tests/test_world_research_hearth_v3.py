@@ -158,8 +158,7 @@ def test_rejections_write_nothing(client: TestClient) -> None:
         (_research(1), tokens[1], "not_current_player"),
         (_research(0), tokens[1], "seat_not_allowed"),
         (_research(0, "dragon_lore"), tokens[0], "unknown_science"),
-        (_research(0, "oral_surveying"), tokens[0], "research_not_available_yet"),
-        (_research(0, "pottery_craft"), tokens[0], "research_not_available_yet"),
+        (_research(0, "pottery_craft"), tokens[0], "prerequisites_not_met"),
     ]:
         _assert_reject(_post(client, match_id, action, token), reason)
         assert file_store.read_snapshot(match_id) == before
@@ -172,7 +171,8 @@ def test_reads_never_advance_and_both_seats_see_the_same(client: TestClient) -> 
     match_id, tokens, _ = _start_world_match(client)
     _found_capital(client, match_id, tokens[0])
     summary = _get_legal(client, match_id, 0, token=tokens[0]).json()
-    assert summary["research_actions"] == [_research(0), _research(0, "stone_tools")]
+    starts = ["foraging_systems", "stone_tools", "controlled_fire", "oral_surveying"]
+    assert summary["research_actions"] == [_research(0, s) for s in starts]
     _ok(client, match_id, _research(0), tokens)
     snap = _round(client, match_id, tokens)
     for _ in range(3):  # polling / reconnect
@@ -180,7 +180,9 @@ def test_reads_never_advance_and_both_seats_see_the_same(client: TestClient) -> 
         for actor in (0, 1):
             _get_legal(client, match_id, actor, token=tokens[actor])
     assert file_store.read_snapshot(match_id) == snap
-    assert _get_legal(client, match_id, 0, token=tokens[0]).json()["research_actions"] == [_research(0, "stone_tools")]
+    assert _get_legal(client, match_id, 0, token=tokens[0]).json()["research_actions"] == [
+        _research(0, s) for s in starts if s != "controlled_fire"
+    ]
 
 
 def test_match_saved_before_research_keeps_working(client: TestClient) -> None:

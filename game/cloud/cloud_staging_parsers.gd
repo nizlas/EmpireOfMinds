@@ -7,6 +7,7 @@ const CloudCredentialStoreScript = preload("res://cloud/cloud_credential_store.g
 const EXPECTED_SLOT_COUNT: int = 2
 const STATUS_STAGING: String = CloudCredentialStoreScript.STATUS_STAGING
 const STATUS_ONGOING: String = "ongoing"
+const STATUS_FINISHED: String = CloudCredentialStoreScript.STATUS_FINISHED
 const DROPDOWN_PLACEHOLDER_LABEL: String = "Choose civilization…"
 const DROPDOWN_PLACEHOLDER_INDEX: int = 0
 
@@ -513,6 +514,8 @@ static func build_staging_view(lobby_row: Dictionary, local_actor_id: int) -> Di
 
 static func saved_resume_button_label(server_status: String, has_seat_token: bool) -> String:
 	var st: String = str(server_status).strip_edges()
+	if st == STATUS_FINISHED and has_seat_token:
+		return "View finished match"
 	if st == STATUS_ONGOING and has_seat_token:
 		return "Resume match"
 	if st == STATUS_STAGING:
@@ -580,8 +583,13 @@ static func open_staging_row_text(lobby_row: Dictionary) -> String:
 	return "Join %s" % title
 
 
+# A finished match still opens, for inspection.
 static func can_enter_gameplay_from_staging(has_seat_token: bool, status: String) -> bool:
-	return has_seat_token and str(status).strip_edges() == STATUS_ONGOING
+	return has_seat_token and has_started(status)
+
+
+static func has_started(status: String) -> bool:
+	return str(status).strip_edges() in [STATUS_ONGOING, STATUS_FINISHED]
 
 
 static func host_only_needs_claim(has_host_token: bool, has_seat_token: bool, status: String) -> bool:

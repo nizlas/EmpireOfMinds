@@ -26,6 +26,8 @@ not yet built in that city. city_summaries count those legal rows. The actor
 summary also carries research_actions: submit-ready set_current_research rows.
 Unknown/unowned city selections keep the legacy selection_error strings.
 
+A finished match serves no actions.
+
 Strictly read-only: no snapshot, revision, hash, or event changes.
 """
 
@@ -33,8 +35,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.domain import world_actions
+from app.domain import match_lifecycle, world_actions
 from app.domain.content import city_project_definitions as cpd
+from app.domain.content import progress_definitions
 from app.domain.hex_coord import DIRECTIONS
 from app.domain.world_map import WorldMap
 
@@ -167,7 +170,7 @@ def _set_current_research_actions(
     snap: dict[str, Any], actor_id: int
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
-    for science_id in world_actions.RESEARCHABLE_IDS:
+    for science_id in progress_definitions.ids():
         act = {
             "schema_version": world_actions.SCHEMA_VERSION,
             "action_type": world_actions.SET_CURRENT_RESEARCH_ACTION_TYPE,
@@ -224,7 +227,7 @@ def compute_world_legal_actions_payload(
         "actions": [],
     }
 
-    if not is_current:
+    if not is_current or match_lifecycle.match_result(snap) is not None:
         return out
 
     selection_error: str | None = None

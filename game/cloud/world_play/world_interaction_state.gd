@@ -85,12 +85,6 @@ const RESEARCH_AVAILABLE := "available"
 const RESEARCH_CURRENT := "current"
 const RESEARCH_DISCOVERED := "discovered"
 const RESEARCH_LOCKED := "locked"
-const RESEARCH_NOT_CONNECTED := "not_connected"
-# Techs the server accepts in this version (world_actions.RESEARCHABLE_IDS).
-const CONNECTED_RESEARCH_IDS: Array[String] = [
-	"controlled_fire", "stone_tools", "basic_mining", "bronze_alloying"
-]
-
 var my_actor_id: int = -1
 
 # N7d one-PC debug (locked dual-entry direction): when true, the effective
@@ -109,6 +103,7 @@ var turn_state: Dictionary = {}
 var units: Array = []
 var cities: Array = []
 var progress_state: Dictionary = {}
+var match_result: Dictionary = {}  # empty while the match is running
 
 # Presentation-only selection state (unit id / city id; NO_SELECTION = none).
 # At most one of unit/city is selected at a time.
@@ -294,6 +289,8 @@ func apply_snapshot(snap: Dictionary) -> Dictionary:
 	cities = (cities_variant as Array).duplicate(true) if typeof(cities_variant) == TYPE_ARRAY else []
 	var progress_variant = snap.get("progress_state", null)
 	progress_state = (progress_variant as Dictionary).duplicate(true) if typeof(progress_variant) == TYPE_DICTIONARY else {}
+	var result_variant = snap.get("match_result", null)
+	match_result = (result_variant as Dictionary).duplicate(true) if typeof(result_variant) == TYPE_DICTIONARY else {}
 
 	# N7g.3: EVERY snapshot apply resolves the combat gate — the deferred
 	# combat apply on sequence completion, and any superseding authoritative
@@ -557,7 +554,7 @@ func attack_row_for_tile(tile: Vector2i) -> Dictionary:
 func can_submit_end_turn() -> bool:
 	if arrival_gate_active() or combat_gate_active:
 		return false
-	return is_my_turn() and not end_turn_row.is_empty() and end_turn_revision == revision
+	return not is_finished() and is_my_turn() and not end_turn_row.is_empty() and end_turn_revision == revision
 
 
 # Exact served set_current_research row, or {} when none / stale / gated.
@@ -588,9 +585,7 @@ func research_info(science_id: String) -> Dictionary:
 		if not completed.has(required):
 			missing.append(_tech_title(str(required)))
 	var status := RESEARCH_AVAILABLE
-	if not CONNECTED_RESEARCH_IDS.has(science_id):
-		status = RESEARCH_NOT_CONNECTED
-	elif completed.has(science_id):
+	if completed.has(science_id):
 		status = RESEARCH_DISCOVERED
 	elif str(own.get("current_research_id", "")) == science_id:
 		status = RESEARCH_CURRENT
@@ -605,25 +600,50 @@ func research_info(science_id: String) -> Dictionary:
 
 
 static func _tech_title(science_id: String) -> String:
-	return str(ProgressDefinitionsScript.get_definition(science_id).get("display_name", science_id))
+	var definition = ProgressDefinitionsScript.get_definition(science_id)
+	return science_id if definition == null else str(definition["display_name"])
 
 
-# One HUD line about the own player's research.
+# One HUD line about the own player's research; "" once the match is over.
 func research_status_line() -> String:
-	if my_actor_id < 0 or turn_state.is_empty():
+	if my_actor_id < 0 or turn_state.is_empty() or is_finished():
 		return ""
-	var discovered: Array[String] = []
-	for science_id in CONNECTED_RESEARCH_IDS:
-		var info := research_info(science_id)
-		var title := _tech_title(science_id)
-		if info["status"] == RESEARCH_CURRENT:
-			var line := "Researching: %s %d/%d" % [title, info["progress"], info["cost"]]
-			return line if research_income() > 0 else line + " - needs a capital"
-		if info["status"] == RESEARCH_DISCOVERED:
-			discovered.append(title)
-	if discovered.size() == CONNECTED_RESEARCH_IDS.size():
-		return "Discovered: %s" % ", ".join(discovered)
-	return CHOOSE_RESEARCH_TEXT
+	var current := str(_own_progress().get("current_research_id", ""))
+	if current.is_empty():
+		return CHOOSE_RESEARCH_TEXT
+	var info := research_info(current)
+	var line := "Researching: %s %d/%d" % [_tech_title(current), info["progress"], info["cost"]]
+	return line if research_income() > 0 else line + " - needs a capital"
+
+
+# Names of the techs that can be chosen next, in tree data order.
+func available_research_titles() -> Array[String]:
+	var out: Array[String] = []
+	for science_id in ProgressDefinitionsScript.ids():
+		if research_info(science_id)["status"] == RESEARCH_AVAILABLE:
+			out.append(_tech_title(science_id))
+	return out
+
+
+# The server's stored result decides; this client never works out a winner.
+func is_finished() -> bool:
+	return not match_result.is_empty()
+
+
+# {title, reason} of a finished match, else {}. One-PC debug controls both
+# sides, so it names the winner instead of saying victory or defeat.
+func match_result_text() -> Dictionary:
+	if not is_finished():
+		return {}
+	var winner := int(match_result.get("winner_id", -1))
+	var winner_name := "%s (Player %d)" % [player_label(winner), winner]
+	var title := "%s wins!" % winner_name
+	if not one_pc_debug and my_actor_id >= 0:
+		title = "Victory!" if my_actor_id == winner else "Defeat"
+	return {
+		"title": title,
+		"reason": "%s completed %s first." % [winner_name, _tech_title(str(match_result.get("reason", "")))],
+	}
 
 
 # Research per own turn. Only the capital (palace) gives any.
@@ -801,7 +821,7 @@ func can_submit_production_row(row: Dictionary) -> bool:
 # Conservative waiting poll (C14d-4b pattern, dictionary turn_state): poll
 # only while seated, out of turn, and no request is already in flight.
 func should_poll(request_in_flight: bool) -> bool:
-	if request_in_flight or my_actor_id < 0 or turn_state.is_empty():
+	if request_in_flight or my_actor_id < 0 or turn_state.is_empty() or is_finished():
 		return false
 	return not is_my_turn()
 
@@ -881,6 +901,8 @@ func status_text() -> String:
 		return "No seat identity — actions disabled (claim a seat and reconnect)."
 	if turn_state.is_empty():
 		return ""
+	if is_finished():
+		return "Match over"
 	var moving_suffix := ""
 	if combat_gate_active:
 		moving_suffix = " — combat…"

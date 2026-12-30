@@ -5,13 +5,14 @@ Scenario path (science_tick_rules.py): ONE accrual/completion rule. The paths
 differ only in policy: WorldMap accrues nothing without an active choice, the
 Scenario path auto-targets.
 
-``researchable_ids`` is the caller's explicit list of techs that have a working
-effect on its path. It is a slice limit, not a change to the tech design.
+Every defined tech can be researched once ALL its prerequisites are completed,
+whether or not its other effects exist yet. The prerequisites are the decided
+connections of the tech tree (docs/PROGRESSION_MODEL.md).
 """
 
 from __future__ import annotations
 
-from typing import Any, Collection
+from typing import Any
 
 from app.domain import science_availability
 from app.domain.content import progress_definitions as pd
@@ -31,13 +32,11 @@ def validate_set_current_research(
     current_player_id: int,
     progress_state: ProgressState,
     science_id: str,
-    researchable_ids: Collection[str],
 ) -> dict[str, Any]:
     if actor_id != current_player_id:
         return _fail("not_current_player")
-    if science_id not in researchable_ids:
-        known = pd.has(science_id) and pd.is_science(science_id)
-        return _fail("research_not_available_yet" if known else "unknown_science")
+    if not pd.is_science(science_id):
+        return _fail("unknown_science")
     if progress_state.has_completed_progress(actor_id, science_id):
         return _fail("already_completed")
     if not science_availability.is_available(progress_state, actor_id, science_id):

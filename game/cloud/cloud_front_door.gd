@@ -772,7 +772,7 @@ func _on_resume_saved() -> void:
 		return
 	# N6: saved-match resume preserves the server row's match kind.
 	var resume_kind: String = str(view.get("match_kind", "")).strip_edges()
-	if st == CloudCredentialStoreScript.STATUS_ONGOING and not seat_tok.is_empty():
+	if CloudStagingParsersScript.has_started(st) and not seat_tok.is_empty():
 		var aid: int = int(view.get("actor_id", CloudCredentialStoreScript.UNSET_ACTOR_ID))
 		if not seat_tok.begins_with(CloudCredentialStoreScript.SEAT_TOKEN_PREFIX):
 			_set_status("Saved entry is missing a seat token. Claim a slot in staging first.")

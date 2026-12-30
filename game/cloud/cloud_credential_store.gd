@@ -8,6 +8,7 @@ const STORE_VERSION: int = 1
 const STATUS_UNKNOWN: String = "unknown"
 const STATUS_STAGING: String = "staging"
 const STATUS_ONGOING: String = "ongoing"
+const STATUS_FINISHED: String = "finished"
 ## Host/dev single-client flow: actor_id 0 when saving host_token from create.
 const HOST_ACTOR_ID: int = 0
 const HOST_TOKEN_PREFIX: String = "ht_"

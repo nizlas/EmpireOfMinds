@@ -129,6 +129,7 @@ The **shipping playable embryo** today is a **local hotseat prototype**: **one**
 - **`status=staging`** — players can claim slots, choose faction/civ, ready/unready; in the **final** lifecycle, gameplay actions are **not** accepted while staging.
 - **`ready_to_start` (derived, while staging)** — true when all required seats are claimed, factions selected, and `ready=true`. This is a **computed condition**, not a stored status.
 - **`status=ongoing`** — match started; seats/settings **locked**; gameplay actions enabled per turn/seat authorization.
+- **`status=finished`** (world matches, 2026-12-30) — the snapshot has a `match_result`; no gameplay actions are accepted, and the match can still be opened. Derived from the snapshot, not stored in `meta.json` ([CLOUD_API_V0.md](CLOUD_API_V0.md)).
 - A separate **`status=ready`** is **not** introduced unless a strong repo reason emerges; auto-start moves **staging → ongoing** directly.
 
 **5. First-player selection (server-chosen, deterministic).**

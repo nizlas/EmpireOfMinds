@@ -20,7 +20,7 @@ const UnitScript = preload("res://domain/unit.gd")
 const BUILD_SPECS: Array = [
 	{
 		"science": "seasonal_calendars",
-		"prereqs": ["foraging_systems", "controlled_fire"],
+		"prereqs": ["foraging_systems"],
 		"project": "build:storage_hall",
 		"building": "storage_hall",
 		"yield_key": "food",
@@ -28,7 +28,7 @@ const BUILD_SPECS: Array = [
 	},
 	{
 		"science": "textile_work",
-		"prereqs": ["foraging_systems"],
+		"prereqs": ["foraging_systems", "oral_surveying", "animal_tracking", "pastoral_herding"],
 		"project": "build:weaver_hut",
 		"building": "weaver_hut",
 		"yield_key": "coin",
@@ -36,7 +36,7 @@ const BUILD_SPECS: Array = [
 	},
 	{
 		"science": "mudbrick_construction",
-		"prereqs": ["stone_tools", "controlled_fire", "timber_working"],
+		"prereqs": ["controlled_fire", "pottery_craft"],
 		"project": "build:mudbrick_housing",
 		"building": "mudbrick_housing",
 		"yield_key": "housing",
@@ -44,7 +44,7 @@ const BUILD_SPECS: Array = [
 	},
 	{
 		"science": "glyphic_records",
-		"prereqs": ["controlled_fire", "oral_surveying", "pottery_craft", "counting_marks"],
+		"prereqs": ["controlled_fire", "pottery_craft", "mudbrick_construction", "counting_marks"],
 		"project": "build:archive_hut",
 		"building": "archive_hut",
 		"yield_key": "science",
@@ -188,10 +188,12 @@ func _complete_all_ancient_building_sciences(gs) -> void:
 		"basic_mining",
 		"timber_working",
 		"pottery_craft",
+		"mudbrick_construction",
 		"counting_marks",
 		"seasonal_calendars",
+		"animal_tracking",
+		"pastoral_herding",
 		"textile_work",
-		"mudbrick_construction",
 		"glyphic_records",
 		"bronze_alloying",
 	]
