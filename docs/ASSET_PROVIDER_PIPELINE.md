@@ -924,6 +924,56 @@ The five saved test figures need no package: `EOM_BASIC_WARRIOR_MODELS="A"` (or 
 uses one of them for every warrior. Choosing the package from saved scenario data is
 not built; the environment variables are the only selector.
 
+### Generation during a match and saved world packages (planned, not built)
+
+The product direction and its open questions are owned by
+[PHASE_PLAN.md](PHASE_PLAN.md), "Planned - Ancient tech tree", section 4. This is what
+it requires of the pipeline. The same package, storage, provenance and reuse rules
+apply to the first standard world, whose assets are made with the development tools in
+this document, outside the game's runtime, and to later runtime generation.
+
+**Backend asset service (decided direction, not built)**
+
+- For runtime generation, a backend asset service owns orchestration, provider keys, the
+  job queue, validation, cache and distribution. The client never holds provider keys.
+- It works without a person reviewing each job: automatic checks, a limited number of
+  retries, then the fallback. People review during development and when a generation
+  profile is qualified.
+- Deployment, scheduling, validation criteria, and who approves and pays within which
+  budget limits are open.
+- Until a replacing policy is explicitly approved and implemented, everything in this
+  document applies unchanged, including the barriers in section 2a, one submission per
+  plan and the visual review. This plan permits no paid call.
+
+**Jobs**
+
+- One job chain per scenario and unit type. All clients in a match use its result.
+- Before a new request, look for an accepted asset and then for a job already running;
+  resume or fetch it. An `UNKNOWN` submission stays blocked (section 2c), not retried.
+- Look-ahead decides only **when** a job is wanted. It gives no permission to spend.
+- A late or failed job leaves a labelled, compatible fallback in place. It never removes
+  or changes a unit, tech or rule, holds up a turn or triggers a silent paid
+  regeneration.
+
+**Saved world package**
+
+- Contents: accepted tech content and unit definitions, the actual images, models,
+  textures and rigs, and references to the animations and equipment they need.
+- A versioned manifest binds these with content hashes, prompts, provider parameters and
+  job references. It holds no credentials or signed links and lists what is **not** yet
+  generated.
+- The files themselves must be stored with the package. A job manifest is not enough:
+  downloaded binaries are git-ignored today, and providers' links expire.
+- Starting a new match from a package makes no provider call for anything it contains.
+  Missing visual assets use the fallback; how they are completed later is an open policy
+  question.
+- Map choice and saved match progress are separate from the package, as in
+  [BASIC_WARRIOR_V1.md](ASSET_REQUEST_PACKS/BASIC_WARRIOR_V1.md) section 7. The rules
+  identity it refers to is the RuleSet snapshot in [CONTENT_MODEL.md](CONTENT_MODEL.md).
+
+The per-warrior package above is one unit's part of this, not the world package. A
+manually started Bronze-Armed Warrior run would be an integration test of the chain.
+
 The intended chain for a new humanoid:
 
 1. Generate or author a **static, textured, unrigged** humanoid mesh in a
