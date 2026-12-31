@@ -22,8 +22,8 @@ adapters, never separate algorithms:
 
 Locked decision chain and literal rejection reasons (after the caller's
 wire/envelope checks): not_current_player -> unknown_unit ->
-unit_not_owned_by_player -> unit_cannot_found_city -> unit_not_at_position
--> tile_not_on_map -> tile_is_water -> tile_already_has_city ->
+unit_not_owned_by_player -> unit_cannot_found_city -> unit_just_captured
+-> unit_not_at_position -> tile_not_on_map -> tile_is_water -> tile_already_has_city ->
 tile_already_owned. On the WorldMap path the chain is observably the locked
 N8a order (… -> unit_not_at_position -> tile_already_has_city ->
 tile_already_owned) because the absent map layers cannot fail. Wire-string differences are resolved: the
@@ -64,6 +64,7 @@ class FounderFacts:
     owner_id: int
     type_id: str
     position: tuple[int, int]
+    just_captured: bool = False
 
 
 def default_city_name(owned_city_count: int) -> str:
@@ -108,6 +109,8 @@ def validate_found_city(
         return _fail("unit_not_owned_by_player")
     if not unit_definitions.can_found_city(founder.type_id):
         return _fail("unit_cannot_found_city")
+    if founder.just_captured:
+        return _fail("unit_just_captured")
     if founder.position != position:
         return _fail("unit_not_at_position")
     if not tile_on_map:

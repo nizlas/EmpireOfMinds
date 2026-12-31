@@ -35,6 +35,10 @@
 #   Attack-target tiles are looked up from the held snapshot's defender
 #   positions for MARKER PLACEMENT ONLY — legality stays entirely served;
 #   picking a marked defender tile submits that exact served row.
+#   `capture_unit` rows have the same shape and are kept and picked with them.
+# - Two units on a tile: a tile pick means the unit already selected there, else
+#   the military one; the banner's symbols choose either (`can_select_own_unit`).
+#   The served `set_escort` row links them or ends the link.
 # - N7g.3 combat gate: while an accepted attack's presentation runs, BOTH
 #   served slots are invalidated immediately and every gameplay pick /
 #   End Turn / row render is inert. The scene enters the gate on the
@@ -120,6 +124,7 @@ var selected_city_id: int = NO_SELECTION
 var served_move_rows: Array = []
 var served_attack_rows: Array = []
 var served_found_city_row: Dictionary = {}
+var served_escort_row: Dictionary = {}
 var served_production_rows: Array = []
 var served_move_revision: int = -1
 var served_move_selection: int = NO_SELECTION
@@ -206,8 +211,10 @@ func city_by_id(city_id: int) -> Dictionary:
 	return {}
 
 
-# Own unit standing on `tile` (world occupancy: at most one unit per tile).
+# Own unit a pick on `tile` means: the selected one if it stands there, else the
+# military one, else the civilian (at most one of each per tile, one owner).
 func own_unit_id_at(tile: Vector2i) -> int:
+	var found := NO_SELECTION
 	for row_variant in units:
 		if typeof(row_variant) != TYPE_DICTIONARY:
 			continue
@@ -218,10 +225,33 @@ func own_unit_id_at(tile: Vector2i) -> int:
 		var pos: Array = pos_variant
 		if Vector2i(int(pos[0]), int(pos[1])) != tile:
 			continue
-		if int(row.get("owner_id", -1)) == my_actor_id:
-			return int(row.get("id", -1))
-		return NO_SELECTION
-	return NO_SELECTION
+		if int(row.get("owner_id", -1)) != my_actor_id:
+			return NO_SELECTION
+		var id := int(row.get("id", -1))
+		if id == selected_unit_id:
+			return id
+		if found == NO_SELECTION or not UnitDefinitionsScript.takes_civilian_slot(str(row.get("type_id", ""))):
+			found = id
+	return found
+
+
+# The other unit of an escort link, from either side; {} when not linked.
+func escort_partner(unit: Dictionary) -> Dictionary:
+	if unit.has("escorted_by"):
+		return unit_by_id(int(unit["escorted_by"]))
+	for row in units:
+		if typeof(row) == TYPE_DICTIONARY and not unit.is_empty() and int((row as Dictionary).get("escorted_by", -1)) == int(unit.get("id", -2)):
+			return row
+	return {}
+
+
+# May a banner symbol select this unit now? Same gates as a terrain pick.
+func can_select_own_unit(unit_id: int) -> bool:
+	return (
+		not arrival_gate_active() and not combat_gate_active and is_my_turn()
+		and unit_id != selected_unit_id
+		and int(unit_by_id(unit_id).get("owner_id", -1)) == my_actor_id
+	)
 
 
 # Own city standing on `tile` (at most one city center per tile — N8a).
@@ -471,10 +501,12 @@ func accept_selection_legal_actions(serial: int, response: Dictionary) -> bool:
 			var action_type := str((row_variant as Dictionary).get("action_type", ""))
 			if action_type == "move_unit":
 				served_move_rows.append((row_variant as Dictionary).duplicate(true))
-			elif action_type == "attack_unit":
+			elif action_type in ["attack_unit", "capture_unit"]:
 				served_attack_rows.append((row_variant as Dictionary).duplicate(true))
 			elif action_type == "found_city" and served_found_city_row.is_empty():
 				served_found_city_row = (row_variant as Dictionary).duplicate(true)
+			elif action_type == "set_escort":
+				served_escort_row = (row_variant as Dictionary).duplicate(true)
 			elif action_type == "set_city_production":
 				served_production_rows.append((row_variant as Dictionary).duplicate(true))
 		var economy = response.get("city_economy", null)
@@ -810,6 +842,11 @@ func found_city_row() -> Dictionary:
 	return served_found_city_row
 
 
+# Exact served set_escort row (link, or end the link), or {} when none / stale.
+func escort_row() -> Dictionary:
+	return served_escort_row if _served_rows_fresh() else {}
+
+
 # Fresh served set_city_production rows for the selected city (exact payloads
 # for UI buttons — empty when stale / no city selection / gated).
 func production_rows() -> Array:
@@ -882,6 +919,13 @@ func selected_unit_status_line() -> String:
 		line += " — Moves %s" % moves_text(unit)
 	if bool(unit.get("has_attacked", false)):
 		line += " (has attacked)"
+	var partner := escort_partner(unit)
+	if not partner.is_empty():
+		line += "\nEscort: moves together with %s %d" % [str(partner.get("type_id", "unit")), int(partner.get("id", -1))]
+		if partner.has("remaining_movement"):
+			line += " — Moves %s" % moves_text(partner)
+	if bool(unit.get("just_captured", false)):
+		line += "\nCaptured this turn: can act from its owner's next turn"
 	return line
 
 
@@ -1009,6 +1053,7 @@ func _clear_served_move_rows() -> void:
 	served_move_rows = []
 	served_attack_rows = []
 	served_found_city_row = {}
+	served_escort_row = {}
 	served_production_rows = []
 	served_move_revision = -1
 	served_move_selection = NO_SELECTION

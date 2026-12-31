@@ -7,7 +7,7 @@ World movement is implemented server-side in `server/app/domain/world_actions.py
 1. The destination tile must **exist** on the `WorldMap`.
 2. The destination must be **adjacent** via the canonical axial neighbor deltas (`DIRECTIONS` in `server/app/domain/hex_coord.py`, parity with `hex_coord.gd`).
 3. The derived edge between the tiles decides traversal: a **smooth** edge permits movement; a **cliff** edge blocks it (`destination_cliff_blocked`). A **missing edge record** between existing adjacent tiles rejects **fail-closed** (`destination_edge_missing`) — it is never treated as passable.
-4. The destination must be **unoccupied** by any unit (`destination_occupied`).
+4. The destination must have **room** for the unit, and for its escort partner (`destination_occupied`): see "Two units on a tile" below.
 
 **Movement points (owner, 2026-12-31; `server/app/domain/movement_points.py`):**
 
@@ -16,6 +16,18 @@ World movement is implemented server-side in `server/app/domain/world_actions.py
 - An attack needs at least **1** point and uses up all that is left. One attack per own turn, and no movement after it. Moving onto a defeated defender's tile is part of the attack, not a step.
 - Founding a city needs no point.
 - The points left are stored in the match (`remaining_movement`), so reopening a match gives none back. A unit saved before this reads as full, or as spent if it has attacked this turn.
+
+**Two units on a tile (owner, 2026-12-31; `server/app/domain/tile_occupancy.py`):**
+
+- A tile holds at most one military unit and one civilian or support unit, both of the same player. Two of the same kind never share a tile. Each type's slot is `tile_slot` in the server's unit definitions, the client's `category`.
+- The same rule decides steps, where a finished unit is delivered, and taking a tile in combat. A settler in a city therefore does not block the delivery of a warrior there.
+
+**Escort (owner, 2026-12-31):**
+
+- Own units sharing a tile can be linked with `set_escort`, and the link ended the same way. Sharing a tile is not a link in itself.
+- When either linked unit takes a step, both do. Both must have room and a point left, and both pay; otherwise neither moves (`escort_movement_exhausted`). Unlinked units move separately.
+- Linking and unlinking are free and give no points or attack back. The link is saved with the match, as `escorted_by` on the civilian unit.
+- The link ends when the settler founds a city or when either unit dies or changes owner. Combat with an escort, and capture: [ACTIONS.md](ACTIONS.md), "Escort and capture".
 
 There are no moved flags, water/terrain-category passability, pathfinding, or multi-step moves per action on the world path. **No mesh, collision, sampled height, or presentation anchor ever decides legality.** The full first-failure rejection order and wire contract live in [CLOUD_API_V0.md](CLOUD_API_V0.md); the action inventory lives in [ACTIONS.md](ACTIONS.md). Clients never compute world legality (N7b, implemented, serves it via `legal-actions`). **N7g.1 (implemented 2026-08-07; contract locked 2026-08-06):** a unit that has attacked this turn can neither move nor attack again until its owner's next turn (per-unit `has_attacked` flag, rejected as `unit_already_attacked`, cleared for all units on every accepted world `end_turn` — see [CLOUD_API_V0.md](CLOUD_API_V0.md)); movement itself stays budget-free, including moving before an attack.
 

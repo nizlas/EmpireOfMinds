@@ -2901,6 +2901,8 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2026-12-31: wounded units are weaker.** A living combatant loses 1 strength per whole tenth of its max HP lost, never below 1; the selected unit shows the result. Rules: [ACTIONS.md](ACTIONS.md), "Wounded units". Not included: garrisons, city HP and capture, elimination, ranged combat, healing. **Manual gate: PENDING (owner).**
 
+**Ordered 2026-12-31: two units per tile, escort and capture of settlers.** One military and one civilian unit may share a tile; the banner's symbols choose between them; a linked pair moves together; enemy settlers can be captured. Rules: [MOVEMENT_RULES.md](MOVEMENT_RULES.md), "Two units on a tile", and [ACTIONS.md](ACTIONS.md), "Escort and capture". Existing images only. Not included: ranged combat, city HP and capture, elimination, military victory, new unit types, capture of carts or siege units. **Manual gate: PENDING (owner).**
+
 ### 3. Visual contract per unit type
 
 **Scope:** Worker, Slinger (Stone Tools), Tracker Scout (Animal Tracking), Mounted Scout (Pastoral Herding), Reed Boat (Fishing Methods), Archer, War Canoe (Timber Working), Bronze-Armed Warrior (Bronze Alloying), Cart Support Unit (Wheelwrighting) and Siege Precursor (Simple Levers), next to the baseline Warrior and Settler.

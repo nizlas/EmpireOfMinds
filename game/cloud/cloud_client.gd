@@ -545,7 +545,9 @@ static func normalize_api_action_for_post(action: Dictionary) -> Dictionary:
 				out["city_id"] = int(out["city_id"])
 			if out.has("project_id"):
 				out["project_id"] = str(out["project_id"])
-		"attack_unit":
+		"set_escort":
+			out["unit_id"] = int(out["unit_id"])
+		"attack_unit", "capture_unit":
 			if out.has("attacker_id"):
 				out["attacker_id"] = int(out["attacker_id"])
 			if out.has("defender_id"):

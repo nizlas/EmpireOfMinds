@@ -312,9 +312,8 @@ def deliver_completed_production(
     owner_id: int,
     next_unit_id: int,
     *,
-    occupied_positions: set[tuple[int, int]] | None = None,
     resolve_spawn_position: Callable[
-        [ProducingCityFacts, set[tuple[int, int]]], tuple[int, int] | None
+        [ProducingCityFacts, str, Sequence[Mapping[str, Any]]], tuple[int, int] | None
     ]
     | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
@@ -332,11 +331,11 @@ def deliver_completed_production(
     - default (resolve_spawn_position is None): city-center facts position
       (legacy Scenario path — no occupancy gate);
     - when a resolver is supplied (N8c WorldMap): it receives the ready city
-      facts plus the running occupied-unit set and returns a tile or None.
+      facts, the unit type and the spawns made so far in this call, and
+      returns a tile or None.
       None defers that city — no id allocation, no clear, no event — so the
       completed project/progress retry the next time the owner becomes
-      current. Successful spawns are added to the occupied set before the
-      next ready city is considered.
+      current.
 
     Materializing units/cities and stamping events are adapter/authority
     concerns. This is still ONE loop — never copied into an adapter.
@@ -352,24 +351,12 @@ def deliver_completed_production(
     if not ready_ids:
         return [], [], next_unit_id
 
-    occupied: set[tuple[int, int]] = set(occupied_positions or ())
     spawns: list[dict[str, Any]] = []
     events: list[dict[str, Any]] = []
     running_next_unit_id = int(next_unit_id)
 
     for rcid in ready_ids:
         cty = by_id[rcid]
-        if resolve_spawn_position is None:
-            pos: tuple[int, int] | None = (
-                int(cty.position[0]),
-                int(cty.position[1]),
-            )
-        else:
-            pos = resolve_spawn_position(cty, occupied)
-        if pos is None:
-            continue
-        unit_id = running_next_unit_id
-        running_next_unit_id += 1
         proj_id = ""
         produced_type = "warrior"
         if isinstance(cty.current_project, Mapping):
@@ -378,8 +365,18 @@ def deliver_completed_production(
             t = cpd.produces_unit_type(proj_id)
             if t:
                 produced_type = t
+        if resolve_spawn_position is None:
+            pos: tuple[int, int] | None = (
+                int(cty.position[0]),
+                int(cty.position[1]),
+            )
+        else:
+            pos = resolve_spawn_position(cty, produced_type, spawns)
+        if pos is None:
+            continue
+        unit_id = running_next_unit_id
+        running_next_unit_id += 1
         spawn_pos = (int(pos[0]), int(pos[1]))
-        occupied.add(spawn_pos)
         spawns.append(
             {
                 "city_id": rcid,
