@@ -51,6 +51,10 @@ The captured city yields nothing at the end of the turn it was captured in
 (captured_in_turn holds that turn's number). attacked_since_owner_turn is separate:
 it only stops the healing of units on the tile.
 
+Giving up: give_up (schema_version 1, actor_id) ends a two-player match with the
+other player as winner. It is the only action allowed in the opponent's turn, and
+it changes nothing but the revision and the result.
+
 Elimination: after attack_unit, capture_unit and attack_city, a player without a
 city, a settler and a unit that can capture cities is out; the last one left wins
 (settle_elimination).
@@ -136,6 +140,8 @@ Locked first-failure reject order (docs/CLOUD_API_V0.md):
   set_escort: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_unit
     -> unit_not_owned_by_player -> no_unit_to_escort -> escort_already_set
+  give_up: wrong_action_type -> unsupported_schema_version
+    -> malformed_action -> not_a_two_player_match
   found_city: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_unit
     -> unit_not_owned_by_player -> unit_cannot_found_city
@@ -188,6 +194,7 @@ ATTACK_UNIT_ACTION_TYPE = "attack_unit"
 CAPTURE_UNIT_ACTION_TYPE = "capture_unit"
 ATTACK_CITY_ACTION_TYPE = "attack_city"
 SET_ESCORT_ACTION_TYPE = "set_escort"
+GIVE_UP_ACTION_TYPE = "give_up"
 FOUND_CITY_ACTION_TYPE = "found_city"
 SET_CITY_PRODUCTION_ACTION_TYPE = "set_city_production"
 SET_CURRENT_RESEARCH_ACTION_TYPE = "set_current_research"
@@ -852,6 +859,33 @@ def settle_elimination(
         snap, left[0], match_lifecycle.REASON_LAST_PLAYER_STANDING
     )
     return snap, [event]
+
+
+def validate_give_up(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    """No check of whose turn it is: the seat credential decides who may give up."""
+    if action.get("action_type") != GIVE_UP_ACTION_TYPE:
+        return _fail("wrong_action_type")
+    schema = action.get("schema_version")
+    if not _is_exact_int(schema) or schema != SCHEMA_VERSION:
+        return _fail("unsupported_schema_version")
+    if not _is_exact_int(action.get("actor_id")):
+        return _fail("malformed_action")
+    players = snap["turn_state"]["players"]
+    if len(players) != 2 or action["actor_id"] not in players:
+        return _fail("not_a_two_player_match")
+    return _ok()
+
+
+def apply_give_up(
+    snap: dict[str, Any], action: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The finished snapshot and the unstamped match_finished event."""
+    winner = next(p for p in snap["turn_state"]["players"] if p != action["actor_id"])
+    return match_lifecycle.finish_match(
+        {**snap, "revision": int(snap["revision"]) + 1},
+        winner,
+        match_lifecycle.REASON_GAVE_UP,
+    )
 
 
 def validate_set_escort(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:

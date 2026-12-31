@@ -91,7 +91,9 @@ const PICK_SUBMIT_CITY_TILE := "submit_city_tile"
 
 const NO_SELECTION := -1
 
-const RESULT_LAST_PLAYER_STANDING := "last_player_standing"  # else the victory tech's id
+# Result reasons; any other is the victory tech's id.
+const RESULT_LAST_PLAYER_STANDING := "last_player_standing"
+const RESULT_GAVE_UP := "gave_up"
 const CHOOSE_RESEARCH_TEXT := "Choose research"
 const RESEARCH_AVAILABLE := "available"
 const RESEARCH_CURRENT := "current"
@@ -702,7 +704,7 @@ func match_result_text() -> Dictionary:
 	if not is_finished():
 		return {}
 	var winner := int(match_result.get("winner_id", -1))
-	var winner_name := "%s (Player %d)" % [player_label(winner), winner]
+	var winner_name := player_name(winner)
 	var title := "%s wins!" % winner_name
 	if not one_pc_debug and my_actor_id >= 0:
 		title = "Victory!" if my_actor_id == winner else "Defeat"
@@ -710,7 +712,25 @@ func match_result_text() -> Dictionary:
 	var text := "%s completed %s first." % [winner_name, _tech_title(reason)]
 	if reason == RESULT_LAST_PLAYER_STANDING:
 		text = "%s is the last player left in the match." % winner_name
+	elif reason == RESULT_GAVE_UP:
+		text = "%s gave up." % player_name(opponent_of(winner))
 	return {"title": title, "reason": text}
+
+
+# The other player of a two-player match, else -1.
+func opponent_of(player_id: int) -> int:
+	var others: Array = (turn_state.get("players", []) as Array).filter(func(p): return int(p) != player_id)
+	return int(others[0]) if others.size() == 1 else -1
+
+
+func can_give_up() -> bool:
+	return my_actor_id >= 0 and not is_finished() and opponent_of(my_actor_id) >= 0
+
+
+# The one action the client writes itself: legality is served only to the player
+# whose turn it is, while giving up is always allowed.
+static func give_up_action(actor_id: int) -> Dictionary:
+	return {"schema_version": 1, "action_type": "give_up", "actor_id": actor_id}
 
 
 # The server's research per own turn for the controlled player: the latest it has
@@ -899,6 +919,16 @@ func should_poll(request_in_flight: bool) -> bool:
 	if request_in_flight or my_actor_id < 0 or turn_state.is_empty() or is_finished():
 		return false
 	return not is_my_turn()
+
+
+# In the own turn only the opponent's giving up can change the match. One-PC debug
+# controls both players and has nobody to wait for.
+func should_watch_for_end() -> bool:
+	return is_my_turn() and not one_pc_debug and not is_finished()
+
+
+static func player_name(player_id: int) -> String:
+	return "%s (Player %d)" % [player_label(player_id), player_id]
 
 
 static func player_label(player_id: int) -> String:

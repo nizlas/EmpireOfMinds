@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from datetime import datetime, timezone
 from typing import Any
 
@@ -23,6 +24,10 @@ from app.storage import file_store
 router = APIRouter(tags=["matches"])
 
 SEAT_TOKEN_HEADER = "X-Empire-Seat-Token"
+
+# Giving up is allowed in the opponent's turn, so both players can act at the same
+# moment. Reading, ruling and writing is one step, or a stored result could be lost.
+_world_action_lock = threading.Lock()
 
 
 def _enforce_seat_token_for_actor(meta: dict[str, Any], actor_id: int, seat_token: str | None) -> None:
@@ -208,16 +213,21 @@ def _handle_world_move_unit(match_id: str, snap: dict[str, Any], action: dict[st
 
 
 def _store_world_action(
-    match_id: str, new_snap: dict[str, Any], event: dict[str, Any], *, may_eliminate: bool = False
+    match_id: str,
+    new_snap: dict[str, Any],
+    event: dict[str, Any],
+    *,
+    may_eliminate: bool = False,
+    after_events: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """One snapshot write and the accepted event. ``may_eliminate``: the action can
-    cost a player a city or a unit, so the match may end with it."""
-    after_events: list[dict[str, Any]] = []
+    """One snapshot write and the accepted event, then ``after_events``.
+    ``may_eliminate``: the action can cost a player a city or a unit, so the match
+    may end with it."""
     if may_eliminate:
         new_snap, after_events = world_actions.settle_elimination(new_snap)
     file_store.write_snapshot(match_id, new_snap)
     file_store.append_event(match_id, event)
-    for i, after in enumerate(after_events, start=1):
+    for i, after in enumerate(after_events or [], start=1):
         file_store.append_event(
             match_id,
             {
@@ -310,6 +320,15 @@ def _handle_world_set_escort(match_id: str, snap: dict[str, Any], action: dict[s
         "unit_id": action["unit_id"],
         "active": action["active"],
     })
+
+
+def _handle_world_give_up(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    vr = world_actions.validate_give_up(snap, action)
+    if not vr["ok"]:
+        return _reject(str(vr["reason"]))
+    new_snap, finished = world_actions.apply_give_up(snap, action)
+    head = _world_event_head(match_id, new_snap, action)
+    return _store_world_action(match_id, new_snap, head, after_events=[finished])
 
 
 def _world_event_head(
@@ -508,6 +527,8 @@ def _post_world_action(
         return _handle_world_attack_city(match_id, snap, action)
     if at == world_actions.SET_ESCORT_ACTION_TYPE:
         return _handle_world_set_escort(match_id, snap, action)
+    if at == world_actions.GIVE_UP_ACTION_TYPE:
+        return _handle_world_give_up(match_id, snap, action)
     if at == world_actions.FOUND_CITY_ACTION_TYPE:
         return _handle_world_found_city(match_id, snap, action)
     if at == world_actions.SET_CITY_PRODUCTION_ACTION_TYPE:
@@ -1259,12 +1280,12 @@ def post_action(
     action: dict[str, Any] = Body(...),
     x_empire_seat_token: str | None = Header(default=None, alias=SEAT_TOKEN_HEADER),
 ) -> dict[str, Any]:
-    snap = file_store.read_snapshot(match_id)
+    with _world_action_lock:
+        snap = file_store.read_snapshot(match_id)
+        if snap is not None and world_match.is_world_map_snapshot(snap):
+            return _post_world_action(match_id, snap, action, x_empire_seat_token)
     if snap is None:
         raise HTTPException(status_code=404, detail="match not found")
-
-    if world_match.is_world_map_snapshot(snap):
-        return _post_world_action(match_id, snap, action, x_empire_seat_token)
 
     cred_reject = _credential_gate(match_id, action, x_empire_seat_token)
     if cred_reject is not None:

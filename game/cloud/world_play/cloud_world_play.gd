@@ -67,6 +67,7 @@ const GeneratedWarriorEquipmentScript = preload(
 )
 const Ts08HeightSolver = preload("res://domain/world/ts08_height_solver.gd")
 
+const WorldGiveUpDialogScript = preload("res://cloud/world_play/world_give_up_dialog.gd")
 const CloudCredentialStoreScript = preload("res://cloud/cloud_credential_store.gd")
 
 const GRID_KEY := KEY_G
@@ -102,6 +103,8 @@ var _result_panel: PanelContainer = null
 var _action_label: Label = null
 var _end_turn_button: Button = null
 var _escort_button: Button = null
+var _give_up_button: Button = null
+var _give_up_dialog = null
 # N8R focused components: city-selection UI (Found City button) and the
 # production-presentation panel own their own rendering; this scene only
 # composes them and submits the exact served rows they report.
@@ -122,6 +125,10 @@ var _boot_actor_id := -1
 var _one_pc_debug_active := false
 # One request at a time on the shared CloudSession HTTPRequest.
 var _request_busy := false
+# Own connection for the look at the match during the own turn, so that it never
+# holds up a click. Created when first needed.
+var _watch_session = null
+var _watching := false
 # Independent due-refetch flags for the two served-legality slots (set by
 # snapshot applies / selection moves; consumed by _pump_legal_fetch).
 var _summary_refetch_needed := false
@@ -501,6 +508,16 @@ func _on_end_turn_pressed() -> void:
 	await _submit_action(interaction.end_turn_row)
 
 
+# Bound to the player named in the dialog, whoever's turn it is by now. A poll or
+# another action may be on its way: the choice waits for it instead of being lost.
+func _on_give_up_confirmed(actor_id: int) -> void:
+	while _request_busy:
+		await get_tree().process_frame
+	if interaction.is_finished():
+		return
+	await _submit_action(WorldInteractionStateScript.give_up_action(actor_id))
+
+
 func _on_grid_toggled(shown: bool) -> void:
 	if ground_overlay != null:
 		ground_overlay.set_grid_shown(shown)
@@ -764,6 +781,9 @@ func _pump_legal_fetch() -> void:
 func _on_poll_timeout() -> void:
 	if session == null or interaction == null:
 		return
+	if interaction.should_watch_for_end():
+		await _watch_for_end()
+		return
 	if not interaction.should_poll(_request_busy):
 		return
 	_request_busy = true
@@ -775,6 +795,28 @@ func _on_poll_timeout() -> void:
 	if typeof(snap) == TYPE_DICTIONARY and interaction.is_newer_snapshot(snap as Dictionary):
 		_apply_authoritative_snapshot(snap as Dictionary)
 		await _pump_legal_fetch()
+
+
+# The opponent may give up during the own turn; without this the winner would see
+# it only when the next action is refused. Only a finished match is applied, and
+# never past an own request whose older answer is still to come.
+func _watch_for_end() -> void:
+	if _watching or _request_busy:
+		return
+	if _watch_session == null:
+		_watch_session = CloudSessionScript.new()
+		_watch_session.base_url = session.base_url
+		_watch_session.match_id = session.match_id
+		_watch_session.seat_token = session.seat_token
+		add_child(_watch_session)
+	_watching = true
+	var resp: Dictionary = await _watch_session.get_match()
+	_watching = false
+	var snap = resp.get("snapshot", null)
+	if _request_busy or typeof(snap) != TYPE_DICTIONARY or typeof(snap.get("match_result", null)) != TYPE_DICTIONARY:
+		return
+	if interaction.is_newer_snapshot(snap):
+		_apply_authoritative_snapshot(snap)
 
 
 # N7f manual-gate review support (smallest production-path capture): in the
@@ -898,6 +940,22 @@ func _build_status_ui() -> void:
 	_grid_button.offset_bottom = 96.0
 	_grid_button.toggled.connect(_on_grid_toggled)
 	_status_layer.add_child(_grid_button)
+	# Far from End Turn, and never reached by the keyboard.
+	_give_up_button = Button.new()
+	_give_up_button.name = "GiveUpButton"
+	_give_up_button.text = "Give up"
+	_give_up_button.visible = false
+	_give_up_button.focus_mode = Control.FOCUS_NONE
+	_give_up_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_give_up_button.offset_left = 16.0
+	_give_up_button.offset_top = 128.0
+	_give_up_button.offset_right = 140.0
+	_give_up_button.offset_bottom = 164.0
+	_status_layer.add_child(_give_up_button)
+	_give_up_dialog = WorldGiveUpDialogScript.new()
+	_give_up_dialog.give_up_confirmed.connect(_on_give_up_confirmed)
+	_give_up_button.pressed.connect(func(): _give_up_dialog.ask(interaction))
+	add_child(_give_up_dialog)
 	_research_label = Label.new()
 	_research_label.name = "ResearchLabel"
 	_research_label.position = Vector2(156.0, 16.0)
@@ -1027,6 +1085,9 @@ func _refresh_interaction_ui() -> void:
 		_escort_button.visible = not escort.is_empty()
 		_escort_button.disabled = _request_busy
 		_escort_button.text = "Escort" if bool(escort.get("active", true)) else "End escort"
+	if _give_up_button != null:
+		_give_up_button.visible = interaction.can_give_up()
+		_give_up_dialog.refresh(interaction)
 	if _city_selection_ui != null:
 		_city_selection_ui.refresh(interaction, _request_busy)
 	if _production_panel != null:
