@@ -59,7 +59,8 @@
 # - Research: `progress_state` is mirrored from the snapshot and always read
 #   for `my_actor_id` (never for whoever has the turn). The served
 #   `set_current_research` rows arrive in the summary slot and share its
-#   freshness; the tech view submits the exact served row.
+#   freshness; the tech view submits the exact served row. `research_per_turn`
+#   in the same response is the server's own number, never summed here.
 # - City economy: the selection response of an own city carries `city_economy`,
 #   the server's numbers and tiles. Nothing is worked out here. While
 #   `managing_citizens` is on, picking one of the city's tiles submits that
@@ -132,6 +133,7 @@ var served_city_selection: int = NO_SELECTION
 var end_turn_row: Dictionary = {}
 var end_turn_revision: int = -1
 var served_research_rows: Array = []
+var _research_per_turn_by_actor: Dictionary = {}
 
 # Independent freshness bookkeeping per request mode.
 var _serial_counter: int = 0
@@ -415,6 +417,8 @@ func accept_summary_legal_actions(serial: int, response: Dictionary) -> bool:
 				end_turn_row = (row_variant as Dictionary).duplicate(true)
 				end_turn_revision = revision
 				break
+		if response.has("research_per_turn"):
+			_research_per_turn_by_actor[int(response["actor_id"])] = int(response["research_per_turn"])
 		var research_variant = response.get("research_actions", null)
 		for row_variant in (research_variant if typeof(research_variant) == TYPE_ARRAY else []):
 			if typeof(row_variant) == TYPE_DICTIONARY:
@@ -621,12 +625,14 @@ static func _tech_title(science_id: String) -> String:
 func research_status_line() -> String:
 	if my_actor_id < 0 or turn_state.is_empty() or is_finished():
 		return ""
+	var income := research_per_turn()
+	var rate := " (+%d per turn)" % income if income > 0 else ""
 	var current := str(_own_progress().get("current_research_id", ""))
 	if current.is_empty():
-		return CHOOSE_RESEARCH_TEXT
+		return CHOOSE_RESEARCH_TEXT + rate
 	var info := research_info(current)
 	var line := "Researching: %s %d/%d" % [_tech_title(current), info["progress"], info["cost"]]
-	return line if research_income() > 0 else line + " - needs a capital"
+	return line + rate if _has_own_city() else line + " - needs a capital"
 
 
 # Names of the techs that can be chosen next, in tree data order.
@@ -659,13 +665,14 @@ func match_result_text() -> Dictionary:
 	}
 
 
-# Research per own turn. Only the capital (palace) gives any.
-func research_income() -> int:
-	var total := 0
-	for row in cities:
-		if typeof(row) == TYPE_DICTIONARY and int((row as Dictionary).get("owner_id", -1)) == my_actor_id:
-			total += _building_total(building_ids_of(row), "science")
-	return total
+# The server's research per own turn for the controlled player: the latest it has
+# told, kept through the opponent's turn. -1 before it has told any.
+func research_per_turn() -> int:
+	return int(_research_per_turn_by_actor.get(my_actor_id, -1))
+
+
+func _has_own_city() -> bool:
+	return cities.any(func(row): return typeof(row) == TYPE_DICTIONARY and int(row.get("owner_id", -1)) == my_actor_id)
 
 
 # Finished buildings of a city row. A city saved before buildings existed has
@@ -682,13 +689,6 @@ func building_ids_of(city: Dictionary) -> Array:
 		):
 			return []
 	return [BuildingDefinitionsScript.BUILDING_ID_PALACE]
-
-
-static func _building_total(building_ids: Array, key: String) -> int:
-	var total := 0
-	for building_id in building_ids:
-		total += int(BuildingDefinitionsScript.yield_effects(str(building_id)).get(key, 0))
-	return total
 
 
 # Classifies one terrain pick into an interaction directive.

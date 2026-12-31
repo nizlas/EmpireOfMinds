@@ -10,6 +10,7 @@ const WorldPlayScript = preload("res://cloud/world_play/cloud_world_play.gd")
 const OrbitCameraScript = preload("res://presentation/world/orbit_camera.gd")
 const OverviewScript = preload("res://cloud/world_play/world_tech_tree_overview.gd")
 const InteractionStateScript = preload("res://cloud/world_play/world_interaction_state.gd")
+const ProductionPanelScript = preload("res://cloud/world_play/world_city_production_panel.gd")
 
 var _total := 0
 var _fails := 0
@@ -49,9 +50,10 @@ func _run() -> void:
 	var effects := {}
 	for id in overlay.tech_ids():
 		effects[id] = overlay.tech_item_for_id(id).get_node("Research/Effect").text
-	_check(effects.values().count(OverviewScript.PLANNED_TEXT) == 16, "16 cards say their effects are planned")
+	_check(effects.values().count(OverviewScript.PLANNED_TEXT) == 15, "15 cards say their effects are planned")
 	_check(effects["controlled_fire"] == "In the game: Hearth" and effects["exoplanet_expedition"] == "In the game: wins the match", "working effects are named")
 	_check(effects["pottery_craft"] == "In the game: Pottery Workshop" and effects["seasonal_calendars"] == "In the game: Storage Hall", "the food buildings are named on their techs")
+	_check(effects["glyphic_records"] == "In the game: Archive Hut", "Archive Hut is named on its tech")
 	await _test_research(overview, overlay)
 
 	_check(not await _camera_reacts(), "drag, wheel and keys do not reach the map while open")
@@ -85,10 +87,11 @@ func _test_research(overview, overlay) -> void:
 	_check(button.disabled and state.research_row("controlled_fire").is_empty(), "no choice before the server serves it")
 	var serial: int = state.begin_summary_fetch()
 	var served := {"actor_id": 0, "revision": 1, "is_current_player": true, "selected_unit_id": null,
-		"actions": [{"schema_version": 1, "action_type": "end_turn", "actor_id": 0}], "research_actions": [row]}
+		"actions": [{"schema_version": 1, "action_type": "end_turn", "actor_id": 0}], "research_actions": [row], "research_per_turn": 3}
 	_check(state.accept_summary_legal_actions(serial, served), "the summary response is accepted")
 	overview.refresh(state, false)
 	_check(not button.disabled and button.text == "Research 0/6", "choosable: %s" % button.text)
+	_check(status.text.begins_with("Choose research (+3 per turn): Foraging Systems"), "the server's research rate is shown: %s" % status.text)
 	await process_frame
 	await _click(button.get_global_rect().get_center())
 	_check(chosen == ["controlled_fire"] and state.research_row("controlled_fire") == row, "a click reports the tech with its exact served row")
@@ -96,10 +99,10 @@ func _test_research(overview, overlay) -> void:
 	state.apply_snapshot(_snap(2, 1, "controlled_fire", 3, [], "", 0))
 	overview.refresh(state, false)
 	_check(button.disabled and button.text == "Researching 3/6", "own progress during the opponent's turn: %s" % button.text)
-	_check(status.text == "Researching: Controlled Fire 3/6", "status line: %s" % status.text)
+	_check(status.text == "Researching: Controlled Fire 3/6 (+3 per turn)", "status line: %s" % status.text)
 	state.apply_snapshot(_snap(3, 0, "", 6, ["controlled_fire"], "", 0))
 	overview.refresh(state, false)
-	_check(button.disabled and button.text == "Discovered" and status.text.begins_with("Choose research: ") and "Pottery Craft" in status.text, "the discovery opens Pottery Craft: %s" % status.text)
+	_check(button.disabled and button.text == "Discovered" and status.text.begins_with("Choose research (+3 per turn): ") and "Pottery Craft" in status.text, "the discovery opens Pottery Craft: %s" % status.text)
 	var texts := func() -> Array:
 		overview.refresh(state, false)
 		return ["stone_tools", "basic_mining", "bronze_alloying"].map(func(id: String) -> String:
@@ -117,18 +120,23 @@ func _test_research(overview, overlay) -> void:
 	var debug = InteractionStateScript.new(0)
 	debug.one_pc_debug = true
 	debug.apply_snapshot(_snap(4, 1, "controlled_fire", 3, [], "", 0))
-	_check(debug.my_actor_id == 1 and debug.research_status_line() == "Choose research", "one-PC debug shows the controlled player's research")
+	_check(debug.my_actor_id == 1 and debug.research_status_line() == "Choose research" and debug.research_per_turn() == -1, "one-PC debug shows the controlled player's research")
 	var old := _snap(7, 0, "", 0, [], "", 0)
 	old.erase("progress_state")
 	old["cities"][0].erase("building_ids")
 	state.apply_snapshot(old)
-	_check(state.research_status_line() == "Choose research" and state.research_income() == 1, "an old match reads as not started, with its capital")
+	_check(state.research_status_line() == "Choose research (+3 per turn)", "an old match reads as not started")
 	state.select_city(1)
 	_check(state.selected_city_economy_text() == "Built: none", "city without Hearth, before the economy is served")
 	var built := _snap(8, 0, "", 6, ["controlled_fire"], "", 0)
 	built["cities"][0]["building_ids"] = ["hearth", "palace"]
 	state.apply_snapshot(built)
 	_check(state.selected_city_economy_text() == "Built: Hearth", "city with Hearth: %s" % state.selected_city_economy_text())
+	built["revision"] = 9
+	built["cities"][0]["building_ids"] = ["archive_hut", "palace"]
+	state.apply_snapshot(built)
+	_check(state.selected_city_economy_text() == "Built: Archive Hut", "city with Archive Hut: %s" % state.selected_city_economy_text())
+	_check(ProductionPanelScript.display_text_for_project_id("build:archive_hut") == "Build Archive Hut (cost 12, +2 research)", "menu row names cost and effect")
 
 
 # Only the server's stored result ends the match; each seat reads its own side.

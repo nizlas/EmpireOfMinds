@@ -55,7 +55,7 @@ def test_registry_costs() -> None:
         "produce_unit:warrior": 6,
         "produce_unit:settler": 6,
         "build:hearth": 6, "build:pottery_workshop": 6, "build:storage_hall": 6,
-        "produce_unit:bronze_armed_warrior": 12,
+        "build:archive_hut": 12, "produce_unit:bronze_armed_warrior": 12,
     }
 
 

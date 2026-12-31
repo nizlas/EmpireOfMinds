@@ -9,7 +9,7 @@ PROJECT_ID_NONE: str = "none"
 
 _ORDERED_IDS: list[str] = [
     "produce_unit:warrior", "produce_unit:settler", "build:hearth",
-    "build:pottery_workshop", "build:storage_hall",
+    "build:pottery_workshop", "build:storage_hall", "build:archive_hut",
     "produce_unit:bronze_armed_warrior",
 ]
 
@@ -54,6 +54,15 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "produces_building_id": "storage_hall",
         "cost": 6,
         "role": "seasonal_calendars_building",
+    },
+    # Cost: provisional (owner, 2026-12-31).
+    "build:archive_hut": {
+        "id": "build:archive_hut",
+        "display_name": "Build Archive Hut",
+        "project_type": "build_building",
+        "produces_building_id": "archive_hut",
+        "cost": 12,
+        "role": "glyphic_records_building",
     },
     "produce_unit:bronze_armed_warrior": {
         "id": "produce_unit:bronze_armed_warrior",

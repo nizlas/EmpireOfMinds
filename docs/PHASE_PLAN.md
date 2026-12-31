@@ -2895,6 +2895,8 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2026-12-31: spruce model for the forest.** The owner's Meshy spruce replaces the cone firs in the 3D match. Presentation only: same tiles, number of trees, placement and variation. Extended the same day: one MultiMesh per forest tile and automatic level of detail, chosen by the owner after a local comparison. Details: [MAP_MODEL.md](MAP_MODEL.md), "Ground cover". **Manual gate for the final version: approved by the owner, 2026-12-31**: one MultiMesh per forest tile, the tested LOD levels, LOD bias 2.0 and shadows kept. Merged as PR 32 (approved revision `e3874972aab45ca074781b05526ad241c0b1495b`, merge commit `5e6c0c28978ffbf9b85c1eeb4929bdd959dd9037`). Larger maps and other assets are not verified. Later: a general LOD pipeline for other assets.
 
+**Ordered 2026-12-31: Archive Hut.** Glyphic Records opens a building for 12 production that gives +2 research per own turn, once per city. Rules: [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md), "Research in the 3D match". No new assets. Balance questions: Phase 7, the later balance pass. **Manual gate: PENDING (owner).**
+
 ### 3. Visual contract per unit type
 
 **Scope:** Worker, Slinger (Stone Tools), Tracker Scout (Animal Tracking), Mounted Scout (Pastoral Herding), Reed Boat (Fishing Methods), Archer, War Canoe (Timber Working), Bronze-Armed Warrior (Bronze Alloying), Cart Support Unit (Wheelwrighting) and Siege Precursor (Simple Levers), next to the baseline Warrior and Settler.
@@ -3004,6 +3006,8 @@ Repeatable scenarios, **`ActionLog`**, and tests for **regressions** where pract
 
 - Today's small integers for research and production are provisional test values, not final balance. That includes Fishing Methods (18) and Exoplanet Expedition (30).
 - The city economy's yields, growth thresholds and production costs (6/6/6/12) are provisional too. Look at more cities always being better: a Settler costs no population and every city has a free centre.
+- Archive Hut (12 production, +2 research) is provisional. Going for Glyphic Records first and building archives early risks being too obvious an opening, since victory needs every tech anyway. Archives in several cities strengthen expansion, especially while a Settler costs no population.
+- The proposal's victory times (about 278 own turns without archives, 140 with one, 112 with two, 103 with three) are worked examples with stated assumptions, not verified balance. The comparison of several cities assumed that the extra cities were already founded; later comparisons must also count the time to establish them, travel and what else the production could have made.
 - Introduce a finer numeric scale, so that smaller cost differences and bonuses are possible without large percentage jumps.
 - Balance production costs together with city growth, the population's work on surrounding tiles and what buildings add to yields.
 - Balance rising research costs through the tech tree against how research income develops.
