@@ -2748,3 +2748,13 @@ Decision (project owner): a tile holds one military and one civilian or support 
 When the attacker already escorts a unit, that pair takes the tile and the captured settler goes to the attacker's former tile, so no tile ever holds two civilians. Capture never affects a city on the tile. Which model a player sees on a shared tile is a local choice and not part of the match.
 
 Rules: MOVEMENT_RULES.md, "Two units on a tile"; ACTIONS.md, "Escort and capture".
+
+## 2026-12-31 - City combat, capture and elimination
+
+Decision (project owner): cities have 150 HP and base defence 20 plus the garrison's bonus. Every attack on the tile hits the city, and an enemy city is entered only by capture. The attack that brings it to 0 HP captures it, with everything that follows, as one change.
+
+A city heals 10 at every start of its owner's turn, also under attack, so that small repeated attacks cannot stop its recovery. This replaced a proposal where attacks blocked it. Its units heal only in a round without attack. A captured city yields nothing at the end of that turn; when it was captured is stored on its own, not read from the healing mark.
+
+Every player with a city has exactly one Palace, moved to the lowest city id when it is lost. A player is in the match while having a city, a settler or a unit that can capture cities. The last one left wins, beside Exoplanet Expedition. No time limit for a player without cities. A button to give up is approved as a separate step.
+
+Rules: CITIES.md, "City combat in the 3D match".

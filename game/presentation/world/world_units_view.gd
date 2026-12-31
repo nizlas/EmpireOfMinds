@@ -252,6 +252,7 @@ var _anchors_ready := false
 var _units_ready := false
 
 var _root_by_unit_id: Dictionary = {}
+var _strike_left_by_unit_id: Dictionary = {}  # unit id -> seconds of the strike clip left
 var _selected_unit_id := -1
 var _hidden_beside: Dictionary = {}  # shown unit id -> hidden unit id on its tile
 var _type_by_unit_id: Dictionary = {}
@@ -312,8 +313,32 @@ func _process(delta: float) -> void:
 	_step_ground_settle(delta)
 	_step_locomotion(delta)
 	_step_combat(delta)
+	_step_strikes(delta)
 	advance_facing(delta)
 	_update_shown_units()
+
+
+# --- attacking a city -------------------------------------------------------
+
+
+# The attacker strikes towards the city from its own tile. Decoration only: it
+# blocks nothing, and a step or a new snapshot without the unit simply ends it.
+func play_strike(unit_id: int, toward: Vector3) -> void:
+	if _root_by_unit_id.get(unit_id) == null or is_unit_moving(unit_id):
+		return
+	_facing_request_dir(unit_id, toward - visual_position_for_unit(unit_id), true)
+	_set_combat_support_grounding(unit_id, true)
+	_strike_left_by_unit_id[unit_id] = _play_semantic_clip_one_shot(unit_id, SEMANTIC_ATTACK_CLIP)
+
+
+func _step_strikes(delta: float) -> void:
+	for unit_id in _strike_left_by_unit_id.keys():
+		_strike_left_by_unit_id[unit_id] -= delta
+		if _root_by_unit_id.get(unit_id) == null or is_unit_moving(unit_id):
+			_strike_left_by_unit_id.erase(unit_id)
+		elif _strike_left_by_unit_id[unit_id] <= 0.0:
+			_strike_left_by_unit_id.erase(unit_id)
+			_restore_combatant_to_idle(unit_id)
 
 
 # --- two units on one tile --------------------------------------------------

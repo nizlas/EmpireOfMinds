@@ -11,15 +11,17 @@ world validators the POST path uses against the resolved authoritative
 WorldMap (moves / attacks) or the snapshot (found_city / production). Every
 returned action is therefore submit-ready by construction.
 
-Selected-unit ordering is deterministic: ALL legal attack_unit and capture_unit
-rows first (canonical DIRECTIONS order of the defender tile; a tile never has both),
+Selected-unit ordering is deterministic: ALL legal attack_unit, capture_unit and
+attack_city rows first (canonical DIRECTIONS order of the target tile; a tile never
+gives more than one),
 then the found_city row when legal, then the set_escort row when another own unit
 is on the tile, then all legal move_unit rows (canonical DIRECTIONS order of
 the destination tile). Unit summaries count all of them;
 settlers stay non-attacking and a unit that has attacked or has no movement
 points left advertises neither attacks nor moves (enforced by the validators).
 The response also carries unit_combat, the unit's effective strength for display
-(null when it cannot fight).
+(null when it cannot fight). The actor summary carries city_combat, the same for
+every city, foreign ones included: HP, base defence, garrison bonus and their sum.
 
 N8b: a selected own city returns submit-ready set_city_production rows in
 legacy deterministic order (none, then sorted project ids), filtered through
@@ -42,7 +44,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.domain import city_economy_rules, match_lifecycle, world_actions
+from app.domain import city_combat_rules, city_economy_rules, match_lifecycle, world_actions
 from app.domain.content import city_project_definitions as cpd
 from app.domain.content import progress_definitions
 from app.domain.hex_coord import DIRECTIONS
@@ -104,8 +106,8 @@ def _attack_actions_for_unit(
     actor_id: int,
     unit: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Submit-ready attack_unit and capture_unit rows in canonical DIRECTIONS
-    order of the defender tile — derived through the POST validators only
+    """Submit-ready attack_unit, capture_unit and attack_city rows in canonical
+    DIRECTIONS order of the target tile — derived through the POST validators only
     (never a second attack-legality implementation)."""
     from_q = int(unit["position"][0])
     from_r = int(unit["position"][1])
@@ -128,6 +130,20 @@ def _attack_actions_for_unit(
                     and world_actions.validate_attack_unit_target(world_map, snap, act)["ok"]
                 ):
                     out.append(act)
+        city = world_actions.city_at(snap, (from_q + dq, from_r + dr))
+        if city is not None:
+            act = {
+                "schema_version": world_actions.SCHEMA_VERSION,
+                "action_type": world_actions.ATTACK_CITY_ACTION_TYPE,
+                "actor_id": actor_id,
+                "attacker_id": int(unit["id"]),
+                "city_id": int(city["id"]),
+            }
+            if (
+                world_actions.validate_attack_city_pre_map(snap, act)["ok"]
+                and world_actions.validate_attack_city_target(world_map, snap, act)["ok"]
+            ):
+                out.append(act)
     return out
 
 
@@ -222,6 +238,7 @@ def _city_economy_payload(
         )
     return {
         "city_id": int(city["id"]),
+        "captured_this_turn": world_actions.captured_this_turn(snap, city),
         "population": e.population,
         "unemployed": e.unemployed,
         "food_income": e.food_income,
@@ -235,6 +252,23 @@ def _city_economy_payload(
         "production_buildings": e.production_buildings,
         "tiles": tiles,
     }
+
+
+def _city_combat_payload(snap: dict[str, Any]) -> list[dict[str, int]]:
+    out = []
+    for city in snap.get("cities", []):
+        s = world_actions.city_combat_strength(snap, city)
+        out.append(
+            {
+                "city_id": int(city["id"]),
+                "current_hp": world_actions.city_hp(city),
+                "max_hp": city_combat_rules.MAX_HP,
+                "strength": s.effective,
+                "base": s.base,
+                "garrison": s.bonus,
+            }
+        )
+    return out
 
 
 def _unit_combat_payload(unit: dict[str, Any]) -> dict[str, int] | None:
@@ -361,6 +395,7 @@ def compute_world_legal_actions_payload(
     out["actions"] = [_end_turn_action(actor_id)]
     out["research_actions"] = _set_current_research_actions(snap, actor_id)
     out["research_per_turn"] = world_actions.research_per_turn(snap, actor_id)
+    out["city_combat"] = _city_combat_payload(snap)
     unit_summaries: list[dict[str, int]] = []
     for u in snap.get("units", []):
         if int(u["owner_id"]) != actor_id:

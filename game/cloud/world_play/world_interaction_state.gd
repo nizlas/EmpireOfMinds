@@ -35,7 +35,10 @@
 #   Attack-target tiles are looked up from the held snapshot's defender
 #   positions for MARKER PLACEMENT ONLY — legality stays entirely served;
 #   picking a marked defender tile submits that exact served row.
-#   `capture_unit` rows have the same shape and are kept and picked with them.
+#   `capture_unit` rows have the same shape and are kept and picked with them, and
+#   `attack_city` rows too: their tile is the city's.
+# - City combat: `city_combat` in the summary response is the server's strength of
+#   every city, shown on the banners during the own turn. HP comes from the snapshot.
 # - Two units on a tile: a tile pick means the unit already selected there, else
 #   the military one; the banner's symbols choose either (`can_select_own_unit`).
 #   The served `set_escort` row links them or ends the link.
@@ -88,6 +91,7 @@ const PICK_SUBMIT_CITY_TILE := "submit_city_tile"
 
 const NO_SELECTION := -1
 
+const RESULT_LAST_PLAYER_STANDING := "last_player_standing"  # else the victory tech's id
 const CHOOSE_RESEARCH_TEXT := "Choose research"
 const RESEARCH_AVAILABLE := "available"
 const RESEARCH_CURRENT := "current"
@@ -134,6 +138,7 @@ var _city_economy: Dictionary = {}
 # The server's strength of the selected unit (`unit_combat`), kept the same way and
 # shown only while it belongs to the unit's present HP.
 var _unit_combat: Dictionary = {}
+var _city_combat: Dictionary = {}  # city id -> served row, dropped when the turn changes
 var managing_citizens := false
 var served_city_selection: int = NO_SELECTION
 
@@ -338,6 +343,7 @@ func apply_snapshot(snap: Dictionary) -> Dictionary:
 	# Managing citizens ends with the turn and with the match.
 	if turn_state != previous_turn or is_finished():
 		managing_citizens = false
+		_city_combat = {}
 
 	# N7g.3: EVERY snapshot apply resolves the combat gate — the deferred
 	# combat apply on sequence completion, and any superseding authoritative
@@ -453,6 +459,9 @@ func accept_summary_legal_actions(serial: int, response: Dictionary) -> bool:
 				break
 		if response.has("research_per_turn"):
 			_research_per_turn_by_actor[int(response["actor_id"])] = int(response["research_per_turn"])
+		_city_combat = {}
+		for row in response.get("city_combat", []):
+			_city_combat[int(row["city_id"])] = row
 		var research_variant = response.get("research_actions", null)
 		for row_variant in (research_variant if typeof(research_variant) == TYPE_ARRAY else []):
 			if typeof(row_variant) == TYPE_DICTIONARY:
@@ -501,7 +510,7 @@ func accept_selection_legal_actions(serial: int, response: Dictionary) -> bool:
 			var action_type := str((row_variant as Dictionary).get("action_type", ""))
 			if action_type == "move_unit":
 				served_move_rows.append((row_variant as Dictionary).duplicate(true))
-			elif action_type in ["attack_unit", "capture_unit"]:
+			elif action_type in ["attack_unit", "capture_unit", "attack_city"]:
 				served_attack_rows.append((row_variant as Dictionary).duplicate(true))
 			elif action_type == "found_city" and served_found_city_row.is_empty():
 				served_found_city_row = (row_variant as Dictionary).duplicate(true)
@@ -574,7 +583,7 @@ func move_row_for_tile(tile: Vector2i) -> Dictionary:
 # only, never legality. Returns null when the defender is not in the
 # snapshot (the row is then unrenderable and unclickable).
 func _attack_row_tile(row: Dictionary):
-	var defender := unit_by_id(int(row.get("defender_id", -1)))
+	var defender := city_by_id(int(row["city_id"])) if row.has("city_id") else unit_by_id(int(row.get("defender_id", -1)))
 	var pos_variant = defender.get("position", null)
 	if typeof(pos_variant) != TYPE_ARRAY or (pos_variant as Array).size() != 2:
 		return null
@@ -697,10 +706,11 @@ func match_result_text() -> Dictionary:
 	var title := "%s wins!" % winner_name
 	if not one_pc_debug and my_actor_id >= 0:
 		title = "Victory!" if my_actor_id == winner else "Defeat"
-	return {
-		"title": title,
-		"reason": "%s completed %s first." % [winner_name, _tech_title(str(match_result.get("reason", "")))],
-	}
+	var reason := str(match_result.get("reason", ""))
+	var text := "%s completed %s first." % [winner_name, _tech_title(reason)]
+	if reason == RESULT_LAST_PLAYER_STANDING:
+		text = "%s is the last player left in the match." % winner_name
+	return {"title": title, "reason": text}
 
 
 # The server's research per own turn for the controlled player: the latest it has
@@ -945,6 +955,28 @@ func selected_unit_strength_text() -> String:
 	return text
 
 
+# "Defence 30 (20 + 10 garrison)" per city id, from the server's numbers.
+func city_defence_texts() -> Dictionary:
+	var out := {}
+	for id in _city_combat:
+		var row: Dictionary = _city_combat[id]
+		out[id] = "Defence %d" % int(row["strength"])
+		if int(row["garrison"]) > 0:
+			out[id] += " (%d + %d garrison)" % [int(row["base"]), int(row["garrison"])]
+	return out
+
+
+# One line about an accepted city attack: HP really lost, from the server's event.
+static func city_attack_text(event: Dictionary) -> String:
+	var city := str(event["city_name"])
+	if bool(event["city_captured"]):
+		return "%s captured!" % city
+	var text := "%s lost %d HP (%d left)." % [city, int(event["city_damage_taken"]), int(event["city_hp_after"])]
+	if bool(event["attacker_killed"]):
+		return text + " The attacker was killed."
+	return text + " The attacker lost %d HP." % int(event["attacker_damage_taken"])
+
+
 # "1/2": the snapshot's movement points left, of the type's maximum.
 static func moves_text(unit: Dictionary) -> String:
 	return "%d/%d" % [int(unit["remaining_movement"]), UnitDefinitionsScript.max_movement_for_type(str(unit.get("type_id", "")))]
@@ -999,6 +1031,8 @@ func selected_city_economy_text() -> String:
 		return ""
 	var lines: Array[String] = []
 	var e := city_economy()
+	if bool(e.get("captured_this_turn", false)):
+		lines.append("Captured this turn: gives nothing until your next turn")
 	if not e.is_empty():
 		var net := int(e["food_net"])
 		var stored := int(e["food_stored"])

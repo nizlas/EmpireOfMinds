@@ -6,7 +6,8 @@
 # for each (military, civilian; the chosen one framed) and a chain when they are
 # linked. The viewer's own symbols are buttons that report `unit_symbol_pressed`.
 # Cities: owner colour + name; the viewer's OWN cities also show
-# production and progress.
+# production and progress. Every city shows its HP bar and, while the server has
+# told it, its defence.
 #
 # Data, never invented here: rows come from the held snapshot (owner_id,
 # current_hp, remaining_movement, name, current_project), maximums and names from the content
@@ -40,6 +41,7 @@ const BAR_SIZE := Vector2(92.0, 12.0)
 const STRIP_WIDTH := 24.0
 const PAD := Vector2(10.0, 5.0)
 const STACK_GAP := 6.0
+const CITY_MAX_HP := 150  # city_combat_rules.py; also the HP of a city saved without any
 const SYMBOL_SIZE := 64.0
 const SYMBOL_GAP := 26.0  # room for the chain
 const SYMBOL_PIXELS := 128
@@ -60,6 +62,7 @@ var _combat_snapshot: Dictionary = {}
 var _viewer_id := -1
 var _selected_unit_id := -1
 var _strength_text := ""  # of the selected unit, from the server's answer
+var _city_defence: Dictionary = {}  # city id -> text, from the server's answer
 var _canvas: Control = null
 var _symbol_buttons: Dictionary = {}  # unit id -> Button
 var _symbol_textures: Dictionary = {}  # type id -> Texture2D or null
@@ -83,7 +86,8 @@ func attach(world, units_view, cities_view) -> void:
 
 # `viewer_id` is the player this client acts as (in one-PC debug the player it
 # currently controls); it decides only whose production is shown.
-func set_state(snapshot: Dictionary, viewer_id: int, selected_unit_id: int, combat_snapshot = null, strength_text := "") -> void:
+func set_state(snapshot: Dictionary, viewer_id: int, selected_unit_id: int, combat_snapshot = null, strength_text := "", city_defence := {}) -> void:
+	_city_defence = city_defence
 	_snapshot = snapshot
 	_viewer_id = viewer_id
 	_selected_unit_id = selected_unit_id
@@ -152,7 +156,7 @@ func _symbols(shown: Dictionary, companion: Dictionary) -> Array:
 	})
 
 
-# One entry per rendered city: {id, tile, color, name, production}. production is
+# One entry per rendered city: {id, tile, color, name, production, hp, defence}. production is
 # "" for every city the viewer does not own.
 func city_labels() -> Array:
 	var out: Array = []
@@ -165,6 +169,8 @@ func city_labels() -> Array:
 			"id": id, "tile": _tile_of(row), "name": str(row.get("name", "")),
 			"color": UnitNameplateViewScript.owner_nameplate_accent_color(owner_id),
 			"production": production_text(row.get("current_project")) if owner_id == _viewer_id else "",
+			"hp": int(row.get("current_hp", CITY_MAX_HP)),
+			"defence": str(_city_defence.get(id, "")),
 		})
 	return out
 
@@ -370,6 +376,10 @@ func _draw_unit(u: Dictionary, rect: Rect2, k: float) -> void:
 		left + 3.0 * k, rect.end.y - (BAR_SIZE.y + 3.0) * k,
 		rect.end.x - left - 6.0 * k, BAR_SIZE.y * k
 	)
+	_draw_hp_bar(bar, ratio)
+
+
+func _draw_hp_bar(bar: Rect2, ratio: float) -> void:
 	_canvas.draw_rect(bar, BAR_BACK)
 	var fill := bar.grow(-1.0)
 	fill.size.x *= ratio
@@ -382,16 +392,26 @@ func _draw_city(c: Dictionary, at: Dictionary) -> void:
 	var small_size := int(SMALL_FONT_SIZE * k)
 	var width := _text_width(c["name"], name_size)
 	var height := (FONT_SIZE + 2.0 * PAD.y) * k
+	var lines: Array[String] = ["HP %d/%d" % [c["hp"], CITY_MAX_HP]]
+	if not str(c["defence"]).is_empty():
+		lines[0] += "  " + c["defence"]
 	if not str(c["production"]).is_empty():
-		width = maxf(width, _text_width(c["production"], small_size))
-		height += (SMALL_FONT_SIZE + 2.0) * k
+		lines.append(c["production"])
+	for line in lines:
+		width = maxf(width, _text_width(line, small_size))
+	height += (lines.size() * (SMALL_FONT_SIZE + 4.0) + BAR_SIZE.y + 6.0) * k
 	var size := Vector2(width + (STRIP_WIDTH + 2.0 * PAD.x) * k, height)
 	var rect := Rect2(at["screen"] - Vector2(size.x * 0.5, size.y), size)
 	_draw_plate(rect, c["color"], k)
 	var left := rect.position + Vector2((STRIP_WIDTH + PAD.x) * k, PAD.y * k * 0.5)
 	_draw_text(c["name"], left, name_size)
-	if not str(c["production"]).is_empty():
-		_draw_text(c["production"], left + Vector2(0.0, (FONT_SIZE + 3.0) * k), small_size)
+	for i in lines.size():
+		_draw_text(lines[i], left + Vector2(0.0, (FONT_SIZE + 3.0 + i * (SMALL_FONT_SIZE + 4.0)) * k), small_size)
+	var bar_left := rect.position.x + (STRIP_WIDTH + 3.0) * k
+	_draw_hp_bar(
+		Rect2(bar_left, rect.end.y - (BAR_SIZE.y + 3.0) * k, rect.end.x - bar_left - 3.0 * k, BAR_SIZE.y * k),
+		clampf(float(c["hp"]) / CITY_MAX_HP, 0.0, 1.0)
+	)
 
 
 func _draw_plate(rect: Rect2, accent: Color, k: float) -> void:

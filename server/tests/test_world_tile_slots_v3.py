@@ -346,12 +346,18 @@ def test_plain_combat_is_unchanged(game: Game) -> None:
 
 
 def _settler_on_b(game: Game, guarded: bool, guard_hp: int = 1) -> None:
-    """Enemy settler 3 on b, with warrior 4 there or out of the way."""
+    """Enemy settler 3 on b, with warrior 4 there or out of the way. Warrior 9
+    keeps the enemy in the match."""
     _edit(game.id, 3, position=list(game.b), current_hp=60)
     if guarded:
         _edit(game.id, 4, current_hp=guard_hp)
     else:
         _drop(game.id, 4)
+    snap = file_store.read_snapshot(game.id)
+    snap["units"].append(
+        {**_unit(snap, 2), "id": 9, "owner_id": 1, "position": [2, 13], "current_hp": 100}
+    )
+    file_store.write_snapshot(game.id, snap)
 
 
 def _assert_captured(game: Game, snap: dict, pos) -> None:
@@ -440,17 +446,6 @@ def test_recaptured_settler_waits_again(game: Game) -> None:
     game.do(_end_turn(0))
     snap = game.do(_capture(1, 4, 1))
     assert _unit(snap, 1)["owner_id"] == 1 and _unit(snap, 1)["just_captured"] is True
-
-
-def test_capture_on_a_city_tile_leaves_the_city_alone(game: Game) -> None:
-    _settler_on_b(game, guarded=False)
-    city = {
-        "id": 1, "owner_id": 1, "position": list(game.b), "name": "C", "building_ids": ["palace"],
-        "owned_tiles": [list(game.b)], "current_project": None,
-    }
-    _seed_city(game.id, city)
-    before = file_store.read_snapshot(game.id)["cities"]
-    assert game.do(_capture(0, 2, 3))["cities"] == before
 
 
 def test_unit_rows_without_the_new_fields_still_work(game: Game) -> None:

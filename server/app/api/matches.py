@@ -208,10 +208,25 @@ def _handle_world_move_unit(match_id: str, snap: dict[str, Any], action: dict[st
 
 
 def _store_world_action(
-    match_id: str, new_snap: dict[str, Any], event: dict[str, Any]
+    match_id: str, new_snap: dict[str, Any], event: dict[str, Any], *, may_eliminate: bool = False
 ) -> dict[str, Any]:
+    """One snapshot write and the accepted event. ``may_eliminate``: the action can
+    cost a player a city or a unit, so the match may end with it."""
+    after_events: list[dict[str, Any]] = []
+    if may_eliminate:
+        new_snap, after_events = world_actions.settle_elimination(new_snap)
     file_store.write_snapshot(match_id, new_snap)
     file_store.append_event(match_id, event)
+    for i, after in enumerate(after_events, start=1):
+        file_store.append_event(
+            match_id,
+            {
+                **after,
+                "index": event["index"] + i,
+                "revision": event["revision"],
+                "accepted_at": event["accepted_at"],
+            },
+        )
     return {
         "accepted": True,
         "reason": "",
@@ -243,7 +258,45 @@ def _handle_world_capture_unit(match_id: str, snap: dict[str, Any], action: dict
         "attacker_position": attacker["position"],
         "defender_position": target["position"],
         "captured_unit_ids": world_actions.captured_unit_ids(snap, new_snap),
-    })
+    }, may_eliminate=True)
+
+
+def _handle_world_attack_city(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    """Two-phase validation as attack_unit; damage, capture and a finished match
+    are stored as one change."""
+    vr = world_actions.validate_attack_city_pre_map(snap, action)
+    if not vr["ok"]:
+        return _reject(str(vr["reason"]))
+    world_map = _resolve_world_map_or_500(snap)
+    vr = world_actions.validate_attack_city_target(world_map, snap, action)
+    if not vr["ok"]:
+        return _reject(str(vr["reason"]))
+    new_snap, result = world_actions.apply_attack_city(snap, action)
+    city = world_actions.city_by_id(snap, action["city_id"])
+    garrison = result["garrison"]
+    captured = result["defender_killed"]
+    event = {
+        **_world_event_head(match_id, new_snap, action),
+        "attacker_id": action["attacker_id"],
+        "city_id": action["city_id"],
+        "city_name": city["name"],
+        "previous_owner_id": city["owner_id"],
+        "attacker_position": world_actions.unit_by_id(snap, action["attacker_id"])["position"],
+        "city_position": city["position"],
+        "attacker_strength": result["attacker_strength"],
+        "city_strength": result["defender_strength"],
+        "attacker_damage_taken": result["attacker_damage_taken"],
+        "city_damage_taken": result["defender_damage_taken"],
+        "attacker_hp_after": result["attacker_hp_after"],
+        "city_hp_after": result["defender_hp_after"],
+        "attacker_killed": result["attacker_killed"],
+        "retaliated": result["retaliated"],
+        "city_captured": captured,
+    }
+    if captured:
+        event["captured_unit_ids"] = world_actions.captured_unit_ids(snap, new_snap)
+        event["destroyed_unit_ids"] = [] if garrison is None else [garrison["id"]]
+    return _store_world_action(match_id, new_snap, event, may_eliminate=True)
 
 
 def _handle_world_set_escort(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
@@ -325,7 +378,7 @@ def _handle_world_attack_unit(match_id: str, snap: dict[str, Any], action: dict[
     captured = world_actions.captured_unit_ids(snap, new_snap)
     if captured:
         event["captured_unit_ids"] = captured
-    return _store_world_action(match_id, new_snap, event)
+    return _store_world_action(match_id, new_snap, event, may_eliminate=True)
 
 
 def _handle_world_end_turn(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
@@ -451,6 +504,8 @@ def _post_world_action(
         return _handle_world_attack_unit(match_id, snap, action)
     if at == world_actions.CAPTURE_UNIT_ACTION_TYPE:
         return _handle_world_capture_unit(match_id, snap, action)
+    if at == world_actions.ATTACK_CITY_ACTION_TYPE:
+        return _handle_world_attack_city(match_id, snap, action)
     if at == world_actions.SET_ESCORT_ACTION_TYPE:
         return _handle_world_set_escort(match_id, snap, action)
     if at == world_actions.FOUND_CITY_ACTION_TYPE:

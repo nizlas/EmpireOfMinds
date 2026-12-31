@@ -40,8 +40,20 @@ military unit on its tile, under the same rules as an attack but without damage.
 An attack that wins the tile takes the settler there too. The captured unit keeps
 its HP, has no movement left and cannot found a city until its new owner's next
 turn (just_captured). It stays on the taken tile, or goes to the attacker's
-former tile when the attacker brought an escorted unit of its own. A city on the
-tile is not affected: units have always been able to enter a foreign city's tile.
+former tile when the attacker brought an escorted unit of its own.
+
+Cities: attack_city (schema_version 1, actor_id, attacker_id, city_id) is melee
+under the same rules as attack_unit, with the city as defender (city_combat_rules).
+An enemy city protects everything on its tile and can only be entered by capture:
+no step, attack_unit or capture_unit reaches the tile. At 0 HP it is captured in
+the same action: garrison destroyed, settler captured, tile taken, city handed over.
+The captured city yields nothing at the end of the turn it was captured in
+(captured_in_turn holds that turn's number). attacked_since_owner_turn is separate:
+it only stops the healing of units on the tile.
+
+Elimination: after attack_unit, capture_unit and attack_city, a player without a
+city, a settler and a unit that can capture cities is out; the last one left wins
+(settle_elimination).
 
 N8a found_city and N8b set_city_production are thin snapshot-v3 adapters
 over the CANONICAL gameplay rules (N8R single-gameplay-core recovery):
@@ -105,16 +117,22 @@ Locked first-failure reject order (docs/CLOUD_API_V0.md):
     -> movement_exhausted
     -> destination_not_on_map -> destination_not_adjacent
     -> destination_edge_missing -> destination_cliff_blocked
-    -> destination_occupied -> escort_movement_exhausted
+    -> destination_enemy_city -> destination_occupied -> escort_movement_exhausted
   attack_unit: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_attacker
     -> unknown_defender -> actor_not_owner -> attacker_not_warrior
     -> defender_not_warrior -> cannot_attack_own_unit
     -> attacker_already_attacked -> movement_exhausted
-    -> escort_movement_exhausted -> defender_not_adjacent
+    -> escort_movement_exhausted -> target_in_city -> defender_not_adjacent
     -> attack_edge_missing -> attack_cliff_blocked
   capture_unit: as attack_unit, with target_cannot_be_captured in place of
     defender_not_warrior, and target_is_protected after cannot_attack_own_unit
+  attack_city: wrong_action_type -> unsupported_schema_version
+    -> malformed_action -> not_current_player -> unknown_attacker
+    -> unknown_city -> actor_not_owner -> attacker_cannot_capture_city
+    -> cannot_attack_own_city -> attacker_already_attacked
+    -> movement_exhausted -> escort_movement_exhausted
+    -> defender_not_adjacent -> attack_edge_missing -> attack_cliff_blocked
   set_escort: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_unit
     -> unit_not_owned_by_player -> no_unit_to_escort -> escort_already_set
@@ -144,6 +162,7 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from app.domain import (
+    city_combat_rules,
     city_economy_rules,
     city_founding_rules,
     city_production_rules,
@@ -167,6 +186,7 @@ MOVE_UNIT_ACTION_TYPE = "move_unit"
 END_TURN_ACTION_TYPE = "end_turn"
 ATTACK_UNIT_ACTION_TYPE = "attack_unit"
 CAPTURE_UNIT_ACTION_TYPE = "capture_unit"
+ATTACK_CITY_ACTION_TYPE = "attack_city"
 SET_ESCORT_ACTION_TYPE = "set_escort"
 FOUND_CITY_ACTION_TYPE = "found_city"
 SET_CITY_PRODUCTION_ACTION_TYPE = "set_city_production"
@@ -252,6 +272,42 @@ def city_by_id(snap: dict[str, Any], city_id: int) -> dict[str, Any] | None:
     return None
 
 
+def city_hp(city: dict[str, Any]) -> int:
+    """A city saved before city combat has no HP stored: it reads as undamaged."""
+    return int(city.get("current_hp", city_combat_rules.MAX_HP))
+
+
+def city_garrison(snap: dict[str, Any], city: dict[str, Any]) -> dict[str, Any] | None:
+    """The owner's military unit on the city tile."""
+    for u in units_at(snap, _tile(city["position"])):
+        if (
+            u["owner_id"] == city["owner_id"]
+            and unit_definitions.tile_slot(u["type_id"]) == unit_definitions.SLOT_MILITARY
+        ):
+            return u
+    return None
+
+
+def city_combat_strength(snap: dict[str, Any], city: dict[str, Any]) -> CombatStrength:
+    garrison = city_garrison(snap, city)
+    return city_combat_rules.city_strength(
+        0
+        if garrison is None
+        else city_combat_rules.garrison_bonus(garrison["type_id"], int(garrison["current_hp"]))
+    )
+
+
+def enemy_city_at(snap: dict[str, Any], pos: tuple[int, int], owner_id: int) -> bool:
+    city = city_at(snap, pos)
+    return city is not None and int(city["owner_id"]) != owner_id
+
+
+def captured_this_turn(snap: dict[str, Any], city: dict[str, Any]) -> bool:
+    """Captured in the running turn: a player's turns have different numbers, and
+    only the current player captures."""
+    return city.get("captured_in_turn") == snap["turn_state"]["turn_number"]
+
+
 def remaining_movement(unit: dict[str, Any]) -> int:
     """The unit's movement points. A unit saved before they existed has none
     stored: it reads as full, or as spent when it has attacked this turn, and
@@ -282,8 +338,9 @@ def progress_state_for(snap: dict[str, Any]) -> ProgressState:
 
 def city_building_ids(snap: dict[str, Any], city: dict[str, Any]) -> list[str]:
     """The city's finished buildings. A city saved before buildings existed
-    has no list: the owner's first city (lowest id; cities are never removed)
-    is the capital and has the palace."""
+    has no list: the owner's first city (lowest id) is the capital and has the
+    palace. A capture stores the list on every city, so this never reads a
+    city that has changed owner."""
     stored = city.get("building_ids")
     if isinstance(stored, list):
         return [str(b) for b in stored]
@@ -441,6 +498,8 @@ def validate_move_unit_destination(
     if world_map.edge_between(from_c, to_c).transition == EDGE_CLIFF:
         return _fail("destination_cliff_blocked")
     unit = _unit_by_id(snap, int(action["unit_id"]))
+    if enemy_city_at(snap, to_c, int(unit["owner_id"])):
+        return _fail("destination_enemy_city")
     partner = escort_partner(snap, unit)
     present = [_occupant(u) for u in units_at(snap, to_c)]
     for mover in [unit] if partner is None else [unit, partner]:
@@ -535,6 +594,42 @@ def _validate_melee_pre_map(
         return _fail("cannot_attack_own_unit")
     if capture and _tile_companion(snap, defender) is not None:
         return _fail("target_is_protected")
+    vr = _attack_budget(snap, attacker)
+    if not vr["ok"]:
+        return vr
+    city = city_at(snap, _tile(defender["position"]))
+    if city is not None and city["owner_id"] == defender["owner_id"]:
+        return _fail("target_in_city")
+    return _ok()
+
+
+def validate_attack_city_pre_map(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    if action.get("action_type") != ATTACK_CITY_ACTION_TYPE:
+        return _fail("wrong_action_type")
+    schema = action.get("schema_version")
+    if not _is_exact_int(schema) or schema != SCHEMA_VERSION:
+        return _fail("unsupported_schema_version")
+    if not all(_is_exact_int(action.get(k)) for k in ("actor_id", "attacker_id", "city_id")):
+        return _fail("malformed_action")
+    if action["actor_id"] != _current_player_id(snap):
+        return _fail("not_current_player")
+    attacker = _unit_by_id(snap, action["attacker_id"])
+    if attacker is None:
+        return _fail("unknown_attacker")
+    city = city_by_id(snap, action["city_id"])
+    if city is None:
+        return _fail("unknown_city")
+    if int(attacker["owner_id"]) != action["actor_id"]:
+        return _fail("actor_not_owner")
+    if not unit_definitions.can_capture_city(str(attacker["type_id"])):
+        return _fail("attacker_cannot_capture_city")
+    if int(city["owner_id"]) == action["actor_id"]:
+        return _fail("cannot_attack_own_city")
+    return _attack_budget(snap, attacker)
+
+
+def _attack_budget(snap: dict[str, Any], attacker: dict[str, Any]) -> dict[str, Any]:
+    """One attack per turn, a point left, and an escorted unit that can follow."""
     if bool(attacker.get("has_attacked", False)):
         return _fail("attacker_already_attacked")
     if not movement_points.can_attack(remaining_movement(attacker)):
@@ -555,10 +650,21 @@ def validate_attack_unit_target(
     """Adjacency + edge legality from the authoritative WorldMap only — the
     SAME single edge-legality source movement uses: melee requires a smooth
     connecting edge; a cliff or a missing record blocks fail-closed."""
-    attacker = _unit_by_id(snap, int(action["attacker_id"]))
     defender = _unit_by_id(snap, int(action["defender_id"]))
-    a_pos = (int(attacker["position"][0]), int(attacker["position"][1]))
-    d_pos = (int(defender["position"][0]), int(defender["position"][1]))
+    return _validate_melee_edge(world_map, snap, action, _tile(defender["position"]))
+
+
+def validate_attack_city_target(
+    world_map: WorldMap, snap: dict[str, Any], action: dict[str, Any]
+) -> dict[str, Any]:
+    city = city_by_id(snap, action["city_id"])
+    return _validate_melee_edge(world_map, snap, action, _tile(city["position"]))
+
+
+def _validate_melee_edge(
+    world_map: WorldMap, snap: dict[str, Any], action: dict[str, Any], d_pos: tuple[int, int]
+) -> dict[str, Any]:
+    a_pos = _tile(_unit_by_id(snap, int(action["attacker_id"]))["position"])
     delta = (d_pos[0] - a_pos[0], d_pos[1] - a_pos[1])
     if delta not in DIRECTIONS:
         return _fail("defender_not_adjacent")
@@ -639,6 +745,113 @@ def apply_capture_unit(snap: dict[str, Any], action: dict[str, Any]) -> dict[str
     target = _unit_by_id(snap, int(action["defender_id"]))
     _take_tile(units, int(action["attacker_id"]), list(target["position"]))
     return _with_units(snap, units)
+
+
+def apply_attack_city(
+    snap: dict[str, Any], action: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The whole attack, capture included, as one new snapshot plus the combat
+    result. Only after both validation phases returned ok."""
+    attacker_id, city_id = action["attacker_id"], action["city_id"]
+    attacker, city = _unit_by_id(snap, attacker_id), city_by_id(snap, city_id)
+    strength = unit_combat_strength(attacker)
+    assert strength is not None
+    result = resolve_combat(
+        strength.effective,
+        city_combat_strength(snap, city).effective,
+        int(attacker["current_hp"]),
+        city_hp(city),
+    )
+    captured = bool(result["defender_killed"])
+    garrison = city_garrison(snap, city) if captured else None
+    units = []
+    for u in snap["units"]:
+        if garrison is not None and u["id"] == garrison["id"]:
+            continue
+        if u["id"] == attacker_id:
+            if result["attacker_killed"]:
+                continue
+            units.append(
+                {
+                    **u,
+                    "current_hp": result["attacker_hp_after"],
+                    "has_attacked": True,
+                    "remaining_movement": movement_points.AFTER_ATTACK,
+                }
+            )
+        elif result["attacker_killed"] and u.get("escorted_by") == attacker_id:
+            units.append(_unlinked(u))
+        else:
+            units.append(dict(u))
+    if captured:
+        _take_tile(units, attacker_id, list(city["position"]))
+        cities = _cities_after_capture(snap, city_id, int(attacker["owner_id"]))
+    else:
+        cities = [
+            {**c, "current_hp": result["defender_hp_after"], "attacked_since_owner_turn": True}
+            if c["id"] == city_id
+            else c
+            for c in snap["cities"]
+        ]
+    return {**_with_units(snap, units), "cities": cities}, {**result, "garrison": garrison}
+
+
+def _cities_after_capture(
+    snap: dict[str, Any], city_id: int, new_owner_id: int
+) -> list[dict[str, Any]]:
+    buildings = city_combat_rules.buildings_after_capture(
+        {
+            c["id"]: city_combat_rules.CityHolding(c["owner_id"], city_building_ids(snap, c))
+            for c in snap["cities"]
+        },
+        city_id,
+        new_owner_id,
+    )
+    out = []
+    for c in snap["cities"]:
+        row = {**c, "building_ids": buildings[c["id"]]}
+        if c["id"] == city_id:
+            row.update(
+                owner_id=new_owner_id,
+                current_hp=city_combat_rules.CAPTURED_HP,
+                population=city_combat_rules.population_after_capture(int(c["population"])),
+                food_stored=0,
+                locked_tiles=[],
+                current_project=None,
+                attacked_since_owner_turn=True,
+                captured_in_turn=snap["turn_state"]["turn_number"],
+            )
+        out.append(row)
+    return out
+
+
+def _is_in_the_match(snap: dict[str, Any], player: int) -> bool:
+    return any(c["owner_id"] == player for c in snap.get("cities", [])) or any(
+        u["owner_id"] == player
+        and (
+            unit_definitions.can_found_city(u["type_id"])
+            or unit_definitions.can_capture_city(u["type_id"])
+        )
+        for u in snap["units"]
+    )
+
+
+def settle_elimination(
+    snap: dict[str, Any],
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Called on the finished state of an action that can cost a player a city or
+    a unit. Eliminated players lose their remaining units; the last player left
+    wins. Returns the snapshot and the unstamped match_finished event, if any."""
+    left = [p for p in snap["turn_state"]["players"] if _is_in_the_match(snap, p)]
+    if len(left) == len(snap["turn_state"]["players"]):
+        return snap, []
+    snap = {**snap, "units": [u for u in snap["units"] if u["owner_id"] in left]}
+    if len(left) != 1:
+        return snap, []
+    snap, event = match_lifecycle.finish_match(
+        snap, left[0], match_lifecycle.REASON_LAST_PLAYER_STANDING
+    )
+    return snap, [event]
 
 
 def validate_set_escort(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
@@ -797,6 +1010,7 @@ def apply_found_city(
         "name": t.name,
         "current_project": t.current_project,
         "building_ids": [building_definitions.BUILDING_ID_PALACE] if t.is_capital else [],
+        "current_hp": city_combat_rules.MAX_HP,
         "owned_tiles": [
             list(tile)
             for tile in city_territory_rules.starting_tiles(
@@ -994,11 +1208,12 @@ def apply_set_current_research(
 
 
 def research_per_turn(snap: dict[str, Any], owner_id: int) -> int:
-    """What the player's finished buildings give one research per own turn."""
+    """What the player's finished buildings give at the end of the player's present
+    or next turn. A city captured this turn gives nothing yet."""
     return sum(
         building_definitions.total_yield(city_building_ids(snap, c), "science")
         for c in snap.get("cities", [])
-        if int(c["owner_id"]) == owner_id
+        if int(c["owner_id"]) == owner_id and not captured_this_turn(snap, c)
     )
 
 
@@ -1073,6 +1288,39 @@ def resolve_production_spawn_tile(
     return None
 
 
+def _heal_cities(
+    units: list[dict[str, Any]], cities: list[dict[str, Any]], player: int
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The start of ``player``'s turn: every city heals; its units only if it was
+    not attacked since the last time. The mark is read before it is cleared."""
+    resting = {
+        _tile(c["position"])
+        for c in cities
+        if c["owner_id"] == player and not c.get("attacked_since_owner_turn", False)
+    }
+    healed_units = [
+        {
+            **u,
+            "current_hp": city_combat_rules.healed(
+                int(u["current_hp"]), unit_definitions.max_hp_for_type(u["type_id"])
+            ),
+        }
+        if u["owner_id"] == player and _tile(u["position"]) in resting
+        else u
+        for u in units
+    ]
+    healed_cities = [
+        {
+            **{k: v for k, v in c.items() if k != "attacked_since_owner_turn"},
+            "current_hp": city_combat_rules.healed(city_hp(c), city_combat_rules.MAX_HP),
+        }
+        if c["owner_id"] == player
+        else c
+        for c in cities
+    ]
+    return healed_units, healed_cities
+
+
 def apply_end_turn(
     snap: dict[str, Any], world_map: WorldMap
 ) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
@@ -1083,7 +1331,8 @@ def apply_end_turn(
         then food (store and growth), then one research tick;
     (2) turn advance + N7g.1 has_attacked reset for ALL units, and full
         movement for the units of the player who has just become current, whose
-        captured settlers may found from now on;
+        captured settlers may found from now on and whose cities, with the units
+        in them, heal (_heal_cities);
     (3) delivery for the player who has just become current: buildings, then
         units with WorldMap spawn placement / defer through the SAME canonical
         delivery loop.
@@ -1108,7 +1357,7 @@ def apply_end_turn(
     economies = {
         int(c["id"]): economy_of_city(c, c["building_ids"], world_map)
         for c in city_rows
-        if int(c["owner_id"]) == ending_player
+        if int(c["owner_id"]) == ending_player and not captured_this_turn(snap, c)
     }
     new_project_by_id, tick_events = city_production_rules.tick_production(
         city_facts, ending_player, {cid: e.production for cid, e in economies.items()}
@@ -1150,6 +1399,7 @@ def apply_end_turn(
             row["remaining_movement"] = movement_points.full(str(u["type_id"]))
             row.pop("just_captured", None)
         new_units.append(row)
+    new_units, city_rows = _heal_cities(new_units, city_rows, next_player)
 
     built, building_events = city_production_rules.deliver_completed_buildings(
         _producing_city_facts(city_rows), next_player
@@ -1181,7 +1431,10 @@ def apply_end_turn(
                 for s in spawns
                 if s["position"] == tile
             ]
-            return tile_occupancy.has_room(unit, [*on_tile.get(tile, []), *placed])
+            present = [*on_tile.get(tile, []), *placed]
+            return not enemy_city_at(
+                snap, tile, city.owner_id
+            ) and tile_occupancy.has_room(unit, present)
 
         return resolve_production_spawn_tile(world_map, city.position, has_room_at)
 
