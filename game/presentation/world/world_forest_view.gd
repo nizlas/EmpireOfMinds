@@ -1,4 +1,4 @@
-# Placeholder forest on the 3D match terrain: simple firs, a trunk and green cones.
+# Forest on the 3D match terrain: one spruce model, repeated.
 #
 # Presentation only. A tile has trees exactly when the logical map says its
 # ground_cover is forest; the trees never decide anything. A tile with a city shows
@@ -6,13 +6,20 @@
 #
 # Every tree stands on a vertex of its own hex's terrain triangles, so it follows
 # height and slope without sampling. Trees keep clear of the tile centre (units,
-# markers) and of the hex edge (borders, grid). One MultiMesh, no collision: clicks
-# go to the terrain as before.
-extends MultiMeshInstance3D
+# markers) and of the hex edge (borders, grid). No collision: clicks go to the
+# terrain as before.
+#
+# Trees are drawn in groups, one MultiMesh per forest tile (_group_of), all sharing
+# one mesh and material. Godot culls each group and picks its level of detail by
+# itself, from the group's own box, so nothing runs per frame here. The levels are
+# made when the model is imported (spruce_import.gd).
+extends Node3D
 
 const WorldMapScript = preload("res://domain/world/world_map.gd")
 const WorldGroundOverlayScript = preload("res://presentation/world/world_ground_overlay.gd")
 const HexWorldProjectionScript = preload("res://domain/world/hex_world_projection.gd")
+
+const SPRUCE := preload("res://assets/prototype/3d/nature/spruce/spruce.glb")
 
 const TREES_PER_TILE := 8
 # Candidate places per tile (more than are used, so tiles look different).
@@ -21,20 +28,28 @@ const INNER_RADIUS := 0.42
 const OUTER_RADIUS := 0.66
 const TREE_HEIGHT := 0.40
 const SINK := 0.02  # below ground, so no gap shows on a slope
+# Keeps the spruce's levels of detail twice as far out as Godot's default (1.0), so
+# trees around a city stay full at normal zoom. Provisional, for this model only.
+const SPRUCE_LOD_BIAS := 2.0
 
+# Model space -> a tree TREE_HEIGHT tall with the foot of its trunk at the origin.
+var _model := Transform3D()
+var _mesh: Mesh
+var _groups := {}  # group key -> MultiMeshInstance3D
 var _transforms := {}  # forest tile -> Array[Transform3D]
 var _bare_tiles := {}
 
 
 func _init() -> void:
 	name = "WorldForest"
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = _tree_mesh()
+	_use_model()
 
 
 # `world` is a built TerrainWorld; same triangle layout as WorldGroundOverlay.
 func attach(world) -> void:
+	for group in _groups.values():
+		group.free()
+	_groups.clear()
 	_transforms.clear()
 	_bare_tiles.clear()
 	if world.get("geometry") == null:
@@ -62,32 +77,64 @@ func attach(world) -> void:
 				at - Vector3.UP * SINK
 			))
 		_transforms[tile] = trees
-	_rebuild()
+	_draw_groups(_transforms.keys())
 
 
-# Tiles with a city are left bare. Rebuilds only when that set changes.
+# Tiles with a city are left bare. Redraws only the groups where that changed.
 func set_cities(cities: Array) -> void:
 	var bare := {}
 	for city in cities:
 		var tile := Vector2i(int(city["position"][0]), int(city["position"][1]))
 		if _transforms.has(tile):
 			bare[tile] = true
-	if bare != _bare_tiles:
-		_bare_tiles = bare
-		_rebuild()
+	var changed := []
+	for tile in _transforms:
+		if bare.has(tile) != _bare_tiles.has(tile):
+			changed.append(tile)
+	_bare_tiles = bare
+	_draw_groups(changed)
 
 
 func trees_on(tile: Vector2i) -> Array:
 	return [] if _bare_tiles.has(tile) else _transforms.get(tile, [])
 
 
-func _rebuild() -> void:
-	var all: Array = []
+# How trees are grouped for drawing: one group per tile. Larger groups only need
+# another key here; the map and the rules know nothing about it.
+static func _group_of(tile: Vector2i) -> Vector2i:
+	return tile
+
+
+# (Re)draws the groups that contain `tiles`.
+func _draw_groups(tiles: Array) -> void:
+	var trees := {}
+	for tile in tiles:
+		trees[_group_of(tile)] = []
 	for tile in _transforms:
-		all.append_array(trees_on(tile))
-	multimesh.instance_count = all.size()
-	for i in all.size():
-		multimesh.set_instance_transform(i, all[i])
+		if trees.has(_group_of(tile)):
+			trees[_group_of(tile)].append_array(trees_on(tile))
+	for key in trees:
+		if not _groups.has(key):
+			_groups[key] = _new_group()
+		var group: MultiMeshInstance3D = _groups[key]
+		# The node carries the model's scale: Godot ignores the instances' own scale
+		# when it picks a level of detail.
+		var to_group := group.transform.affine_inverse()
+		group.visible = not trees[key].is_empty()
+		group.multimesh.instance_count = trees[key].size()
+		for i in trees[key].size():
+			group.multimesh.set_instance_transform(i, to_group * trees[key][i] * _model)
+
+
+func _new_group() -> MultiMeshInstance3D:
+	var group := MultiMeshInstance3D.new()
+	group.transform.basis = _model.basis
+	group.lod_bias = SPRUCE_LOD_BIAS
+	group.multimesh = MultiMesh.new()
+	group.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	group.multimesh.mesh = _mesh
+	add_child(group)
+	return group
 
 
 # Every hex has the same triangle layout: the corners nearest to a ring of places
@@ -110,26 +157,12 @@ static func _spot_corners(geometry, sample: Vector2i, per_hex: int) -> Array:
 	return out
 
 
-static func _tree_mesh() -> ArrayMesh:
-	var mesh := ArrayMesh.new()
-	# [bottom radius, top radius, height, base height] in units of TREE_HEIGHT.
-	_add_cones(mesh, [[0.06, 0.05, 0.30, 0.0]], Color(0.30, 0.19, 0.10))
-	_add_cones(mesh, [[0.27, 0.0, 0.50, 0.20], [0.21, 0.0, 0.40, 0.42], [0.14, 0.0, 0.32, 0.68]], Color(0.09, 0.27, 0.12))
-	return mesh
-
-
-static func _add_cones(mesh: ArrayMesh, parts: Array, color: Color) -> void:
-	var tool := SurfaceTool.new()
-	for part in parts:
-		var cone := CylinderMesh.new()
-		cone.bottom_radius = part[0] * TREE_HEIGHT
-		cone.top_radius = part[1] * TREE_HEIGHT
-		cone.height = part[2] * TREE_HEIGHT
-		cone.radial_segments = 8
-		cone.rings = 0
-		tool.append_from(cone, 0, Transform3D(Basis(), Vector3.UP * (part[3] + part[2] * 0.5) * TREE_HEIGHT))
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 1.0
-	tool.set_material(material)
-	tool.commit(mesh)
+# The imported mesh and material are shared by every tree.
+func _use_model() -> void:
+	var scene := SPRUCE.instantiate()
+	var part: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
+	_mesh = part.mesh
+	scene.free()
+	var box := _mesh.get_aabb()
+	var size := TREE_HEIGHT / box.size.y
+	_model = Transform3D(Basis().scaled(Vector3.ONE * size), Vector3.DOWN * box.position.y * size)

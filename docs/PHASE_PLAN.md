@@ -2893,6 +2893,8 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2026-12-30: Pottery Workshop and Storage Hall.** Pottery Craft and Seasonal Calendars each open a food building: 6 production, +1 food, once per city. Rules: [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md), "Research in the 3D match". No new assets. **Manual gate: PENDING (owner).**
 
+**Ordered 2026-12-31: spruce model for the forest.** The owner's Meshy spruce replaces the cone firs in the 3D match. Presentation only: same tiles, number of trees, placement and variation. Extended the same day: one MultiMesh per forest tile and automatic level of detail, chosen by the owner after a local comparison. Details: [MAP_MODEL.md](MAP_MODEL.md), "Ground cover". **Manual gate for the final version: PENDING (owner).** Later: a general LOD pipeline for other assets.
+
 ### 3. Visual contract per unit type
 
 **Scope:** Worker, Slinger (Stone Tools), Tracker Scout (Animal Tracking), Mounted Scout (Pastoral Herding), Reed Boat (Fishing Methods), Archer, War Canoe (Timber Working), Bronze-Armed Warrior (Bronze Alloying), Cart Support Unit (Wheelwrighting) and Siege Precursor (Simple Levers), next to the baseline Warrior and Settler.
