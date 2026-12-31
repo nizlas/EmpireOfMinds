@@ -185,13 +185,63 @@ func _test_forest(scene) -> void:
 				off_ground += 1
 	_check(wrong == 0 and total > 0, "firs stand exactly on logical forest")
 	_check(off_ground == 0, "every fir stands on the terrain surface")
-	_check(forest.multimesh.instance_count == total and forest.get_child_count() == 0, "one mesh, no collision")
-	var box: AABB = forest._model * forest.multimesh.mesh.get_aabb()
+	var mesh: Mesh = forest._mesh
+	_check(_drawn_trees(forest) == total and forest._groups.size() == forest._transforms.size(), "one group per forest tile draws every tree")
+	_check(forest.get_children().all(func(g): return g is MultiMeshInstance3D and g.get_child_count() == 0), "no collision")
+	_check(forest._groups.values().all(func(g): return g.multimesh.mesh == mesh), "all groups share one mesh")
+	_check(_groups_match(forest), "each group draws its tile's trees unchanged, inside its box")
+	_test_forest_levels(mesh)
+	var box: AABB = forest._model * mesh.get_aabb()
 	_check(is_zero_approx(box.position.y) and is_equal_approx(box.size.y, forest.TREE_HEIGHT), "the model stands on its foot at tree height")
-	_check(forest.multimesh.mesh.get_surface_count() == 1 and forest.multimesh.mesh.surface_get_material(0) != null, "one shared material")
+	_check(mesh.get_surface_count() == 1 and mesh.surface_get_material(0) != null, "one shared material")
+	var groups: Array = forest.get_children()
+	var here: int = forest.trees_on(Vector2i(1, 0)).size()
 	forest.set_cities([{"position": [1, 0]}])
-	_check(forest.trees_on(Vector2i(1, 0)).is_empty(), "a city tile is left bare")
+	_check(here > 0 and forest.trees_on(Vector2i(1, 0)).is_empty() and _drawn_trees(forest) == total - here, "a city tile is left bare")
+	forest.set_cities([])
+	_check(_drawn_trees(forest) == total and _groups_match(forest) and forest.get_children() == groups, "its trees return, no group is rebuilt")
+	forest.set_cities([{"position": [1, 0]}])
 	_check(map.tile_at(1, 0).ground_cover == WorldMapScript.GROUND_FOREST, "its logical forest is unchanged")
+
+
+func _drawn_trees(forest) -> int:
+	var count := 0
+	for group in forest._groups.values():
+		count += group.multimesh.instance_count if group.visible else 0
+	return count
+
+
+func _groups_match(forest) -> bool:
+	for tile in forest._groups:
+		var group: MultiMeshInstance3D = forest._groups[tile]
+		var trees: Array = forest.trees_on(tile)
+		if not is_equal_approx(group.transform.basis.get_scale().x, forest._model.basis.get_scale().x):
+			return false
+		if group.multimesh.instance_count != trees.size():
+			return false
+		if DisplayServer.get_name() == "headless":
+			continue  # keeps no instance transforms; run with a window to check the rest
+		var box: AABB = (group.transform * group.multimesh.get_aabb()).grow(0.001)
+		for i in trees.size():
+			var wanted: Transform3D = trees[i] * forest._model
+			if not (group.transform * group.multimesh.get_instance_transform(i)).is_equal_approx(wanted):
+				return false
+			if not box.encloses(wanted * forest._mesh.get_aabb()):
+				return false
+	return true
+
+
+# The import step's simpler levels, in the picture mesh and in the shadow mesh.
+func _test_forest_levels(mesh: Mesh) -> void:
+	_check(mesh.surface_get_array_index_len(0) == 2882 * 3, "full detail is the whole model")
+	for m in [mesh, mesh.shadow_mesh]:
+		var lods: Array = m.get("_surfaces")[0]["lods"]
+		var sizes := []
+		var errors := []
+		for i in range(0, lods.size(), 2):
+			errors.append(lods[i])
+			sizes.append(lods[i + 1].size() / 6)
+		_check(sizes == [1440, 713, 351, 173] and errors[3] < 0.2, "simpler levels are made at import")
 
 
 func _check(ok: bool, message: String) -> void:

@@ -91,6 +91,10 @@ Owner decision, 2026-12-30. Forest versus open ground is the first difference be
 
 **Forest in the 3D match.** `game/presentation/world/world_forest_view.gd` shows logical forest with one repeated spruce model ([origin and import](../game/assets/prototype/3d/nature/spruce/README.md)). The trees **show** the forest and never decide it. They stand on the terrain's own surface, keep clear of the tile centre and the hex edge, and have no collision. A tile with a city shows none; its logical data is unchanged.
 
+Trees are drawn as one MultiMesh per forest tile, all sharing one mesh and material. This was chosen (owner, 2026-12-31) for finer local control and a clear structure. It is **not** proven faster on larger maps; on today's map it measured the same as larger groups. The grouping is presentation only (`_group_of` in the view), so it can change without touching the map or the rules.
+
+Each group picks its own level of detail with Godot's automatic LOD: the original model (2,882 triangles) near the camera, then 1,440, 713, 351 and 173 triangles. Godot's own import made only one simpler level (1,494), which was never shown. A small import step for this model, `spruce_import.gd`, replaces it with these four. Known MVP compromises: slight popping when a group changes level, and the simpler levels have stretched textures, look darker and have small gaps in the simplest one. A general LOD pipeline for other assets is later work.
+
 ### Edge classification (locked — N3a)
 
 Shared tile edges are classified **`smooth`** vs **`cliff`** deterministically from the canonical height-level grid:

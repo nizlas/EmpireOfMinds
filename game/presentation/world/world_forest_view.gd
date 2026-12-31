@@ -6,9 +6,14 @@
 #
 # Every tree stands on a vertex of its own hex's terrain triangles, so it follows
 # height and slope without sampling. Trees keep clear of the tile centre (units,
-# markers) and of the hex edge (borders, grid). One MultiMesh, no collision: clicks
-# go to the terrain as before.
-extends MultiMeshInstance3D
+# markers) and of the hex edge (borders, grid). No collision: clicks go to the
+# terrain as before.
+#
+# Trees are drawn in groups, one MultiMesh per forest tile (_group_of), all sharing
+# one mesh and material. Godot culls each group and picks its level of detail by
+# itself, from the group's own box, so nothing runs per frame here. The levels are
+# made when the model is imported (spruce_import.gd).
+extends Node3D
 
 const WorldMapScript = preload("res://domain/world/world_map.gd")
 const WorldGroundOverlayScript = preload("res://presentation/world/world_ground_overlay.gd")
@@ -26,19 +31,22 @@ const SINK := 0.02  # below ground, so no gap shows on a slope
 
 # Model space -> a tree TREE_HEIGHT tall with the foot of its trunk at the origin.
 var _model := Transform3D()
+var _mesh: Mesh
+var _groups := {}  # group key -> MultiMeshInstance3D
 var _transforms := {}  # forest tile -> Array[Transform3D]
 var _bare_tiles := {}
 
 
 func _init() -> void:
 	name = "WorldForest"
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_use_model()
 
 
 # `world` is a built TerrainWorld; same triangle layout as WorldGroundOverlay.
 func attach(world) -> void:
+	for group in _groups.values():
+		group.free()
+	_groups.clear()
 	_transforms.clear()
 	_bare_tiles.clear()
 	if world.get("geometry") == null:
@@ -66,32 +74,63 @@ func attach(world) -> void:
 				at - Vector3.UP * SINK
 			))
 		_transforms[tile] = trees
-	_rebuild()
+	_draw_groups(_transforms.keys())
 
 
-# Tiles with a city are left bare. Rebuilds only when that set changes.
+# Tiles with a city are left bare. Redraws only the groups where that changed.
 func set_cities(cities: Array) -> void:
 	var bare := {}
 	for city in cities:
 		var tile := Vector2i(int(city["position"][0]), int(city["position"][1]))
 		if _transforms.has(tile):
 			bare[tile] = true
-	if bare != _bare_tiles:
-		_bare_tiles = bare
-		_rebuild()
+	var changed := []
+	for tile in _transforms:
+		if bare.has(tile) != _bare_tiles.has(tile):
+			changed.append(tile)
+	_bare_tiles = bare
+	_draw_groups(changed)
 
 
 func trees_on(tile: Vector2i) -> Array:
 	return [] if _bare_tiles.has(tile) else _transforms.get(tile, [])
 
 
-func _rebuild() -> void:
-	var all: Array = []
+# How trees are grouped for drawing: one group per tile. Larger groups only need
+# another key here; the map and the rules know nothing about it.
+static func _group_of(tile: Vector2i) -> Vector2i:
+	return tile
+
+
+# (Re)draws the groups that contain `tiles`.
+func _draw_groups(tiles: Array) -> void:
+	var trees := {}
+	for tile in tiles:
+		trees[_group_of(tile)] = []
 	for tile in _transforms:
-		all.append_array(trees_on(tile))
-	multimesh.instance_count = all.size()
-	for i in all.size():
-		multimesh.set_instance_transform(i, all[i] * _model)
+		if trees.has(_group_of(tile)):
+			trees[_group_of(tile)].append_array(trees_on(tile))
+	for key in trees:
+		if not _groups.has(key):
+			_groups[key] = _new_group()
+		var group: MultiMeshInstance3D = _groups[key]
+		# The node carries the model's scale: Godot ignores the instances' own scale
+		# when it picks a level of detail.
+		var to_group := group.transform.affine_inverse()
+		group.visible = not trees[key].is_empty()
+		group.multimesh.instance_count = trees[key].size()
+		for i in trees[key].size():
+			group.multimesh.set_instance_transform(i, to_group * trees[key][i] * _model)
+
+
+func _new_group() -> MultiMeshInstance3D:
+	var group := MultiMeshInstance3D.new()
+	group.transform.basis = _model.basis
+	group.multimesh = MultiMesh.new()
+	group.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	group.multimesh.mesh = _mesh
+	add_child(group)
+	return group
 
 
 # Every hex has the same triangle layout: the corners nearest to a ring of places
@@ -118,8 +157,8 @@ static func _spot_corners(geometry, sample: Vector2i, per_hex: int) -> Array:
 func _use_model() -> void:
 	var scene := SPRUCE.instantiate()
 	var part: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
-	multimesh.mesh = part.mesh
+	_mesh = part.mesh
 	scene.free()
-	var box := multimesh.mesh.get_aabb()
+	var box := _mesh.get_aabb()
 	var size := TREE_HEIGHT / box.size.y
 	_model = Transform3D(Basis().scaled(Vector3.ONE * size), Vector3.DOWN * box.position.y * size)
