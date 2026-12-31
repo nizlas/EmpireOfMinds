@@ -2702,7 +2702,7 @@ Decision (project owner), provisional values for playtesting:
 - The player locks inhabitants to tiles; the server places the rest, open ground first.
 - Production costs: Warrior, Settler and Hearth 6, Bronze-Armed Warrior 12. The project registry is shared, so the old 2D loop gets the same costs.
 - Forest is a tile property on the existing map. No parallel map and no compatibility path: matches created before this cannot be opened. Their files are not deleted.
-- Forest is shown with simple firs until real assets exist.
+- Forest is shown with simple firs until real assets exist. (Replaced 2026-12-31 by the owner's spruce model; presentation only.)
 
 Implementation consequence: `city_economy_rules` owns growth, tile ranking and yields; the old 2D server adapters use the same growth step and ranking. Rules: CITIES.md, "City economy in the 3D match".
 

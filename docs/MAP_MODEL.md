@@ -89,7 +89,7 @@ Owner decision, 2026-12-30. Forest versus open ground is the first difference be
 - **Matches created before this cannot be opened**: a match is bound to the hash of its map file, and there is deliberately no compatibility path. Their files are left alone.
 - Clearing or planting forest is later. It would be match state on top of the map, never a change to the map file.
 
-**Forest symbol.** Until real forest assets exist, `game/presentation/world/world_forest_view.gd` shows logical forest with simple firs, a trunk and green cones. The trees **show** the forest and never decide it. They stand on the terrain's own surface, keep clear of the tile centre and the hex edge, and have no collision. A tile with a city shows none; its logical data is unchanged.
+**Forest in the 3D match.** `game/presentation/world/world_forest_view.gd` shows logical forest with one repeated spruce model ([origin and import](../game/assets/prototype/3d/nature/spruce/README.md)). The trees **show** the forest and never decide it. They stand on the terrain's own surface, keep clear of the tile centre and the hex edge, and have no collision. A tile with a city shows none; its logical data is unchanged.
 
 ### Edge classification (locked — N3a)
 

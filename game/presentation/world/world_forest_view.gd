@@ -1,4 +1,4 @@
-# Placeholder forest on the 3D match terrain: simple firs, a trunk and green cones.
+# Forest on the 3D match terrain: one spruce model, repeated.
 #
 # Presentation only. A tile has trees exactly when the logical map says its
 # ground_cover is forest; the trees never decide anything. A tile with a city shows
@@ -14,6 +14,8 @@ const WorldMapScript = preload("res://domain/world/world_map.gd")
 const WorldGroundOverlayScript = preload("res://presentation/world/world_ground_overlay.gd")
 const HexWorldProjectionScript = preload("res://domain/world/hex_world_projection.gd")
 
+const SPRUCE := preload("res://assets/prototype/3d/nature/spruce/spruce.glb")
+
 const TREES_PER_TILE := 8
 # Candidate places per tile (more than are used, so tiles look different).
 const SPOTS := 18
@@ -22,6 +24,8 @@ const OUTER_RADIUS := 0.66
 const TREE_HEIGHT := 0.40
 const SINK := 0.02  # below ground, so no gap shows on a slope
 
+# Model space -> a tree TREE_HEIGHT tall with the foot of its trunk at the origin.
+var _model := Transform3D()
 var _transforms := {}  # forest tile -> Array[Transform3D]
 var _bare_tiles := {}
 
@@ -30,7 +34,7 @@ func _init() -> void:
 	name = "WorldForest"
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = _tree_mesh()
+	_use_model()
 
 
 # `world` is a built TerrainWorld; same triangle layout as WorldGroundOverlay.
@@ -87,7 +91,7 @@ func _rebuild() -> void:
 		all.append_array(trees_on(tile))
 	multimesh.instance_count = all.size()
 	for i in all.size():
-		multimesh.set_instance_transform(i, all[i])
+		multimesh.set_instance_transform(i, all[i] * _model)
 
 
 # Every hex has the same triangle layout: the corners nearest to a ring of places
@@ -110,26 +114,12 @@ static func _spot_corners(geometry, sample: Vector2i, per_hex: int) -> Array:
 	return out
 
 
-static func _tree_mesh() -> ArrayMesh:
-	var mesh := ArrayMesh.new()
-	# [bottom radius, top radius, height, base height] in units of TREE_HEIGHT.
-	_add_cones(mesh, [[0.06, 0.05, 0.30, 0.0]], Color(0.30, 0.19, 0.10))
-	_add_cones(mesh, [[0.27, 0.0, 0.50, 0.20], [0.21, 0.0, 0.40, 0.42], [0.14, 0.0, 0.32, 0.68]], Color(0.09, 0.27, 0.12))
-	return mesh
-
-
-static func _add_cones(mesh: ArrayMesh, parts: Array, color: Color) -> void:
-	var tool := SurfaceTool.new()
-	for part in parts:
-		var cone := CylinderMesh.new()
-		cone.bottom_radius = part[0] * TREE_HEIGHT
-		cone.top_radius = part[1] * TREE_HEIGHT
-		cone.height = part[2] * TREE_HEIGHT
-		cone.radial_segments = 8
-		cone.rings = 0
-		tool.append_from(cone, 0, Transform3D(Basis(), Vector3.UP * (part[3] + part[2] * 0.5) * TREE_HEIGHT))
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 1.0
-	tool.set_material(material)
-	tool.commit(mesh)
+# The imported mesh and material are shared by every tree.
+func _use_model() -> void:
+	var scene := SPRUCE.instantiate()
+	var part: MeshInstance3D = scene.find_children("*", "MeshInstance3D", true, false)[0]
+	multimesh.mesh = part.mesh
+	scene.free()
+	var box := multimesh.mesh.get_aabb()
+	var size := TREE_HEIGHT / box.size.y
+	_model = Transform3D(Basis().scaled(Vector3.ONE * size), Vector3.DOWN * box.position.y * size)
