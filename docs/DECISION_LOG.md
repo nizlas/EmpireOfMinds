@@ -2726,3 +2726,9 @@ Decision (project owner), provisional values:
 - No brake on expansion now; see the later balance pass in PHASE_PLAN.md, Phase 7.
 
 Rules: PROGRESSION_MODEL.md, "Research in the 3D match".
+
+## 2026-12-31 - Movement points in the 3D match
+
+Decision (project owner): units have a movement budget per own turn, from the existing definitions (2 for Warrior, Settler and Bronze-Armed Warrior). A legal step costs 1. An attack needs at least 1 and uses up the rest. Founding needs none, and new units start full. This replaces the budget-free movement of N7; cliffs, occupancy and the other combat rules are unchanged.
+
+Rules: MOVEMENT_RULES.md.

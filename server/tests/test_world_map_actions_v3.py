@@ -30,10 +30,10 @@ PLAYER_COUNT_DETAIL = "world_map supports exactly 2 players in N7"
 MISMATCH_DETAIL = f"world map content unavailable or mismatched for map_id {REFERENCE_MAP_ID}"
 
 EXPECTED_SPAWN_UNITS = [
-    {"id": 1, "owner_id": 0, "position": [1, 1], "type_id": "settler", "current_hp": 100, "has_attacked": False},
-    {"id": 2, "owner_id": 0, "position": [2, 1], "type_id": "warrior", "current_hp": 100, "has_attacked": False},
-    {"id": 3, "owner_id": 1, "position": [2, 14], "type_id": "settler", "current_hp": 100, "has_attacked": False},
-    {"id": 4, "owner_id": 1, "position": [2, 13], "type_id": "warrior", "current_hp": 100, "has_attacked": False},
+    {"id": 1, "owner_id": 0, "position": [1, 1], "type_id": "settler", "current_hp": 100, "has_attacked": False, "remaining_movement": 2},
+    {"id": 2, "owner_id": 0, "position": [2, 1], "type_id": "warrior", "current_hp": 100, "has_attacked": False, "remaining_movement": 2},
+    {"id": 3, "owner_id": 1, "position": [2, 14], "type_id": "settler", "current_hp": 100, "has_attacked": False, "remaining_movement": 2},
+    {"id": 4, "owner_id": 1, "position": [2, 13], "type_id": "warrior", "current_hp": 100, "has_attacked": False, "remaining_movement": 2},
 ]
 
 _FACTIONS = ("malmo", "vastervik")
@@ -136,10 +136,11 @@ def test_spawn_table_golden(client: TestClient) -> None:
     assert units == EXPECTED_SPAWN_UNITS
     assert [u["id"] for u in units] == [1, 2, 3, 4]
     for u in units:
-        # N7g.1 additive combat fields only — still no max_hp, movement
-        # points, moved flags, or id counters in snapshot state.
+        # Combat fields and movement points left — still no maximum values,
+        # moved flags, or id counters in snapshot state.
         assert set(u.keys()) == {
             "id", "owner_id", "position", "type_id", "current_hp", "has_attacked",
+            "remaining_movement",
         }
 
 
@@ -220,14 +221,14 @@ def test_spawn_table_matches_canonical_content() -> None:
 
 def test_units_carry_no_forbidden_state(client: TestClient) -> None:
     """N7g.1 added ONLY current_hp + has_attacked on units; N8a adds empty
-    cities + next_city_id; N8c adds next_unit_id. Movement points, moved
-    flags, and max_hp stay out of snapshot state."""
+    cities + next_city_id; N8c adds next_unit_id. remaining_movement came
+    later; moved flags and maximum values stay out of snapshot state."""
     snap = _create_world(client)["snapshot"]
     assert snap["next_unit_id"] == 5
     assert snap["cities"] == []
     assert snap["next_city_id"] == 1
     for u in snap["units"]:
-        for forbidden in ("remaining_movement", "hp", "max_hp", "moved", "max_movement"):
+        for forbidden in ("hp", "max_hp", "moved", "max_movement"):
             assert forbidden not in u
     # Map stays MapIdentity only.
     assert set(snap["map"].keys()) == {"map_id", "schema_version", "content_hash"}
@@ -544,13 +545,13 @@ def test_move_destination_occupied(client: TestClient) -> None:
     _assert_reject(r, "destination_occupied")
 
 
-def test_move_has_no_movement_point_rejections(client: TestClient) -> None:
-    """No movement_exhausted on the world path: many steps in one turn."""
+def test_moves_stop_when_the_movement_points_are_spent(client: TestClient) -> None:
     match_id, tokens, _ = _start_world_match(client)
-    steps = [((2, 1), (3, 1)), ((3, 1), (3, 0)), ((3, 0), (2, 0)), ((2, 0), (2, 1))]
-    for from_c, to_c in steps:
+    for from_c, to_c in [((2, 1), (3, 1)), ((3, 1), (3, 0))]:
         r = _post(client, match_id, _move(0, 2, from_c, to_c), tokens[0])
         assert r.json()["accepted"] is True, r.text
+    r = _post(client, match_id, _move(0, 2, (3, 0), (2, 0)), tokens[0])
+    _assert_reject(r, "movement_exhausted")
 
 
 # ----------------------------------------------------------- accepted flows
@@ -597,7 +598,7 @@ def test_end_turn_handoff(client: TestClient) -> None:
     assert ev["next_player_id"] == 1
     ts = body["snapshot"]["turn_state"]
     assert ts["current_index"] == 1 and ts["turn_number"] == 1
-    # Units untouched by end_turn (no refresh/economy on the world path).
+    # Nobody has moved, so refilling the next player changes no unit row.
     assert body["snapshot"]["units"] == EXPECTED_SPAWN_UNITS
     # Handoff: player 1 can now move; player 0 cannot.
     r1 = _post(client, match_id, _move(1, 3, (2, 14), (3, 14)), tokens[1])

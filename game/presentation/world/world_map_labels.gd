@@ -1,11 +1,11 @@
 # Compact unit and city labels for the 3D world match (presentation-only).
 #
-# Units: owner colour + HP bar; the selected unit also shows its name and exact
-# current/max HP. Cities: owner colour + name; the viewer's OWN cities also show
+# Units: owner colour + HP bar; the selected unit also shows its name, exact
+# current/max HP and movement points left. Cities: owner colour + name; the viewer's OWN cities also show
 # production and progress.
 #
 # Data, never invented here: rows come from the held snapshot (owner_id,
-# current_hp, name, current_project), max HP and names from the content
+# current_hp, remaining_movement, name, current_project), maximums and names from the content
 # definitions, colours from the same per-player palette as the 2D nameplates.
 # The owner colour depends on owner_id only, never on whose turn it is. A unit
 # without HP data gets a banner without a bar. Presentation-only extras that are
@@ -102,6 +102,8 @@ func unit_labels() -> Array:
 			text = UnitNameplateViewScript.display_name_for_type_id(type_id)
 			if hp >= 0 and max_hp > 0:
 				text += " %d/%d" % [hp, max_hp]
+			if row.has("remaining_movement"):
+				text += "  Moves %d/%d" % [int(row["remaining_movement"]), UnitDefinitionsScript.max_movement_for_type(type_id)]
 		out.append({
 			"id": id, "tile": _tile_of(row), "text": text, "hp": hp, "max_hp": max_hp,
 			"color": UnitNameplateViewScript.owner_nameplate_accent_color(int(row.get("owner_id", -1))),

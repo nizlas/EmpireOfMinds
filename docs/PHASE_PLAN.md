@@ -2897,6 +2897,8 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2026-12-31: Archive Hut.** Glyphic Records opens a building for 12 production that gives +2 research per own turn, once per city. Rules: [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md), "Research in the 3D match". No new assets. Balance questions: Phase 7, the later balance pass. **Manual gate: PENDING (owner).**
 
+**Ordered 2026-12-31: movement points.** Warrior, Settler and Bronze-Armed Warrior get 2 movement points per own turn; a step costs 1, and an attack needs 1 and uses up the rest. Rules: [MOVEMENT_RULES.md](MOVEMENT_RULES.md). First step of a playable land match; it replaces the budget-free movement of N7. No other combat rule changes. **Manual gate: PENDING (owner).**
+
 ### 3. Visual contract per unit type
 
 **Scope:** Worker, Slinger (Stone Tools), Tracker Scout (Animal Tracking), Mounted Scout (Pastoral Herding), Reed Boat (Fishing Methods), Archer, War Canoe (Timber Working), Bronze-Armed Warrior (Bronze Alloying), Cart Support Unit (Wheelwrighting) and Siege Precursor (Simple Levers), next to the baseline Warrior and Settler.

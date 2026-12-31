@@ -9,7 +9,15 @@ World movement is implemented server-side in `server/app/domain/world_actions.py
 3. The derived edge between the tiles decides traversal: a **smooth** edge permits movement; a **cliff** edge blocks it (`destination_cliff_blocked`). A **missing edge record** between existing adjacent tiles rejects **fail-closed** (`destination_edge_missing`) — it is never treated as passable.
 4. The destination must be **unoccupied** by any unit (`destination_occupied`).
 
-There are **no movement points**, moved flags, water/terrain-category passability, pathfinding, or multi-step moves per action on the world path — a unit may take any number of single-step moves per turn. **No mesh, collision, sampled height, or presentation anchor ever decides legality.** The full first-failure rejection order and wire contract live in [CLOUD_API_V0.md](CLOUD_API_V0.md); the action inventory lives in [ACTIONS.md](ACTIONS.md). Clients never compute world legality (N7b, implemented, serves it via `legal-actions`). **N7g.1 (implemented 2026-08-07; contract locked 2026-08-06):** a unit that has attacked this turn can neither move nor attack again until its owner's next turn (per-unit `has_attacked` flag, rejected as `unit_already_attacked`, cleared for all units on every accepted world `end_turn` — see [CLOUD_API_V0.md](CLOUD_API_V0.md)); movement itself stays budget-free, including moving before an attack.
+**Movement points (owner, 2026-12-31; `server/app/domain/movement_points.py`):**
+
+- A unit's budget is its type's `max_movement`, today **2** for Warrior, Settler and Bronze-Armed Warrior. Every legal step costs **1**, whatever the ground. Without points left a step rejects `movement_exhausted`.
+- The budget is filled when the owner's own turn begins, never during the opponent's turn. A newly produced unit starts full.
+- An attack needs at least **1** point and uses up all that is left. One attack per own turn, and no movement after it. Moving onto a defeated defender's tile is part of the attack, not a step.
+- Founding a city needs no point.
+- The points left are stored in the match (`remaining_movement`), so reopening a match gives none back. A unit saved before this reads as full, or as spent if it has attacked this turn.
+
+There are no moved flags, water/terrain-category passability, pathfinding, or multi-step moves per action on the world path. **No mesh, collision, sampled height, or presentation anchor ever decides legality.** The full first-failure rejection order and wire contract live in [CLOUD_API_V0.md](CLOUD_API_V0.md); the action inventory lives in [ACTIONS.md](ACTIONS.md). Clients never compute world legality (N7b, implemented, serves it via `legal-actions`). **N7g.1 (implemented 2026-08-07; contract locked 2026-08-06):** a unit that has attacked this turn can neither move nor attack again until its owner's next turn (per-unit `has_attacked` flag, rejected as `unit_already_attacked`, cleared for all units on every accepted world `end_turn` — see [CLOUD_API_V0.md](CLOUD_API_V0.md)); movement itself stays budget-free, including moving before an attack.
 
 Everything below this section is the **frozen legacy path** (retired in N9).
 

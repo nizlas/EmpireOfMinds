@@ -69,6 +69,7 @@
 extends RefCounted
 
 const ProgressDefinitionsScript = preload("res://domain/content/progress_definitions.gd")
+const UnitDefinitionsScript = preload("res://domain/content/unit_definitions.gd")
 const BuildingDefinitionsScript = preload("res://domain/content/building_definitions.gd")
 const CloudTurnOwnershipScript = preload("res://cloud/cloud_turn_ownership.gd")
 const CloudPlayerIdentityScript = preload("res://cloud/cloud_player_identity.gd")
@@ -858,8 +859,8 @@ static func player_label(player_id: int) -> String:
 # N7g.3 minimal selected-unit line for the status UI ("" when nothing is
 # selected): authoritative type + id + current_hp straight from the held
 # snapshot row (never client-computed; no max-HP invention — the snapshot
-# carries current_hp only), plus the has_attacked state that explains an
-# empty marker set after an attack.
+# carries current_hp only), its movement points left of its type's maximum, and
+# the has_attacked state. The last two explain an empty marker set.
 func selected_unit_status_line() -> String:
 	if selected_unit_id == NO_SELECTION:
 		return ""
@@ -869,9 +870,16 @@ func selected_unit_status_line() -> String:
 	var line := "Selected: %s %d" % [str(unit.get("type_id", "unit")), selected_unit_id]
 	if unit.has("current_hp"):
 		line += " — HP %d" % int(unit.get("current_hp"))
+	if unit.has("remaining_movement"):
+		line += " — Moves %s" % moves_text(unit)
 	if bool(unit.get("has_attacked", false)):
 		line += " (has attacked)"
 	return line
+
+
+# "1/2": the snapshot's movement points left, of the type's maximum.
+static func moves_text(unit: Dictionary) -> String:
+	return "%d/%d" % [int(unit["remaining_movement"]), UnitDefinitionsScript.max_movement_for_type(str(unit.get("type_id", "")))]
 
 
 # N8a/N8b minimal selected-city line ("" when no city is selected):
