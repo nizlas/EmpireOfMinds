@@ -105,7 +105,7 @@ func _init() -> void:
 		"start pottery workshop build"
 	)
 	var pw_proj = gs.scenario.city_by_id(city_id).current_project as Dictionary
-	_check(int(pw_proj.get("cost", -1)) == 2, "pottery workshop cost 2")
+	_check(int(pw_proj.get("cost", -1)) == 6, "pottery workshop cost 6")
 	_deliver_current_project(gs)
 
 	var cy_pw = gs.scenario.city_by_id(city_id)

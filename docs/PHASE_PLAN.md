@@ -2885,11 +2885,13 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2026-12-30: Stone Tools -> Basic Mining -> Bronze Alloying -> Bronze-Armed Warrior.** Same rules section. Existing 3D model, existing club and animations, one-handed MVP shortcut. Armory is not a requirement. **Manual gate: approved by the owner, 2026-12-30.**
 
-**Ordered 2026-12-30: the whole tree researchable, ending with victory by Exoplanet Expedition.** Same rules section. Effects are still only Hearth, Bronze-Armed Warrior and victory; the other techs' content (units, buildings, bonuses) remains to be defined and built one at a time. **Manual gate: research flow and victory approved by the owner, 2026-12-30; the way back to the main menu and Finished matches ([CLOUD_PLAY.md](CLOUD_PLAY.md), 6b) approved by the owner, 2026-12-30.**
+**Ordered 2026-12-30: the whole tree researchable, ending with victory by Exoplanet Expedition.** Same rules section. At that point the only effects were Hearth, Bronze-Armed Warrior and victory; the other techs' content (units, buildings, bonuses) remains to be defined and built one at a time. **Manual gate: research flow and victory approved by the owner, 2026-12-30; the way back to the main menu and Finished matches ([CLOUD_PLAY.md](CLOUD_PLAY.md), 6b) approved by the owner, 2026-12-30.**
 
 **Ordered 2026-12-30: city territory, realm borders and hex grid.** Rules and presentation: [CITIES.md](CITIES.md), "Territory in the 3D match". Radius 1 at founding; the radius-3 limit is defined for a later expansion mechanic, which is not built. No growth, food, population, worked tiles or changed production. **Manual gate: approved by the owner, 2026-12-30.**
 
 **Ordered 2026-12-30: first city economy.** Population, food, worked and locked tiles, forest versus open ground, and production costs 6/6/6/12. Rules: [CITIES.md](CITIES.md), "City economy in the 3D match"; map data: [MAP_MODEL.md](MAP_MODEL.md), "Ground cover". Not included: territorial expansion, improvements, mining, prospecting, forestry, housing. **Manual gate: the owner's visual check is approved, 2026-12-30**, including the forest, the citizen markers' mipmaps and the Manage citizens mode with its soft zoom-in. Merged as PR 29 (approved revision `d400eb7967b2f0409c883719a749c1f55ebacf36`, merge commit `adb6640c85a4d81decf24fdf1a63d22b080420e2`). Prolonged playtesting and economic balancing remain; no complete test round has been done.
+
+**Ordered 2026-12-30: Pottery Workshop and Storage Hall.** Pottery Craft and Seasonal Calendars each open a food building: 6 production, +1 food, once per city. Rules: [PROGRESSION_MODEL.md](PROGRESSION_MODEL.md), "Research in the 3D match". No new assets. **Manual gate: PENDING (owner).**
 
 ### 3. Visual contract per unit type
 

@@ -2705,3 +2705,13 @@ Decision (project owner), provisional values for playtesting:
 - Forest is shown with simple firs until real assets exist.
 
 Implementation consequence: `city_economy_rules` owns growth, tile ranking and yields; the old 2D server adapters use the same growth step and ranking. Rules: CITIES.md, "City economy in the 3D match".
+
+## 2026-12-30 - Pottery Workshop and Storage Hall in the 3D match
+
+Decision (project owner), provisional values:
+
+- Pottery Craft opens Pottery Workshop and Seasonal Calendars opens Storage Hall. Each costs 6 production, gives +1 food and is built once per city. Both may stand together (+2), and neither requires the other.
+- The server's older `kiln` unlock is replaced by `pottery_workshop`, as in the client. Research costs and connections are unchanged.
+- The project definitions are shared, so the old 2D loop also gets cost 6 instead of 2 for these two.
+
+Rules: PROGRESSION_MODEL.md, "Research in the 3D match".

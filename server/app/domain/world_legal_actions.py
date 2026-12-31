@@ -21,8 +21,8 @@ neither attacks nor moves (both enforced by the validators).
 N8b: a selected own city returns submit-ready set_city_production rows in
 legacy deterministic order (none, then sorted project ids), filtered through
 the world validators — already-active project and clearing an empty project
-are excluded by project_already_set, and Hearth appears only when unlocked and
-not yet built in that city. city_summaries count those legal rows. The actor
+are excluded by project_already_set, and a building appears only when unlocked
+and not yet built in that city. city_summaries count those legal rows. The actor
 summary also carries research_actions: submit-ready set_current_research rows.
 After the production rows comes one set_city_locked_tiles row per owned tile
 except the centre: the new locked tiles if the player picks that tile. The same

@@ -49,8 +49,9 @@ func _run() -> void:
 	var effects := {}
 	for id in overlay.tech_ids():
 		effects[id] = overlay.tech_item_for_id(id).get_node("Research/Effect").text
-	_check(effects.values().count(OverviewScript.PLANNED_TEXT) == 18, "18 cards say their effects are planned")
+	_check(effects.values().count(OverviewScript.PLANNED_TEXT) == 16, "16 cards say their effects are planned")
 	_check(effects["controlled_fire"] == "In the game: Hearth" and effects["exoplanet_expedition"] == "In the game: wins the match", "working effects are named")
+	_check(effects["pottery_craft"] == "In the game: Pottery Workshop" and effects["seasonal_calendars"] == "In the game: Storage Hall", "the food buildings are named on their techs")
 	await _test_research(overview, overlay)
 
 	_check(not await _camera_reacts(), "drag, wheel and keys do not reach the map while open")
