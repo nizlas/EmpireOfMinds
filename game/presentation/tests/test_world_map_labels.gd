@@ -92,6 +92,12 @@ func _init() -> void:
 	_check(hurt[4]["hp"] == 35 and hurt[4]["max_hp"] == UnitDefinitionsScript.max_hp_for_type("warrior"), "damaged unit shows its current and defined max HP")
 	_check(hurt[4]["text"] == "Warrior 35/%d" % hurt[4]["max_hp"], "selected unit shows exact HP")
 	_check(hurt[1]["text"] == "", "unselected unit shows no numbers")
+	var moved := _snap(35, 1)
+	for row in moved["units"]:
+		row["remaining_movement"] = 1
+	labels.set_state(moved, 1, 4)
+	_check(_by_id(labels.unit_labels())[4]["text"] == "Warrior 35/%d  Moves 1/2" % hurt[4]["max_hp"], "selected unit shows its movement points left")
+	labels.set_state(_snap(35, 1), 1, 4)
 	_check(hurt[9]["hp"] == -1, "a unit without HP data gets no invented HP")
 
 	# Combat: old HP until the blow lands, then the result; a killed unit's label goes.

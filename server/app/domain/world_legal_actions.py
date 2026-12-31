@@ -15,8 +15,8 @@ Selected-unit ordering is deterministic: ALL legal attack_unit rows first
 (canonical DIRECTIONS order of the defender tile), then the found_city row
 when legal, then all legal move_unit rows (canonical DIRECTIONS order of
 the destination tile). Unit summaries count attacks + found_city + moves;
-settlers stay non-attacking and a unit with has_attacked true advertises
-neither attacks nor moves (both enforced by the validators).
+settlers stay non-attacking and a unit that has attacked or has no movement
+points left advertises neither attacks nor moves (enforced by the validators).
 
 N8b: a selected own city returns submit-ready set_city_production rows in
 legacy deterministic order (none, then sorted project ids), filtered through

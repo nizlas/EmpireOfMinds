@@ -161,9 +161,10 @@ def test_initial_snapshot_combat_fields_from_registry(client: TestClient) -> Non
     for u in units:
         assert u["current_hp"] == unit_definitions.max_hp_for_type(str(u["type_id"]))
         assert u["has_attacked"] is False
-        # Additive only: still no max_hp, movement, moved flags, counters.
+        # Additive only: still no maximum values, moved flags, counters.
         assert set(u.keys()) == {
             "id", "owner_id", "position", "type_id", "current_hp", "has_attacked",
+            "remaining_movement",
         }
     assert data["snapshot"]["schema_version"] == 3
     assert data["snapshot"]["next_unit_id"] == 5
@@ -413,7 +414,7 @@ def test_move_before_attack_free_move_after_attack_gated(client: TestClient) -> 
     match_id, tokens, _ = _start_world_match(client)
     a, b, c = _place_smooth_chain(match_id)
 
-    # Pre-attack movement stays budget-free.
+    # One step leaves the movement point an attack needs.
     r = _post(client, match_id, _move(0, 2, a, b), tokens[0])
     assert r.json()["accepted"] is True, r.text
 

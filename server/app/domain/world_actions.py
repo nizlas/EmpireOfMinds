@@ -5,9 +5,9 @@ HexMap, no adapter). World movement v1 legality comes exclusively from the
 authoritative WorldMap: destination tile must exist, must be adjacent via the
 canonical neighbor deltas, the connecting edge must be smooth (cliff blocks;
 a missing edge record between existing adjacent tiles rejects fail-closed),
-and the destination must be unoccupied. There are NO movement points, moved
-flags, or terrain-category passability on the world path (docs/PHASE_PLAN.md
-N7, docs/MOVEMENT_RULES.md). Cities never block unit movement (N8a locked).
+and the destination must be unoccupied. Each step costs one movement point
+(movement_points.py, docs/MOVEMENT_RULES.md); there is no terrain-category
+passability on the world path. Cities never block unit movement (N8a locked).
 
 N7g.1 World Combat 0.1 (warrior-vs-warrior only, locked): attack_unit keeps
 the exact legacy wire shape (schema_version 1, actor_id, attacker_id,
@@ -23,7 +23,7 @@ requires a traversable (smooth) edge — cliff or missing edge record blocks
 fail-closed, the SAME edge-legality source as movement. A surviving
 attacker's has_attacked becomes true: it can neither move nor attack again
 until its owner's next turn (accepted world end_turn clears every unit's
-has_attacked). Pre-attack movement stays budget-free.
+has_attacked). An attack needs a movement point left and uses up the rest.
 
 N8a found_city and N8b set_city_production are thin snapshot-v3 adapters
 over the CANONICAL gameplay rules (N8R single-gameplay-core recovery):
@@ -84,6 +84,7 @@ Locked first-failure reject order (docs/CLOUD_API_V0.md):
   move_unit: wrong_action_type -> unsupported_schema_version -> malformed_action
     -> not_current_player -> unknown_unit -> unit_not_owned_by_player
     -> from_does_not_match_unit_position -> unit_already_attacked
+    -> movement_exhausted
     -> destination_not_on_map -> destination_not_adjacent
     -> destination_edge_missing -> destination_cliff_blocked
     -> destination_occupied
@@ -91,7 +92,7 @@ Locked first-failure reject order (docs/CLOUD_API_V0.md):
     -> malformed_action -> not_current_player -> unknown_attacker
     -> unknown_defender -> actor_not_owner -> attacker_not_warrior
     -> defender_not_warrior -> cannot_attack_own_unit
-    -> attacker_already_attacked -> defender_not_adjacent
+    -> attacker_already_attacked -> movement_exhausted -> defender_not_adjacent
     -> attack_edge_missing -> attack_cliff_blocked
   found_city: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_unit
@@ -124,6 +125,7 @@ from app.domain import (
     city_production_rules,
     city_territory_rules,
     match_lifecycle,
+    movement_points,
     research_rules,
 )
 from app.domain.combat_rules import resolve_combat
@@ -199,6 +201,18 @@ def city_by_id(snap: dict[str, Any], city_id: int) -> dict[str, Any] | None:
         if int(c["id"]) == city_id:
             return c
     return None
+
+
+def remaining_movement(unit: dict[str, Any]) -> int:
+    """The unit's movement points. A unit saved before they existed has none
+    stored: it reads as full, or as spent when it has attacked this turn, and
+    gets the field with its next step, attack or own turn."""
+    stored = unit.get("remaining_movement")
+    if _is_exact_int(stored):
+        return stored
+    if bool(unit.get("has_attacked", False)):
+        return movement_points.AFTER_ATTACK
+    return movement_points.full(str(unit["type_id"]))
 
 
 def _owned_city_count(snap: dict[str, Any], owner_id: int) -> int:
@@ -348,11 +362,10 @@ def validate_move_unit_pre_map(snap: dict[str, Any], action: dict[str, Any]) -> 
         int(action["from"][1]),
     ]:
         return _fail("from_does_not_match_unit_position")
-    # N7g.1: a unit that already attacked this turn can no longer move
-    # (mirrors legacy "attack zeroes remaining_movement" without movement
-    # points). Movement BEFORE attacking stays budget-free.
     if bool(unit.get("has_attacked", False)):
         return _fail("unit_already_attacked")
+    if not movement_points.can_step(remaining_movement(unit)):
+        return _fail("movement_exhausted")
     return _ok()
 
 
@@ -383,8 +396,8 @@ def validate_move_unit_destination(
 
 
 def apply_move_unit(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
-    """New snapshot with the unit moved and revision bumped. Only after both
-    validation phases returned ok. Units stay sorted ascending by id."""
+    """New snapshot with the unit moved, one step paid and revision bumped. Only
+    after both validation phases returned ok. Units stay sorted ascending by id."""
     uid = int(action["unit_id"])
     new_units: list[dict[str, Any]] = []
     for u in snap["units"]:
@@ -393,6 +406,7 @@ def apply_move_unit(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, A
                 {
                     **u,
                     "position": [int(action["to"][0]), int(action["to"][1])],
+                    "remaining_movement": movement_points.after_step(remaining_movement(u)),
                 }
             )
         else:
@@ -447,6 +461,8 @@ def validate_attack_unit_pre_map(snap: dict[str, Any], action: dict[str, Any]) -
         return _fail("cannot_attack_own_unit")
     if bool(attacker.get("has_attacked", False)):
         return _fail("attacker_already_attacked")
+    if not movement_points.can_attack(remaining_movement(attacker)):
+        return _fail("movement_exhausted")
     return _ok()
 
 
@@ -526,6 +542,7 @@ def apply_attack_unit(
                 **u,
                 "current_hp": int(combat_result["attacker_hp_after"]),
                 "has_attacked": True,
+                "remaining_movement": movement_points.AFTER_ATTACK,
             }
             if captured_position is not None:
                 row["position"] = list(captured_position)
@@ -891,7 +908,8 @@ def apply_end_turn(
     (1) for each of the ending player's cities, what it yields is worked out
         ONCE from the state before this end_turn; then the production tick,
         then food (store and growth), then one research tick;
-    (2) turn advance + N7g.1 has_attacked reset for ALL units;
+    (2) turn advance + N7g.1 has_attacked reset for ALL units, and full
+        movement for the units of the player who has just become current;
     (3) delivery for the player who has just become current: buildings, then
         units with WorldMap spawn placement / defer through the SAME canonical
         delivery loop.
@@ -906,8 +924,7 @@ def apply_end_turn(
 
     Returns (new_snap, unstamped production_progress + food + science events,
     unstamped building_completed + unit_produced + match_finished events). The API stamps events and keeps the POST primary
-    event/index on the accepted end_turn row. No movement refresh (there
-    are no movement points on the world path).
+    event/index on the accepted end_turn row.
     """
     ending_player = _current_player_id(snap)
     city_rows = [
@@ -950,12 +967,14 @@ def apply_end_turn(
 
     progress, science_events = _apply_research_tick(snap, ending_player)
 
-    new_units: list[dict[str, Any]] = [
-        {**u, "has_attacked": False} if "has_attacked" in u else dict(u)
-        for u in snap["units"]
-    ]
     new_turn = advance_turn_state(snap["turn_state"])
     next_player = int(new_turn["players"][int(new_turn["current_index"])])
+    new_units: list[dict[str, Any]] = []
+    for u in snap["units"]:
+        row = {**u, "has_attacked": False} if "has_attacked" in u else dict(u)
+        if int(u["owner_id"]) == next_player:
+            row["remaining_movement"] = movement_points.full(str(u["type_id"]))
+        new_units.append(row)
 
     built, building_events = city_production_rules.deliver_completed_buildings(
         _producing_city_facts(city_rows), next_player
@@ -1019,6 +1038,7 @@ def apply_end_turn(
                 "type_id": unit_type,
                 "current_hp": unit_definitions.max_hp_for_type(unit_type),
                 "has_attacked": False,
+                "remaining_movement": movement_points.full(unit_type),
             }
         )
     new_units.sort(key=lambda u: int(u["id"]))

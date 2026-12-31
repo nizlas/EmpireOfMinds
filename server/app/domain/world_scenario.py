@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from app.domain import movement_points
 from app.domain.content import unit_definitions
 from app.domain.hex_coord import DIRECTIONS
 from app.domain.world_map import EDGE_SMOOTH, WorldMap
@@ -123,8 +124,8 @@ def build_starting_units(world_map: WorldMap, player_ids: list[int]) -> list[dic
     table = base + extras
 
     # N7g.1 additive combat state: current_hp comes from the server unit
-    # registry (never a literal), has_attacked resets each own turn. No
-    # max_hp, movement points, or id counters in snapshot state.
+    # registry (never a literal), has_attacked resets each own turn. A match
+    # starts with full movement. No max values or id counters in snapshot state.
     units = [
         {
             "id": unit_id,
@@ -133,6 +134,7 @@ def build_starting_units(world_map: WorldMap, player_ids: list[int]) -> list[dic
             "type_id": type_id,
             "current_hp": unit_definitions.max_hp_for_type(type_id),
             "has_attacked": False,
+            "remaining_movement": movement_points.full(type_id),
         }
         for unit_id, owner_slot, type_id, pos in table
     ]

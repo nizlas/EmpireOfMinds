@@ -470,7 +470,7 @@ func _init() -> void:
 	# --- N7g.3: served attack rows + HP/has_attacked propagation ---------------
 	var cb = WorldInteractionStateScript.new(0)
 	var cb_units := [
-		{"id": 1, "owner_id": 0, "position": [1, 1], "type_id": "warrior", "current_hp": 100, "has_attacked": false},
+		{"id": 1, "owner_id": 0, "position": [1, 1], "type_id": "warrior", "current_hp": 100, "has_attacked": false, "remaining_movement": 1},
 		{"id": 4, "owner_id": 1, "position": [2, 1], "type_id": "warrior", "current_hp": 70, "has_attacked": false},
 	]
 	cb.apply_snapshot(_snapshot(0, 0, cb_units))
@@ -478,7 +478,7 @@ func _init() -> void:
 	_check(cb.unit_by_id(1).has("has_attacked"), "snapshot has_attacked propagates verbatim")
 	cb.select_unit(1)
 	_check(
-		cb.selected_unit_status_line() == "Selected: warrior 1 — HP 100",
+		cb.selected_unit_status_line() == "Selected: warrior 1 — HP 100 — Moves 1/2",
 		"selected-unit status line shows the authoritative HP"
 	)
 	var attack_row := {
@@ -519,10 +519,11 @@ func _init() -> void:
 	var cb_units_attacked: Array = cb_units.duplicate(true)
 	(cb_units_attacked[0] as Dictionary)["has_attacked"] = true
 	(cb_units_attacked[0] as Dictionary)["current_hp"] = 40
+	(cb_units_attacked[0] as Dictionary)["remaining_movement"] = 0
 	cb.apply_snapshot(_snapshot(2, 0, cb_units_attacked))
 	cb.select_unit(1)
 	_check(
-		cb.selected_unit_status_line() == "Selected: warrior 1 — HP 40 (has attacked)",
+		cb.selected_unit_status_line() == "Selected: warrior 1 — HP 40 — Moves 0/2 (has attacked)",
 		"selected-unit status line shows the updated HP and the has_attacked state"
 	)
 	var cb2 = WorldInteractionStateScript.new(0)

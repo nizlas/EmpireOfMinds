@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from app.domain.content import terrain_rule_definitions
 from app.domain.hex_coord import HexCoord
+from app.domain.movement_points import STEP_COST
 from app.domain.scenario import Scenario
 from app.domain.unit import Unit
 
-MOVEMENT_COST_PER_STEP: int = 1
+MOVEMENT_COST_PER_STEP: int = STEP_COST
 
 
 def one_step_move_destination_rejection(scenario: Scenario, unit: Unit, to_c: HexCoord) -> str | None:
