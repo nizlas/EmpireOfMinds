@@ -28,6 +28,9 @@ const INNER_RADIUS := 0.42
 const OUTER_RADIUS := 0.66
 const TREE_HEIGHT := 0.40
 const SINK := 0.02  # below ground, so no gap shows on a slope
+# Keeps the spruce's levels of detail twice as far out as Godot's default (1.0), so
+# trees around a city stay full at normal zoom. Provisional, for this model only.
+const SPRUCE_LOD_BIAS := 2.0
 
 # Model space -> a tree TREE_HEIGHT tall with the foot of its trunk at the origin.
 var _model := Transform3D()
@@ -126,6 +129,7 @@ func _draw_groups(tiles: Array) -> void:
 func _new_group() -> MultiMeshInstance3D:
 	var group := MultiMeshInstance3D.new()
 	group.transform.basis = _model.basis
+	group.lod_bias = SPRUCE_LOD_BIAS
 	group.multimesh = MultiMesh.new()
 	group.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	group.multimesh.mesh = _mesh

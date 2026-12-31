@@ -191,6 +191,9 @@ func _test_forest(scene) -> void:
 	_check(forest._groups.values().all(func(g): return g.multimesh.mesh == mesh), "all groups share one mesh")
 	_check(_groups_match(forest), "each group draws its tile's trees unchanged, inside its box")
 	_test_forest_levels(mesh)
+	_check(_all_have_lod_bias(forest), "every group has the spruce's LOD bias")
+	forest.attach(scene.world)
+	_check(_all_have_lod_bias(forest) and _groups_match(forest) and _drawn_trees(forest) == total, "groups made again are the same")
 	var box: AABB = forest._model * mesh.get_aabb()
 	_check(is_zero_approx(box.position.y) and is_equal_approx(box.size.y, forest.TREE_HEIGHT), "the model stands on its foot at tree height")
 	_check(mesh.get_surface_count() == 1 and mesh.surface_get_material(0) != null, "one shared material")
@@ -209,6 +212,11 @@ func _drawn_trees(forest) -> int:
 	for group in forest._groups.values():
 		count += group.multimesh.instance_count if group.visible else 0
 	return count
+
+
+func _all_have_lod_bias(forest) -> bool:
+	return not forest._groups.is_empty() and forest._groups.values().all(
+		func(g): return g.lod_bias == forest.SPRUCE_LOD_BIAS)
 
 
 func _groups_match(forest) -> bool:
