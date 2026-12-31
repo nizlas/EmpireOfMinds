@@ -1,8 +1,17 @@
-"""Deterministic melee resolution (Local Combat 0.1). Parity: game/domain/combat_rules.gd."""
+"""Deterministic combat resolution, shared by the WorldMap path and the deprecated
+Scenario path.
+
+Wounded units fight weaker: a living combatant loses 1 strength for every whole
+tenth of its max HP that is gone (0-9), never below 1. Both sides' strengths are
+fixed from their HP before the attack and hold for the whole exchange, the
+retaliation included. The frozen local 2D game (game/domain/combat_rules.gd) has
+no such deduction.
+"""
 
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Any
 
 from app.domain.content import unit_definitions
@@ -12,12 +21,51 @@ BASE_DAMAGE = 30
 STRENGTH_DIVISOR = 25.0
 MIN_DAMAGE = 1
 MAX_DAMAGE = 100
+MIN_STRENGTH = 1
+
+
+@dataclass(frozen=True)
+class CombatStrength:
+    """A combatant's strength and what it is made of."""
+
+    base: int
+    bonus: int
+    wounded: int
+    effective: int
+
+
+def wounded_deduction(current_hp: int, max_hp: int) -> int:
+    return 10 * (max_hp - current_hp) // max_hp
+
+
+def combat_strength(
+    base: int, current_hp: int, max_hp: int, bonus: int = 0
+) -> CombatStrength | None:
+    """None for a type without strength of its own: the floor makes no fighters."""
+    if base <= 0:
+        return None
+    wounded = wounded_deduction(current_hp, max_hp)
+    return CombatStrength(
+        base=base,
+        bonus=bonus,
+        wounded=wounded,
+        effective=max(MIN_STRENGTH, base + bonus - wounded),
+    )
+
+
+def combat_strength_for_type(type_id: str, current_hp: int) -> CombatStrength | None:
+    return combat_strength(
+        unit_definitions.combat_strength_for_type(type_id),
+        current_hp,
+        unit_definitions.max_hp_for_type(type_id),
+    )
 
 
 def effective_strength(unit, _scenario: Scenario) -> int:
     if unit is None:
         return 0
-    return unit_definitions.combat_strength_for_type(str(unit.type_id))
+    strength = combat_strength_for_type(str(unit.type_id), int(unit.current_hp))
+    return strength.effective if strength is not None else 0
 
 
 def damage_for_strengths(attacker_strength: int, defender_strength: int) -> int:
@@ -34,7 +82,9 @@ def resolve_combat(
     defender_hp: int,
 ) -> dict[str, Any]:
     """Pure Local Combat 0.1 core, shared by the legacy Scenario path and the
-    N7g world path (single formula — never a drifting duplicate): defender
+    N7g world path (single formula — never a drifting duplicate). Strengths are
+    the effective ones before the attack; *_damage_taken is HP actually lost,
+    never more than the unit had. Defender
     takes clamped exponential damage first, retaliation only if the defender
     survives, elimination at 0 HP."""
     def_dmg = damage_for_strengths(attacker_strength, defender_strength)

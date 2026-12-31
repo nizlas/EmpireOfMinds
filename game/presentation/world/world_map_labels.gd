@@ -1,7 +1,8 @@
 # Compact unit and city labels for the 3D world match (presentation-only).
 #
 # Units: owner colour + HP bar; the selected unit also shows its name, exact
-# current/max HP and movement points left. Cities: owner colour + name; the viewer's OWN cities also show
+# current/max HP and movement points left, and its strength on a second line.
+# Cities: owner colour + name; the viewer's OWN cities also show
 # production and progress.
 #
 # Data, never invented here: rows come from the held snapshot (owner_id,
@@ -46,6 +47,7 @@ var _snapshot: Dictionary = {}
 var _combat_snapshot: Dictionary = {}
 var _viewer_id := -1
 var _selected_unit_id := -1
+var _strength_text := ""  # of the selected unit, from the server's answer
 var _canvas: Control = null
 
 
@@ -67,10 +69,11 @@ func attach(world, units_view, cities_view) -> void:
 
 # `viewer_id` is the player this client acts as (in one-PC debug the player it
 # currently controls); it decides only whose production is shown.
-func set_state(snapshot: Dictionary, viewer_id: int, selected_unit_id: int, combat_snapshot = null) -> void:
+func set_state(snapshot: Dictionary, viewer_id: int, selected_unit_id: int, combat_snapshot = null, strength_text := "") -> void:
 	_snapshot = snapshot
 	_viewer_id = viewer_id
 	_selected_unit_id = selected_unit_id
+	_strength_text = strength_text
 	_combat_snapshot = combat_snapshot if combat_snapshot is Dictionary else {}
 
 
@@ -81,8 +84,9 @@ func _process(_delta: float) -> void:
 # --- content ----------------------------------------------------------------
 
 
-# One entry per living unit with a visual: {id, tile, color, text, hp, max_hp}.
-# text is "" unless selected; hp is -1 when the snapshot carries none.
+# One entry per living unit with a visual: {id, tile, color, text, detail, hp,
+# max_hp}. text and detail are "" unless selected; hp is -1 when the snapshot
+# carries none.
 func unit_labels() -> Array:
 	var out: Array = []
 	for row in _rows("units", _snapshot):
@@ -105,7 +109,8 @@ func unit_labels() -> Array:
 			if row.has("remaining_movement"):
 				text += "  Moves %d/%d" % [int(row["remaining_movement"]), UnitDefinitionsScript.max_movement_for_type(type_id)]
 		out.append({
-			"id": id, "tile": _tile_of(row), "text": text, "hp": hp, "max_hp": max_hp,
+			"id": id, "tile": _tile_of(row), "text": text, "hp": hp,
+			"detail": _strength_text if id == _selected_unit_id else "", "max_hp": max_hp,
 			"color": UnitNameplateViewScript.owner_nameplate_accent_color(int(row.get("owner_id", -1))),
 		})
 	return out
@@ -213,6 +218,9 @@ func _unit_rect(u: Dictionary, at: Dictionary) -> Rect2:
 		var font_size := int(SMALL_FONT_SIZE * k)
 		size.x = maxf(size.x, _text_width(u["text"], font_size) + (STRIP_WIDTH + 2.0 * PAD.x) * k)
 		size.y += (SMALL_FONT_SIZE + PAD.y) * k
+		if not str(u["detail"]).is_empty():
+			size.x = maxf(size.x, _text_width(u["detail"], font_size) + (STRIP_WIDTH + 2.0 * PAD.x) * k)
+			size.y += (SMALL_FONT_SIZE + PAD.y) * k
 	return Rect2(at["screen"] - Vector2(size.x * 0.5, size.y), size)
 
 
@@ -221,6 +229,12 @@ func _draw_unit(u: Dictionary, rect: Rect2, k: float) -> void:
 	var left := rect.position.x + STRIP_WIDTH * k
 	if not str(u["text"]).is_empty():
 		_draw_text(u["text"], Vector2(left + PAD.x * k, rect.position.y + 2.0 * k), int(SMALL_FONT_SIZE * k))
+		if not str(u["detail"]).is_empty():
+			_draw_text(
+				u["detail"],
+				Vector2(left + PAD.x * k, rect.position.y + (2.0 + SMALL_FONT_SIZE + PAD.y) * k),
+				int(SMALL_FONT_SIZE * k)
+			)
 	if int(u["hp"]) < 0 or int(u["max_hp"]) <= 0:
 		return
 	var ratio := clampf(float(u["hp"]) / float(u["max_hp"]), 0.0, 1.0)

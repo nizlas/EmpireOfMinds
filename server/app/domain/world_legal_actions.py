@@ -17,6 +17,8 @@ when legal, then all legal move_unit rows (canonical DIRECTIONS order of
 the destination tile). Unit summaries count attacks + found_city + moves;
 settlers stay non-attacking and a unit that has attacked or has no movement
 points left advertises neither attacks nor moves (enforced by the validators).
+The response also carries unit_combat, the unit's effective strength for display
+(null when it cannot fight).
 
 N8b: a selected own city returns submit-ready set_city_production rows in
 legacy deterministic order (none, then sorted project ids), filtered through
@@ -218,6 +220,20 @@ def _city_economy_payload(
     }
 
 
+def _unit_combat_payload(unit: dict[str, Any]) -> dict[str, int] | None:
+    """The unit's strength at its present HP, for display. None: cannot fight."""
+    s = world_actions.unit_combat_strength(unit)
+    if s is None:
+        return None
+    return {
+        "unit_id": int(unit["id"]),
+        "current_hp": int(unit["current_hp"]),
+        "strength": s.effective,
+        "base": s.base,
+        "wounded": s.wounded,
+    }
+
+
 def _set_current_research_actions(
     snap: dict[str, Any], actor_id: int
 ) -> list[dict[str, Any]]:
@@ -296,6 +312,7 @@ def compute_world_legal_actions_payload(
             actions.extend(_attack_actions_for_unit(snap, world_map, actor_id, unit))
             actions.extend(_found_city_action_if_legal(snap, actor_id, unit))
             actions.extend(_move_actions_for_unit(snap, world_map, actor_id, unit))
+            out["unit_combat"] = _unit_combat_payload(unit)
 
     if selected_city_id is not None and selection_error is None:
         city = world_actions.city_by_id(snap, int(selected_city_id))

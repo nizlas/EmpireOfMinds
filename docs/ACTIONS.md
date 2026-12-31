@@ -115,6 +115,14 @@ Built with **`AttackUnit.make(actor_id, attacker_id, defender_id)`** in [attack_
 - **`GameState.try_apply`** (**`attack_unit`**): after **`validate`** → **`CombatRules.resolve_attack(scenario, action)`** **once** → **`AttackUnit.apply_with_result(scenario, action, combat_result)`**. There is **no** **`AttackUnit.apply`** that re-resolves combat; tests that need apply **without** **`GameState`** call **`resolve_attack`** then **`apply_with_result`**.
 - **Damage** (deterministic): **`base_damage = 30`**, per strike **`round(30 * exp((attacker_effective_strength - defender_effective_strength) / 25.0))`**, clamped **1..100**. **Local Combat 0.1** uses **`UnitDefinitions.combat_strength_for_type`** as effective strength (e.g. Warrior **20** vs **20** → **30** each). Defender **retaliates** only if still alive after the first strike. Units at **`hp <= 0`** are removed. Accepted attack sets attacker **`remaining_movement = 0`**; defender MP unchanged.
 
+**Wounded units (owner, 2026-12-31; server, `server/app/domain/combat_rules.py`).** For a living unit that can fight:
+
+- `deduction = floor(10 * (max_hp - current_hp) / max_hp)`, so 0-9. It follows the share of max HP lost, not HP points: 50/100 and 75/150 both give 5.
+- `effective strength = max(1, base + bonuses - deduction)`. There are no bonuses yet. A unit without strength of its own, such as a Settler, gets none from the floor.
+- The damage formula is unchanged. The same effective strength counts for attack, defence and retaliation. Both sides' strengths are fixed from their HP **before** the attack and hold for the whole exchange. A defender that dies does not strike back.
+- The attack event carries the strengths used. `*_damage_taken` is HP actually lost, so a unit with 10 HP loses 10 even when the blow is computed to 43.
+- **Where it applies:** the 3D match and the old 2D mode's server matches share this code. The frozen local 2D game (`game/domain/combat_rules.gd`) keeps its old combat without the deduction.
+
 ### Accepted log entry shape
 
 Append **`result: "accepted"`** plus combat snapshot fields (from **`CombatRules`** / resolve step), including: **`attacker_id`**, **`defender_id`**, **`attacker_position`**, **`defender_position`** (`[q,r]` arrays), **`attacker_strength`**, **`defender_strength`**, **`attacker_damage_taken`**, **`defender_damage_taken`**, **`attacker_hp_before`**, **`defender_hp_before`**, **`attacker_hp_after`**, **`defender_hp_after`**, **`attacker_killed`**, **`defender_killed`**, **`retaliated`**.

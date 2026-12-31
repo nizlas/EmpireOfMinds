@@ -972,7 +972,8 @@ func _refresh_interaction_ui() -> void:
 		)
 	if map_labels != null:
 		map_labels.set_state(
-			snapshot, interaction.my_actor_id, interaction.selected_unit_id, _pending_combat_snapshot
+			snapshot, interaction.my_actor_id, interaction.selected_unit_id, _pending_combat_snapshot,
+			interaction.selected_unit_strength_text()
 		)
 	if ground_overlay != null:
 		ground_overlay.set_state(snapshot, interaction.selected_city_id)

@@ -2732,3 +2732,11 @@ Rules: PROGRESSION_MODEL.md, "Research in the 3D match".
 Decision (project owner): units have a movement budget per own turn, from the existing definitions (2 for Warrior, Settler and Bronze-Armed Warrior). A legal step costs 1. An attack needs at least 1 and uses up the rest. Founding needs none, and new units start full. This replaces the budget-free movement of N7; cliffs, occupancy and the other combat rules are unchanged.
 
 Rules: MOVEMENT_RULES.md.
+
+## 2026-12-31 - Wounded units are weaker
+
+Decision (project owner): a living combatant loses 1 strength for every whole tenth of its max HP lost (0-9), never below 1. Both strengths in an exchange are fixed from the HP before the attack. The damage formula is unchanged, and units that cannot fight stay so.
+
+Ranged combat will use the same deduction. A garrison's bonus to a city will not: it scales with the unit's share of HP instead (decided, not built).
+
+Rules: ACTIONS.md, "Wounded units".

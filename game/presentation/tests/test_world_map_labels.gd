@@ -97,6 +97,11 @@ func _init() -> void:
 		row["remaining_movement"] = 1
 	labels.set_state(moved, 1, 4)
 	_check(_by_id(labels.unit_labels())[4]["text"] == "Warrior 35/%d  Moves 1/2" % hurt[4]["max_hp"], "selected unit shows its movement points left")
+	var plain: Rect2 = labels._unit_rect(_by_id(labels.unit_labels())[4], {"screen": Vector2.ZERO, "scale": 1.0})
+	labels.set_state(moved, 1, 4, null, "Strength 14 (20 − 6 wounded)")
+	var strong := _by_id(labels.unit_labels())
+	_check(strong[4]["detail"] == "Strength 14 (20 − 6 wounded)" and strong[1]["detail"] == "", "only the selected unit shows its strength")
+	_check(labels._unit_rect(strong[4], {"screen": Vector2.ZERO, "scale": 1.0}).size.y > plain.size.y, "the strength gets its own line")
 	labels.set_state(_snap(35, 1), 1, 4)
 	_check(hurt[9]["hp"] == -1, "a unit without HP data gets no invented HP")
 
