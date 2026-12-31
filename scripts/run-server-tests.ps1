@@ -53,6 +53,7 @@ $Script:SliceTests = @{
 	)
 	"n8c" = @(
 		"tests/test_world_food_buildings_v3.py"
+		"tests/test_world_archive_hut_v3.py"
 		"tests/test_world_research_hearth_v3.py"
 		"tests/test_world_bronze_chain_v3.py"
 		"tests/test_world_victory_v3.py"

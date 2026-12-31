@@ -2715,3 +2715,14 @@ Decision (project owner), provisional values:
 - The project definitions are shared, so the old 2D loop also gets cost 6 instead of 2 for these two.
 
 Rules: PROGRESSION_MODEL.md, "Research in the 3D match".
+
+## 2026-12-31 - Archive Hut in the 3D match
+
+Decision (project owner), provisional values:
+
+- Glyphic Records opens Archive Hut: 12 production, +2 research per own turn, once per city, in all the player's current and later cities. Finished archives add to the palace's 1.
+- The server's older `record_house` unlock is replaced by `archive_hut`, as in the client. Research costs, connections, overflow, switching and victory are unchanged.
+- The project definitions are shared, so the old 2D loop also gets cost 12 instead of 2.
+- No brake on expansion now; see the later balance pass in PHASE_PLAN.md, Phase 7.
+
+Rules: PROGRESSION_MODEL.md, "Research in the 3D match".

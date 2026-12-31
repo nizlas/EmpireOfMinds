@@ -119,7 +119,7 @@ const _DEFINITIONS: Dictionary = {
 		"display_name": "Build Archive Hut",
 		"project_type": PROJECT_TYPE_BUILD_BUILDING,
 		"produces_building_id": BUILDING_ID_ARCHIVE_HUT,
-		"cost": 2,
+		"cost": 12,
 		"role": "glyphic_records_building",
 	},
 	PROJECT_ID_BUILD_ARMORY:

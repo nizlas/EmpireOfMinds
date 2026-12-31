@@ -22,6 +22,7 @@ const WORKING_EFFECTS := {
 	"controlled_fire": "In the game: Hearth",
 	"pottery_craft": "In the game: Pottery Workshop",
 	"seasonal_calendars": "In the game: Storage Hall",
+	"glyphic_records": "In the game: Archive Hut",
 	"bronze_alloying": "In the game: Bronze-Armed Warrior",
 	"exoplanet_expedition": "In the game: wins the match",
 }
@@ -147,7 +148,7 @@ func _status_text() -> String:
 	if _interaction.is_finished():
 		return _interaction.match_result_text()["reason"]
 	var line: String = _interaction.research_status_line()
-	if line != InteractionStateScript.CHOOSE_RESEARCH_TEXT:
+	if not line.begins_with(InteractionStateScript.CHOOSE_RESEARCH_TEXT):
 		return line
 	return "%s: %s" % [line, ", ".join(_interaction.available_research_titles())]
 

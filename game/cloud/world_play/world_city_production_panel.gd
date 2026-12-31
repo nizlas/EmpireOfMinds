@@ -12,6 +12,8 @@
 # local production_tick/production_delivery loop is never consulted.
 extends VBoxContainer
 
+const CityProjectDefinitionsScript = preload("res://domain/content/city_project_definitions.gd")
+
 # The scene submits the exact served row for this project_id.
 signal production_row_chosen(project_id: String)
 # Turn citizen management on or off for the selected city.
@@ -79,6 +81,8 @@ static func display_text_for_project_id(project_id: String) -> String:
 		return "Build Pottery Workshop (+1 food)"
 	if project_id == "build:storage_hall":
 		return "Build Storage Hall (+1 food)"
+	if project_id == "build:archive_hut":
+		return "Build Archive Hut (cost %d, +2 research)" % CityProjectDefinitionsScript.cost(project_id)
 	if project_id == "produce_unit:bronze_armed_warrior":
 		return "Train Bronze-Armed Warrior"
 	return project_id

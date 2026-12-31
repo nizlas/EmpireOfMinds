@@ -451,18 +451,19 @@ Families for **how** we might detect a breakthrough (design vocabulary — not s
 
 **Research in the 3D match (owner decision, 2026-12-30; provisional MVP values):**
 
-- **Income:** the capital gives **1** research per own turn (its palace). Before founding it is 0, and more cities add nothing.
+- **Income:** what the player's finished buildings give, per own turn: the capital's palace **1** and each Archive Hut **2**. Before founding it is 0, and a city without an archive adds nothing. The server tells the client the number (`research_per_turn`), and the HUD shows it.
 - **Active choice:** without a chosen tech nothing accrues and nothing is saved. The HUD says **Choose research**. The 2D auto-target does not apply here.
 - **All 21 techs** can be researched. A tech opens when **all** its prerequisites are completed (AND, never OR). The server decides (`prerequisites_not_met`); a tech without working effects still opens the techs after it.
-- **Working effects so far:** Controlled Fire -> Hearth, Pottery Craft -> Pottery Workshop, Seasonal Calendars -> Storage Hall, Bronze Alloying -> Bronze-Armed Warrior, Exoplanet Expedition -> victory. Everything else on the cards is planned. Unlock rows without an implemented project have no effect.
+- **Working effects so far:** Controlled Fire -> Hearth, Pottery Craft -> Pottery Workshop, Seasonal Calendars -> Storage Hall, Glyphic Records -> Archive Hut, Bronze Alloying -> Bronze-Armed Warrior, Exoplanet Expedition -> victory. Everything else on the cards is planned. Unlock rows without an implemented project have no effect.
 - **Victory:** the first player to complete **Exoplanet Expedition** wins. It is the deliberate, slightly tongue-in-cheek end of a shortened Ancient era for playtesting: no further era, no expedition to build, no military victory. The match is then finished and can still be opened.
 - **Whole tree:** 278 research, so 278 own turns at 1 per turn. **Fishing Methods (18)** and **Exoplanet Expedition (30)** have provisional costs (owner, 2026-12-30), part of the later balance pass ([PHASE_PLAN.md](PHASE_PLAN.md), Phase 7).
 - **Bronze-Armed Warrior:** `produce_unit:bronze_armed_warrior`, unlocked by Bronze Alloying in all the player's cities, cost **12** production (provisional, owner 2026-12-30), strength 30, 100 HP. Armory is not required. The rest of what these cards show (Worker, Slinger, Armory and so on) is not implemented.
 - **Hearth:** `build:hearth`, cost **6** production, **+1** production per turn, once per city. The tech belongs to the player and opens Hearth in all current and later cities; the bonus belongs only to a city that has built it.
 - **Food buildings (owner, 2026-12-30; provisional):** `build:pottery_workshop` (Pottery Craft) and `build:storage_hall` (Seasonal Calendars) follow the same rules as Hearth: cost **6** each, **+1 food** per turn each, once per city. Both can stand in one city, and neither requires the other.
+- **Archive Hut (owner, 2026-12-31; provisional):** `build:archive_hut` (Glyphic Records) follows the same rules: cost **12**, **+2 research** per own turn, once per city, in all current and later cities. It is built in the city, takes no worked tile and needs no inhabitant. Research beyond a tech's cost is still lost, which shows more often with a higher income.
 - **Timing:** a tech finished by an `end_turn` can be used from the owner's next turn. A building finished by an `end_turn` stands when its owner is current again, and its bonus counts from that turn's `end_turn`. It never applies to the contribution that finished it.
 - **Code:** `research_rules.py` and `city_production_rules.py` hold the rules; `world_actions.py` adapts them to snapshot v3 ([CLOUD_API_V0.md](CLOUD_API_V0.md)).
-- **Limits:** the client hides the opponent's research, but the server response still contains it. The three city houses on the map are decoration and do not show Hearth or the food buildings.
+- **Limits:** the client hides the opponent's research, but the server response still contains it. The three city houses on the map are decoration and do not show Hearth, the food buildings or Archive Hut. A player who completed Glyphic Records before Archive Hut existed does not get it in that match.
 
 **Which design applies (owner decision, 2026-12-29):**
 

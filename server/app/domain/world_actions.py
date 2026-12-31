@@ -50,10 +50,10 @@ inhabitant, no stored food and no locked tiles.
 set_city_production (legacy wire parity: schema_version 2, actor_id,
 city_id, project_id ∈ produce_unit:warrior | produce_unit:settler |
 build:hearth | build:pottery_workshop | build:storage_hall |
-produce_unit:bronze_armed_warrior | none): sets or clears city current_project. Costs come from CityProjectDefinitions (6 each, Bronze-Armed
-Warrior 12). Warrior and Settler are unlocked from the start; each building
+build:archive_hut | produce_unit:bronze_armed_warrior | none): sets or clears city current_project. Costs come from CityProjectDefinitions (6 each, Archive Hut
+and Bronze-Armed Warrior 12). Warrior and Settler are unlocked from the start; each building
 needs its owner's tech (Hearth: Controlled Fire, Pottery Workshop: Pottery Craft,
-Storage Hall: Seasonal Calendars) and is built once per city;
+Storage Hall: Seasonal Calendars, Archive Hut: Glyphic Records) and is built once per city;
 Bronze-Armed Warrior needs Bronze Alloying. Progress resets to 0
 on set/switch; none clears. Selecting the already-active project or
 clearing an already-empty project rejects project_already_set with no
@@ -803,6 +803,15 @@ def apply_set_current_research(
     }
 
 
+def research_per_turn(snap: dict[str, Any], owner_id: int) -> int:
+    """What the player's finished buildings give one research per own turn."""
+    return sum(
+        building_definitions.total_yield(city_building_ids(snap, c), "science")
+        for c in snap.get("cities", [])
+        if int(c["owner_id"]) == owner_id
+    )
+
+
 def _apply_research_tick(
     snap: dict[str, Any], owner_id: int
 ) -> tuple[ProgressState, list[dict[str, Any]]]:
@@ -810,11 +819,7 @@ def _apply_research_tick(
     accrual rule. No choice or no income: nothing accrues, nothing is saved."""
     progress = progress_state_for(snap)
     target = progress.current_research_for(owner_id)
-    income = sum(
-        building_definitions.total_yield(city_building_ids(snap, c), "science")
-        for c in snap.get("cities", [])
-        if int(c["owner_id"]) == owner_id
-    )
+    income = research_per_turn(snap, owner_id)
     if target == "" or income == 0:
         return progress, []
     progress, events = research_rules.accrue_research(progress, owner_id, income, target)

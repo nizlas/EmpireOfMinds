@@ -330,7 +330,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "description": "Symbolic marks, tablets, and durable external memory.",
         "cost": 18,
         "prerequisites": ["counting_marks"],
-        "concrete_unlocks": [{"target_type": "building", "target_id": "record_house"}],
+        "concrete_unlocks": [{"target_type": "building", "target_id": "archive_hut"}],
         "systemic_effects": [{"target_type": "modifier", "target_id": "science_cost_small_discount"}],
         "future_dependencies": [{"target_type": "science", "target_id": "law_codes"}],
     },

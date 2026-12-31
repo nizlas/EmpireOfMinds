@@ -23,7 +23,8 @@ legacy deterministic order (none, then sorted project ids), filtered through
 the world validators — already-active project and clearing an empty project
 are excluded by project_already_set, and a building appears only when unlocked
 and not yet built in that city. city_summaries count those legal rows. The actor
-summary also carries research_actions: submit-ready set_current_research rows.
+summary also carries research_actions (submit-ready set_current_research rows)
+and research_per_turn, the income the next research tick will use.
 After the production rows comes one set_city_locked_tiles row per owned tile
 except the centre: the new locked tiles if the player picks that tile. The same
 response carries city_economy, the city's present yields and tiles for display.
@@ -323,6 +324,7 @@ def compute_world_legal_actions_payload(
     # (attacks + found_city + moves) and city summaries (production rows).
     out["actions"] = [_end_turn_action(actor_id)]
     out["research_actions"] = _set_current_research_actions(snap, actor_id)
+    out["research_per_turn"] = world_actions.research_per_turn(snap, actor_id)
     unit_summaries: list[dict[str, int]] = []
     for u in snap.get("units", []):
         if int(u["owner_id"]) != actor_id:

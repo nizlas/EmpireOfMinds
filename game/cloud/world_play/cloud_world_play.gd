@@ -988,7 +988,7 @@ func _refresh_interaction_ui() -> void:
 		_production_panel.refresh(interaction, _request_busy)
 	if _research_label != null:
 		_research_label.text = interaction.research_status_line()
-		var missing: bool = _research_label.text == WorldInteractionStateScript.CHOOSE_RESEARCH_TEXT
+		var missing: bool = _research_label.text.begins_with(WorldInteractionStateScript.CHOOSE_RESEARCH_TEXT)
 		_research_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.3) if missing else Color.WHITE)
 	if _tech_tree_overview != null:
 		_tech_tree_overview.refresh(interaction, _request_busy)

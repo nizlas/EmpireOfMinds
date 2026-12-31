@@ -48,6 +48,7 @@ const BUILD_SPECS: Array = [
 		"prereqs": ["controlled_fire", "pottery_craft", "mudbrick_construction", "counting_marks"],
 		"project": "build:archive_hut",
 		"building": "archive_hut",
+		"cost": 12,
 		"yield_key": "science",
 		"delta": 2,
 	},
