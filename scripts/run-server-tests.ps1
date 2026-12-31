@@ -34,6 +34,8 @@ $Script:SliceTests = @{
 		"tests/test_world_map_actions_v3.py"
 		"tests/test_world_movement_points_v3.py"
 		"tests/test_world_combat_v3.py"
+		"tests/test_world_wounded_strength_v3.py"
+		"tests/test_combat_rules.py"
 		"tests/test_world_legal_actions_v3.py"
 		"tests/test_world_map_match_v3.py"
 	)

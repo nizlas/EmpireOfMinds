@@ -392,7 +392,7 @@ def test_attacker_elimination_by_retaliation(client: TestClient) -> None:
     units = body["snapshot"]["units"]
     assert [u["id"] for u in units] == [1, 3, 4]
     unit4 = next(u for u in units if u["id"] == 4)
-    assert unit4["current_hp"] == WARRIOR_MAX_HP - BASE_DAMAGE
+    assert unit4["current_hp"] == WARRIOR_MAX_HP - 23  # the wounded attacker hits for less
     assert unit4["has_attacked"] is False
     # Attacker killed by retaliation: no capture; defender stays put.
     assert unit4["position"] == [d_pos[0], d_pos[1]]
@@ -501,7 +501,8 @@ def test_world_resolver_uses_shared_core_and_registry() -> None:
     assert got == {
         "attacker_id": 2,
         "defender_id": 4,
-        **resolve_combat(WARRIOR_STRENGTH, WARRIOR_STRENGTH, 55, 80),
+        # Effective strengths: 4 and 2 whole tenths of the HP are gone.
+        **resolve_combat(WARRIOR_STRENGTH - 4, WARRIOR_STRENGTH - 2, 55, 80),
     }
 
 

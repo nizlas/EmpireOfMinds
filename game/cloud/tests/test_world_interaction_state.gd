@@ -495,6 +495,11 @@ func _init() -> void:
 		),
 		"selection response carrying attack + move rows is accepted"
 	)
+	_check(cb.selected_unit_strength_text() == "", "no strength is invented when the server sends none")
+	var fit := _selection_response(0, 1, [attack_row, _move_row(1, [1, 1], [0, 1])])
+	fit["unit_combat"] = {"unit_id": 1, "current_hp": 100, "strength": 20, "base": 20, "wounded": 0}
+	_check(cb.accept_selection_legal_actions(cb.begin_selection_fetch(), fit), "selection response with strength is accepted")
+	_check(cb.selected_unit_strength_text() == "Strength 20", "full HP shows the strength alone")
 	_check(
 		cb.attack_target_tiles() == [Vector2i(2, 1)],
 		"attack-marker tiles come from the defender's held snapshot position"
@@ -524,7 +529,14 @@ func _init() -> void:
 	cb.select_unit(1)
 	_check(
 		cb.selected_unit_status_line() == "Selected: warrior 1 — HP 40 — Moves 0/2 (has attacked)",
-		"selected-unit status line shows the updated HP and the has_attacked state"
+		"selected-unit status line shows the updated HP and the has_attacked state, and not the strength of the old HP"
+	)
+	var worn := _selection_response(2, 1, [])
+	worn["unit_combat"] = {"unit_id": 1, "current_hp": 40, "strength": 14, "base": 20, "wounded": 6}
+	_check(cb.accept_selection_legal_actions(cb.begin_selection_fetch(), worn), "a new answer for the new HP is accepted")
+	_check(
+		cb.selected_unit_status_line() == "Selected: warrior 1 — HP 40 — Strength 14 (20 − 6 wounded) — Moves 0/2 (has attacked)",
+		"a wounded unit shows what its strength is made of"
 	)
 	var cb2 = WorldInteractionStateScript.new(0)
 	cb2.apply_snapshot(_snapshot(0, 0, _units()))

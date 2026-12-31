@@ -13,7 +13,8 @@ N7g.1 World Combat 0.1 (warrior-vs-warrior only, locked): attack_unit keeps
 the exact legacy wire shape (schema_version 1, actor_id, attacker_id,
 defender_id) and resolves through the SHARED pure Local Combat 0.1 core
 (combat_rules.resolve_combat — one formula, never a drifting duplicate):
-BASE_DAMAGE 30, exp((atk-def)/25) scaling, clamp 1..100, retaliation only if
+BASE_DAMAGE 30, exp((atk-def)/25) scaling, clamp 1..100, effective strengths
+(wounded units are weaker) from the HP before the attack, retaliation only if
 the defender survives, elimination at 0 HP. Tile occupation after combat
 (locked N7g.3 correction): a surviving defender leaves the attacker on its
 original tile; eliminating the defender moves the surviving attacker onto
@@ -128,7 +129,7 @@ from app.domain import (
     movement_points,
     research_rules,
 )
-from app.domain.combat_rules import resolve_combat
+from app.domain.combat_rules import CombatStrength, combat_strength_for_type, resolve_combat
 from app.domain.content import building_definitions, progress_definitions, unit_definitions
 from app.domain.content import city_project_definitions as cpd
 from app.domain.hex_coord import DIRECTIONS
@@ -488,18 +489,26 @@ def validate_attack_unit_target(
     return _ok()
 
 
+def unit_combat_strength(unit: dict[str, Any]) -> CombatStrength | None:
+    """The unit's strength as it stands; None for a unit that cannot fight."""
+    return combat_strength_for_type(str(unit["type_id"]), int(unit["current_hp"]))
+
+
 def resolve_attack_combat(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
-    """Deterministic combat result via the SHARED pure Local Combat 0.1 core
-    (exact legacy parity); strengths come from the server unit registry.
+    """Deterministic combat result via the SHARED pure Local Combat 0.1
+    core; both strengths are the effective ones at the HP before the attack.
     Only after both validation phases returned ok."""
     attacker = _unit_by_id(snap, int(action["attacker_id"]))
     defender = _unit_by_id(snap, int(action["defender_id"]))
+    attacker_strength = unit_combat_strength(attacker)
+    defender_strength = unit_combat_strength(defender)
+    assert attacker_strength is not None and defender_strength is not None
     return {
         "attacker_id": int(attacker["id"]),
         "defender_id": int(defender["id"]),
         **resolve_combat(
-            unit_definitions.combat_strength_for_type(str(attacker["type_id"])),
-            unit_definitions.combat_strength_for_type(str(defender["type_id"])),
+            attacker_strength.effective,
+            defender_strength.effective,
             int(attacker["current_hp"]),
             int(defender["current_hp"]),
         ),

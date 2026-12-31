@@ -126,6 +126,9 @@ var served_move_selection: int = NO_SELECTION
 # Last served economy. Kept while a newer one is on its way so the panel does not
 # flicker; its tile actions are used only while the city rows are fresh.
 var _city_economy: Dictionary = {}
+# The server's strength of the selected unit (`unit_combat`), kept the same way and
+# shown only while it belongs to the unit's present HP.
+var _unit_combat: Dictionary = {}
 var managing_citizens := false
 var served_city_selection: int = NO_SELECTION
 
@@ -457,6 +460,8 @@ func accept_selection_legal_actions(serial: int, response: Dictionary) -> bool:
 		return false
 
 	_clear_served_move_rows()
+	var combat = response.get("unit_combat", null)
+	_unit_combat = (combat as Dictionary).duplicate(true) if typeof(combat) == TYPE_DICTIONARY else {}
 	if bool(response.get("is_current_player", false)):
 		var actions_variant = response.get("actions", null)
 		var actions: Array = actions_variant if typeof(actions_variant) == TYPE_ARRAY else []
@@ -870,11 +875,30 @@ func selected_unit_status_line() -> String:
 	var line := "Selected: %s %d" % [str(unit.get("type_id", "unit")), selected_unit_id]
 	if unit.has("current_hp"):
 		line += " — HP %d" % int(unit.get("current_hp"))
+	var strength := selected_unit_strength_text()
+	if not strength.is_empty():
+		line += " — " + strength
 	if unit.has("remaining_movement"):
 		line += " — Moves %s" % moves_text(unit)
 	if bool(unit.get("has_attacked", false)):
 		line += " (has attacked)"
 	return line
+
+
+# "Strength 15 (20 − 5 wounded)" from the server's numbers; "" for a unit that
+# cannot fight, or while the server has not answered for its present HP.
+func selected_unit_strength_text() -> String:
+	var unit := unit_by_id(selected_unit_id) if selected_unit_id != NO_SELECTION else {}
+	if (
+		unit.is_empty()
+		or int(_unit_combat.get("unit_id", -1)) != selected_unit_id
+		or int(_unit_combat.get("current_hp", -1)) != int(unit.get("current_hp", -2))
+	):
+		return ""
+	var text := "Strength %d" % int(_unit_combat["strength"])
+	if int(_unit_combat["wounded"]) > 0:
+		text += " (%d − %d wounded)" % [int(_unit_combat["base"]), int(_unit_combat["wounded"])]
+	return text
 
 
 # "1/2": the snapshot's movement points left, of the type's maximum.

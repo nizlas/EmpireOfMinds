@@ -1,4 +1,4 @@
-"""Slice C10: combat_rules parity with game/domain/combat_rules.gd."""
+"""Combat core on the deprecated Scenario path."""
 
 from __future__ import annotations
 
@@ -45,3 +45,9 @@ def test_lethal_defender_no_retaliation() -> None:
     assert r["defender_killed"] is True
     assert r["retaliated"] is False
     assert r["attacker_damage_taken"] == 0
+
+
+def test_wounded_units_are_weaker_here_too() -> None:
+    r = resolve_attack(_two_warrior_scenario(def_hp=50), {"attacker_id": 10, "defender_id": 11})
+    assert (r["attacker_strength"], r["defender_strength"]) == (20, 15)
+    assert (r["defender_damage_taken"], r["attacker_damage_taken"]) == (37, 25)
