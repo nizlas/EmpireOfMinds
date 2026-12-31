@@ -22,6 +22,47 @@ Client: `game/presentation/world/world_ground_overlay.gd`, only from the served 
 - **Hex grid:** button **Grid** or key **G**, off from the start, local display only.
 - All of it is drawn on copies of the terrain's own triangles, so it follows height and curvature. At a cliff each side is drawn on its own ground and nothing crosses the gap.
 
+### City combat in the 3D match
+
+Ordered by the owner, 2026-12-31. **All values are provisional and not balanced.** Server rules: `server/app/domain/city_combat_rules.py`; the exchange is the shared combat formula ([ACTIONS.md](ACTIONS.md)).
+
+| Item | Value |
+|---|---|
+| City HP | 150; a captured city starts at 50 |
+| Base defence | 20, whatever HP the city has left |
+| Garrison bonus | `floor(0.5 * base defence strength * HP / max HP)` of the owner's military unit on the tile; no minimum, 0 for units that cannot fight |
+| City healing | +10 at every start of the owner's turn, also under attack |
+| Healing of the owner's units on the tile | +10 at the same time, only if the city was not attacked since the previous such start |
+
+**Attack.** `attack_city` is melee by a Warrior or Bronze-Armed Warrior under the rules of an ordinary attack: a point and an attack left, no cliff, and an escorted unit that can follow. The city loses HP first. It strikes back if it has HP left. It never attacks by itself.
+
+**Shield.** Every attack on the tile hits the city. Units there cannot be attacked or captured, and the garrison takes no damage. An enemy city's tile is entered only by capturing it, also when the city stands at 0 HP. A city at 0 HP keeps its owner until such an attack takes it, without a blow in return, and it can heal. With melee only, no city is left at 0; ranged combat would make it possible.
+
+**Capture** happens in the attack that brings the city to 0 HP, as one change:
+
+- The attacker, with its escorted unit, takes the tile and has 0 movement. The garrison is destroyed. A settler there is captured by the rules of [ACTIONS.md](ACTIONS.md), "Escort and capture".
+- The city changes owner with its tiles, name and buildings, which work without their techs. Population falls by 1, never below 1. Food store, locked tiles and project are cleared, a finished but undelivered project too. Other units on its land stay with their owner. Techs and research do not move.
+- It yields no food, production or research at the end of the turn it was captured in (`captured_in_turn`). A city that was only attacked yields as usual.
+
+**Palace.** Every player with a city has exactly one. It never comes with a captured city. A loser who still has cities gets it, free, in the one with the lowest id. A player whose only city is the captured one gets it there. Recapturing an old capital does not bring it back. A player without cities has no research income, keeps techs, progress and choice, and gets a Palace with the next city.
+
+**Elimination.** After an attack or capture both players are checked. A player without a city, a settler and a Warrior or Bronze-Armed Warrior is out, and the other units are removed. The last player left wins, also when the player's own last unit dies attacking. There is no time limit for a player without cities. Victory by Exoplanet Expedition works as before.
+
+**Older matches.** A city saved without HP reads as 150. Matches where an enemy unit already stands in a city have no special rule and do not suit a test of these rules.
+
+**Known balance risks.** Computed for units that all start at 100 HP, attack once per own turn, strongest first, against a city healing 10 per turn:
+
+| Attackers | Empty city | Warrior garrison, 100 HP |
+|---|---|---|
+| 2 Warriors | fail (18 HP left) | fail (78 left) |
+| 3 Warriors | captured turn 2 | fail (27 left) |
+| 4 Warriors | captured turn 2 | captured turn 3, one dead |
+| 5 Warriors | captured **turn 1** | captured turn 2 |
+| 2 Bronze-Armed Warriors | captured turn 2 | fail (18 left) |
+| 3 Bronze-Armed Warriors | captured turn 2 | captured turn 2 |
+
+An empty city can fall in one turn. A healthy garrison keeps its full bonus through the whole siege. A player without cities can avoid the end for a long time, and a player who stops answering stops the match.
+
 ### City economy in the 3D match
 
 Approved by the owner for playtesting, 2026-12-30. **All values are provisional.** Server rule: `server/app/domain/city_economy_rules.py`.

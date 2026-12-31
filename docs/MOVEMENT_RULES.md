@@ -8,6 +8,7 @@ World movement is implemented server-side in `server/app/domain/world_actions.py
 2. The destination must be **adjacent** via the canonical axial neighbor deltas (`DIRECTIONS` in `server/app/domain/hex_coord.py`, parity with `hex_coord.gd`).
 3. The derived edge between the tiles decides traversal: a **smooth** edge permits movement; a **cliff** edge blocks it (`destination_cliff_blocked`). A **missing edge record** between existing adjacent tiles rejects **fail-closed** (`destination_edge_missing`) — it is never treated as passable.
 4. The destination must have **room** for the unit, and for its escort partner (`destination_occupied`): see "Two units on a tile" below.
+5. The destination must not be an **enemy city** (`destination_enemy_city`); its tile is entered only by capturing it ([CITIES.md](CITIES.md)).
 
 **Movement points (owner, 2026-12-31; `server/app/domain/movement_points.py`):**
 

@@ -130,7 +130,7 @@ Built with **`AttackUnit.make(actor_id, attacker_id, defender_id)`** in [attack_
 - An enemy settler without a military unit on its tile is taken with `capture_unit`: the same requirements as an attack (adjacent over a smooth edge, an attack and at least 1 point left), but no damage. The attacker takes the tile and has no movement or attack left.
 - A settler guarded by a military unit cannot be captured until that unit is defeated. The attack that defeats it and wins the tile captures the settler in the same action. A failed attack captures nothing.
 - The captured settler keeps its HP, has 0 movement and is not linked. It cannot found a city until its new owner's next turn (`just_captured`). It stays on the taken tile with the attacker; if the attacker already escorted a unit, that pair takes the tile and the captured settler goes to the attacker's former tile.
-- A city on the tile is not affected. Units could already enter a foreign city's tile, and capturing cities is not built.
+- In an enemy city nothing can be attacked or captured directly. The city is attacked instead (`attack_city`), and capturing it also captures a settler there: [CITIES.md](CITIES.md), "City combat in the 3D match".
 - Only settlers can be captured. Cart and siege units have no rule yet.
 
 ### Accepted log entry shape

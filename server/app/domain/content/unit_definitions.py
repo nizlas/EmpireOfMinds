@@ -117,6 +117,12 @@ def can_be_captured(type_id: str) -> bool:
     return d is not None and bool(d.get("can_be_captured", False))
 
 
+def can_capture_city(type_id: str) -> bool:
+    """Every melee combatant so far. Also what keeps a player without cities and
+    settlers in the match."""
+    return is_melee_combatant(type_id)
+
+
 def is_melee_combatant(type_id: str) -> bool:
     """World Combat 0.1 eligible attackers/defenders (warrior + debug melee)."""
     d = get_definition(type_id)

@@ -103,6 +103,10 @@ func _init() -> void:
 	var capture = from_server_attack_floats.merged({"action_type": "capture_unit"}, true)
 	var norm_capture = CloudClientScript.normalize_api_action_for_post(capture)
 	_check(typeof(norm_capture["attacker_id"]) == TYPE_INT and typeof(norm_capture["defender_id"]) == TYPE_INT, "capture ids coerced to int")
+	var norm_city = CloudClientScript.normalize_api_action_for_post({
+		"schema_version": 1.0, "action_type": "attack_city", "actor_id": 0.0, "attacker_id": 2.0, "city_id": 1.0,
+	})
+	_check(typeof(norm_city["attacker_id"]) == TYPE_INT and typeof(norm_city["city_id"]) == TYPE_INT, "city attack ids coerced to int")
 	var norm_escort = CloudClientScript.normalize_api_action_for_post({
 		"schema_version": 1.0, "action_type": "set_escort", "actor_id": 0.0, "unit_id": 2.0, "active": true,
 	})

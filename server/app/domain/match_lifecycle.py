@@ -20,6 +20,8 @@ from app.domain.seats import (
 
 MATCH_STARTED_ACTION_TYPE = "match_started"
 MATCH_FINISHED_ACTION_TYPE = "match_finished"
+# Result reasons are the victory tech's id, or this one.
+REASON_LAST_PLAYER_STANDING = "last_player_standing"
 
 
 def match_result(snap: dict[str, Any]) -> dict[str, Any] | None:

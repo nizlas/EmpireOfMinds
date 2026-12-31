@@ -613,17 +613,24 @@ func _submit_action(action_row: Dictionary) -> void:
 		_apply_authoritative_snapshot(snap as Dictionary)
 		await _pump_legal_fetch()
 		return
-	# N7f.1 arrival gate: only an accepted move_unit or capture_unit with a usable
+	var city_event: Dictionary = resp.get("event", {}) if str(action_row.get("action_type", "")) == "attack_city" else {}
+	if not city_event.is_empty():
+		_set_action_feedback(WorldInteractionStateScript.city_attack_text(city_event))
+	# N7f.1 arrival gate: only an accepted move_unit or capture_unit, or an
+	# attack_city that captured (the attacker walks in), with a usable
 	# snapshot enters it, bound to the exact walking unit and accepted revision. The
 	# snapshot is applied IMMEDIATELY afterwards (gameplay state and the
 	# authoritative root never wait for animation) — the apply installs the
 	# accepted revision before any synchronous/degenerate settlement can
 	# release the gate, and only further local input waits for arrival.
 	var gated_unit := -1
-	if interaction != null and str(action_row.get("action_type", "")) in ["move_unit", "capture_unit"]:
+	if interaction != null and str(action_row.get("action_type", "")) in ["move_unit", "capture_unit"] or bool(city_event.get("city_captured", false)):
 		gated_unit = int(action_row.get("unit_id", action_row.get("attacker_id", -1)))
 		interaction.enter_arrival_gate(gated_unit, int(resp.get("revision", -1)))
 	_apply_authoritative_snapshot(snap as Dictionary)
+	if not city_event.is_empty() and gated_unit < 0 and units_view != null and world != null:
+		var at: Array = city_event["city_position"]
+		units_view.play_strike(int(city_event["attacker_id"]), world.tile_anchors[Vector2i(int(at[0]), int(at[1]))])
 	# Degenerate/synchronous settlement (no glide started, unit vanished,
 	# or the apply already cleared the gate): resolve NOW — the gate can
 	# never deadlock waiting for an arrival that will not come.
@@ -821,7 +828,8 @@ func _build_status_ui() -> void:
 	_action_label = Label.new()
 	_action_label.name = "ActionFeedbackLabel"
 	_action_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	_action_label.offset_top = -32.0
+	_action_label.offset_top = -44.0
+	_action_label.add_theme_font_size_override("font_size", 24)
 	_action_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_action_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.6))
 	_action_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0))
@@ -1004,7 +1012,7 @@ func _refresh_interaction_ui() -> void:
 	if map_labels != null:
 		map_labels.set_state(
 			snapshot, interaction.my_actor_id, interaction.selected_unit_id, _pending_combat_snapshot,
-			interaction.selected_unit_strength_text()
+			interaction.selected_unit_strength_text(), interaction.city_defence_texts()
 		)
 	if ground_overlay != null:
 		ground_overlay.set_state(snapshot, interaction.selected_city_id)

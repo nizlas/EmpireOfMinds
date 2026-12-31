@@ -75,6 +75,7 @@ def test_newly_founded_city_starts_with_null_project(client: TestClient) -> None
         "population",
         "food_stored",
         "locked_tiles",
+        "current_hp",
     }
     assert city["building_ids"] == ["palace"]
 
