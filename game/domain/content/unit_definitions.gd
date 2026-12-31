@@ -474,6 +474,11 @@ static func max_hp_for_type(type_id: String) -> int:
 	return int(unit.get("hp", 0))
 
 
+## Which of a tile's two unit slots the type takes: the civilian one, or the military one.
+static func takes_civilian_slot(type_id: String) -> bool:
+	return get_unit(resolve_unit_id_for_gameplay_type(type_id)).get("category", "") in ["civilian", "support"]
+
+
 static func combat_strength_for_type(type_id: String) -> int:
 	var unit: Dictionary = get_unit(resolve_unit_id_for_gameplay_type(type_id))
 	if unit.is_empty():

@@ -24,6 +24,11 @@ class StubView:
 	func root_for_city(id: int):
 		return roots.get(id)
 
+	var beside := {}
+
+	func hidden_companion(id: int) -> int:
+		return beside.get(id, -1)
+
 	func combat_impact_shown(id: int) -> bool:
 		return hit.has(id)
 

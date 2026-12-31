@@ -123,6 +123,16 @@ Built with **`AttackUnit.make(actor_id, attacker_id, defender_id)`** in [attack_
 - The attack event carries the strengths used. `*_damage_taken` is HP actually lost, so a unit with 10 HP loses 10 even when the blow is computed to 43.
 - **Where it applies:** the 3D match and the old 2D mode's server matches share this code. The frozen local 2D game (`game/domain/combat_rules.gd`) keeps its old combat without the deduction.
 
+**Escort and capture (owner, 2026-12-31; server, `server/app/domain/world_actions.py`, 3D match only).** Which units may share a tile, and how a linked pair moves: [MOVEMENT_RULES.md](MOVEMENT_RULES.md).
+
+- An escorted unit takes no part in the combat: no damage given or taken, no effect on strength. If the defender survives, the pair stays. If the attacker wins the tile, the escorted unit follows, the link holds and both have 0 movement left. If the attacker dies, the escorted unit stays where it was, unlinked.
+- An attack or capture is refused before any damage if the escorted unit has no movement left to follow with. Ending the escort makes it possible.
+- An enemy settler without a military unit on its tile is taken with `capture_unit`: the same requirements as an attack (adjacent over a smooth edge, an attack and at least 1 point left), but no damage. The attacker takes the tile and has no movement or attack left.
+- A settler guarded by a military unit cannot be captured until that unit is defeated. The attack that defeats it and wins the tile captures the settler in the same action. A failed attack captures nothing.
+- The captured settler keeps its HP, has 0 movement and is not linked. It cannot found a city until its new owner's next turn (`just_captured`). It stays on the taken tile with the attacker; if the attacker already escorted a unit, that pair takes the tile and the captured settler goes to the attacker's former tile.
+- A city on the tile is not affected. Units could already enter a foreign city's tile, and capturing cities is not built.
+- Only settlers can be captured. Cart and siege units have no rule yet.
+
 ### Accepted log entry shape
 
 Append **`result: "accepted"`** plus combat snapshot fields (from **`CombatRules`** / resolve step), including: **`attacker_id`**, **`defender_id`**, **`attacker_position`**, **`defender_position`** (`[q,r]` arrays), **`attacker_strength`**, **`defender_strength`**, **`attacker_damage_taken`**, **`defender_damage_taken`**, **`attacker_hp_before`**, **`defender_hp_before`**, **`attacker_hp_after`**, **`defender_hp_after`**, **`attacker_killed`**, **`defender_killed`**, **`retaliated`**.

@@ -5,7 +5,8 @@ HexMap, no adapter). World movement v1 legality comes exclusively from the
 authoritative WorldMap: destination tile must exist, must be adjacent via the
 canonical neighbor deltas, the connecting edge must be smooth (cliff blocks;
 a missing edge record between existing adjacent tiles rejects fail-closed),
-and the destination must be unoccupied. Each step costs one movement point
+and the destination must have room (tile_occupancy.py: one military and one
+civilian unit per tile, one owner). Each step costs one movement point
 (movement_points.py, docs/MOVEMENT_RULES.md); there is no terrain-category
 passability on the world path. Cities never block unit movement (N8a locked).
 
@@ -25,6 +26,22 @@ fail-closed, the SAME edge-legality source as movement. A surviving
 attacker's has_attacked becomes true: it can neither move nor attack again
 until its owner's next turn (accepted world end_turn clears every unit's
 has_attacked). An attack needs a movement point left and uses up the rest.
+
+Escort: an own military and an own civilian unit on the same tile can be linked
+with set_escort (schema_version 1, actor_id, unit_id of either, active). The link
+is one field, escorted_by, on the civilian's row. Linked units move together:
+both must have the step, both pay it. The escorted unit takes no part in combat;
+it follows when its military unit takes the defender's tile, and the link ends when
+either unit is gone or changes owner. An attack that could end in taking the tile
+is refused beforehand if the escorted unit could not follow.
+
+Capture: capture_unit (attack_unit's shape) takes an enemy settler that has no
+military unit on its tile, under the same rules as an attack but without damage.
+An attack that wins the tile takes the settler there too. The captured unit keeps
+its HP, has no movement left and cannot found a city until its new owner's next
+turn (just_captured). It stays on the taken tile, or goes to the attacker's
+former tile when the attacker brought an escorted unit of its own. A city on the
+tile is not affected: units have always been able to enter a foreign city's tile.
 
 N8a found_city and N8b set_city_production are thin snapshot-v3 adapters
 over the CANONICAL gameplay rules (N8R single-gameplay-core recovery):
@@ -88,17 +105,23 @@ Locked first-failure reject order (docs/CLOUD_API_V0.md):
     -> movement_exhausted
     -> destination_not_on_map -> destination_not_adjacent
     -> destination_edge_missing -> destination_cliff_blocked
-    -> destination_occupied
+    -> destination_occupied -> escort_movement_exhausted
   attack_unit: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_attacker
     -> unknown_defender -> actor_not_owner -> attacker_not_warrior
     -> defender_not_warrior -> cannot_attack_own_unit
-    -> attacker_already_attacked -> movement_exhausted -> defender_not_adjacent
+    -> attacker_already_attacked -> movement_exhausted
+    -> escort_movement_exhausted -> defender_not_adjacent
     -> attack_edge_missing -> attack_cliff_blocked
+  capture_unit: as attack_unit, with target_cannot_be_captured in place of
+    defender_not_warrior, and target_is_protected after cannot_attack_own_unit
+  set_escort: wrong_action_type -> unsupported_schema_version
+    -> malformed_action -> not_current_player -> unknown_unit
+    -> unit_not_owned_by_player -> no_unit_to_escort -> escort_already_set
   found_city: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_unit
     -> unit_not_owned_by_player -> unit_cannot_found_city
-    -> unit_not_at_position -> tile_already_has_city -> tile_already_owned
+    -> unit_just_captured -> unit_not_at_position -> tile_already_has_city -> tile_already_owned
   set_city_production: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_city
     -> city_not_owned_by_player -> unknown_city_project
@@ -118,7 +141,7 @@ Locked first-failure reject order (docs/CLOUD_API_V0.md):
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 from app.domain import (
     city_economy_rules,
@@ -128,6 +151,7 @@ from app.domain import (
     match_lifecycle,
     movement_points,
     research_rules,
+    tile_occupancy,
 )
 from app.domain.combat_rules import CombatStrength, combat_strength_for_type, resolve_combat
 from app.domain.content import building_definitions, progress_definitions, unit_definitions
@@ -142,6 +166,8 @@ SET_CITY_PRODUCTION_SCHEMA_VERSION = 2
 MOVE_UNIT_ACTION_TYPE = "move_unit"
 END_TURN_ACTION_TYPE = "end_turn"
 ATTACK_UNIT_ACTION_TYPE = "attack_unit"
+CAPTURE_UNIT_ACTION_TYPE = "capture_unit"
+SET_ESCORT_ACTION_TYPE = "set_escort"
 FOUND_CITY_ACTION_TYPE = "found_city"
 SET_CITY_PRODUCTION_ACTION_TYPE = "set_city_production"
 SET_CURRENT_RESEARCH_ACTION_TYPE = "set_current_research"
@@ -183,11 +209,33 @@ def unit_by_id(snap: dict[str, Any], unit_id: int) -> dict[str, Any] | None:
     return _unit_by_id(snap, int(unit_id))
 
 
-def unit_at(snap: dict[str, Any], pos: tuple[int, int]) -> dict[str, Any] | None:
+def units_at(snap: dict[str, Any], pos: tuple[int, int]) -> list[dict[str, Any]]:
+    return [u for u in snap.get("units", []) if _tile(u["position"]) == pos]
+
+
+def _occupant(unit: dict[str, Any]) -> tile_occupancy.Occupant:
+    return tile_occupancy.Occupant(int(unit["owner_id"]), str(unit["type_id"]))
+
+
+def escort_partner(snap: dict[str, Any], unit: dict[str, Any]) -> dict[str, Any] | None:
+    """The other unit of the escort link, from either side; None when not linked."""
+    if "escorted_by" in unit:
+        return _unit_by_id(snap, int(unit["escorted_by"]))
     for u in snap.get("units", []):
-        if int(u["position"][0]) == pos[0] and int(u["position"][1]) == pos[1]:
+        if u.get("escorted_by") == unit["id"]:
             return u
     return None
+
+
+def _tile_companion(snap: dict[str, Any], unit: dict[str, Any]) -> dict[str, Any] | None:
+    for u in units_at(snap, _tile(unit["position"])):
+        if u["id"] != unit["id"]:
+            return u
+    return None
+
+
+def _unlinked(unit: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in unit.items() if k != "escorted_by"}
 
 
 def city_at(snap: dict[str, Any], pos: tuple[int, int]) -> dict[str, Any] | None:
@@ -320,6 +368,7 @@ def _founder_facts(
         owner_id=int(unit["owner_id"]),
         type_id=str(unit["type_id"]),
         position=(int(unit["position"][0]), int(unit["position"][1])),
+        just_captured=bool(unit.get("just_captured", False)),
     )
 
 
@@ -391,18 +440,27 @@ def validate_move_unit_destination(
         return _fail("destination_edge_missing")
     if world_map.edge_between(from_c, to_c).transition == EDGE_CLIFF:
         return _fail("destination_cliff_blocked")
-    if unit_at(snap, to_c) is not None:
-        return _fail("destination_occupied")
+    unit = _unit_by_id(snap, int(action["unit_id"]))
+    partner = escort_partner(snap, unit)
+    present = [_occupant(u) for u in units_at(snap, to_c)]
+    for mover in [unit] if partner is None else [unit, partner]:
+        if not tile_occupancy.has_room(_occupant(mover), present):
+            return _fail("destination_occupied")
+    if partner is not None and not movement_points.can_step(remaining_movement(partner)):
+        return _fail("escort_movement_exhausted")
     return _ok()
 
 
 def apply_move_unit(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
-    """New snapshot with the unit moved, one step paid and revision bumped. Only
-    after both validation phases returned ok. Units stay sorted ascending by id."""
-    uid = int(action["unit_id"])
+    """New snapshot with the unit, and its escort partner, moved, one step paid by
+    each and revision bumped. Only after both validation phases returned ok. Units
+    stay sorted ascending by id."""
+    unit = _unit_by_id(snap, int(action["unit_id"]))
+    partner = escort_partner(snap, unit)
+    movers = {u["id"] for u in (unit, partner) if u is not None}
     new_units: list[dict[str, Any]] = []
     for u in snap["units"]:
-        if int(u["id"]) == uid:
+        if u["id"] in movers:
             new_units.append(
                 {
                     **u,
@@ -422,9 +480,21 @@ def apply_move_unit(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, A
 
 def validate_attack_unit_pre_map(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
     """Envelope, current-player, unit, and combat-state checks (no WorldMap
-    needed). Locked order through attacker_already_attacked; adjacency/edge
-    checks run after the caller resolved + identity-verified the map."""
-    if action.get("action_type") != ATTACK_UNIT_ACTION_TYPE:
+    needed); adjacency/edge checks run after the caller resolved +
+    identity-verified the map."""
+    return _validate_melee_pre_map(snap, action, ATTACK_UNIT_ACTION_TYPE)
+
+
+def validate_capture_unit_pre_map(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    return _validate_melee_pre_map(snap, action, CAPTURE_UNIT_ACTION_TYPE)
+
+
+def _validate_melee_pre_map(
+    snap: dict[str, Any], action: dict[str, Any], action_type: str
+) -> dict[str, Any]:
+    """The one chain for both melee actions; they differ in what the target is."""
+    capture = action_type == CAPTURE_UNIT_ACTION_TYPE
+    if action.get("action_type") != action_type:
         return _fail("wrong_action_type")
     schema = action.get("schema_version")
     if not _is_exact_int(schema) or schema != SCHEMA_VERSION:
@@ -456,14 +526,24 @@ def validate_attack_unit_pre_map(snap: dict[str, Any], action: dict[str, Any]) -
     # outside N7g — rejection reasons keep the historical warrior wording.
     if not unit_definitions.is_melee_combatant(str(attacker["type_id"])):
         return _fail("attacker_not_warrior")
-    if not unit_definitions.is_melee_combatant(str(defender["type_id"])):
+    if capture:
+        if not unit_definitions.can_be_captured(str(defender["type_id"])):
+            return _fail("target_cannot_be_captured")
+    elif not unit_definitions.is_melee_combatant(str(defender["type_id"])):
         return _fail("defender_not_warrior")
     if int(attacker["owner_id"]) == int(defender["owner_id"]):
         return _fail("cannot_attack_own_unit")
+    if capture and _tile_companion(snap, defender) is not None:
+        return _fail("target_is_protected")
     if bool(attacker.get("has_attacked", False)):
         return _fail("attacker_already_attacked")
     if not movement_points.can_attack(remaining_movement(attacker)):
         return _fail("movement_exhausted")
+    # Taking the tile must be possible for the pair before any damage is done.
+    # Its edge is checked with the target, and the taken tile always has room.
+    escorted = escort_partner(snap, attacker)
+    if escorted is not None and not movement_points.can_step(remaining_movement(escorted)):
+        return _fail("escort_movement_exhausted")
     return _ok()
 
 
@@ -515,6 +595,95 @@ def resolve_attack_combat(snap: dict[str, Any], action: dict[str, Any]) -> dict[
     }
 
 
+def _take_tile(units: list[dict[str, Any]], attacker_id: int, to: list[int]) -> None:
+    """The winning attacker takes the tile. Changes the given fresh rows in place;
+    a defeated defender is already gone from them. The attacker's escorted unit
+    follows; an enemy unit still on the tile changes owner."""
+    attacker = next(u for u in units if u["id"] == attacker_id)
+    origin = attacker["position"]
+    escorted = next((u for u in units if u.get("escorted_by") == attacker_id), None)
+    captured = [
+        u for u in units if u["position"] == to and u["owner_id"] != attacker["owner_id"]
+    ]
+    for u in captured:
+        u.pop("escorted_by", None)
+        u.update(
+            owner_id=attacker["owner_id"],
+            position=list(origin if escorted is not None else to),
+            remaining_movement=movement_points.AFTER_ATTACK,
+            just_captured=True,
+        )
+    attacker.update(
+        position=list(to), has_attacked=True, remaining_movement=movement_points.AFTER_ATTACK
+    )
+    if escorted is not None:
+        escorted.update(position=list(to), remaining_movement=movement_points.AFTER_ATTACK)
+
+
+def _with_units(snap: dict[str, Any], units: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        **snap,
+        "revision": int(snap["revision"]) + 1,
+        "units": sorted(units, key=lambda u: int(u["id"])),
+    }
+
+
+def captured_unit_ids(before: dict[str, Any], after: dict[str, Any]) -> list[int]:
+    owners = {u["id"]: u["owner_id"] for u in before["units"]}
+    return [u["id"] for u in after["units"] if owners.get(u["id"]) != u["owner_id"]]
+
+
+def apply_capture_unit(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    """Only after both validation phases returned ok."""
+    units = [dict(u) for u in snap["units"]]
+    target = _unit_by_id(snap, int(action["defender_id"]))
+    _take_tile(units, int(action["attacker_id"]), list(target["position"]))
+    return _with_units(snap, units)
+
+
+def validate_set_escort(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    if action.get("action_type") != SET_ESCORT_ACTION_TYPE:
+        return _fail("wrong_action_type")
+    schema = action.get("schema_version")
+    if not _is_exact_int(schema) or schema != SCHEMA_VERSION:
+        return _fail("unsupported_schema_version")
+    if (
+        not _is_exact_int(action.get("actor_id"))
+        or not _is_exact_int(action.get("unit_id"))
+        or not isinstance(action.get("active"), bool)
+    ):
+        return _fail("malformed_action")
+    if action["actor_id"] != _current_player_id(snap):
+        return _fail("not_current_player")
+    unit = _unit_by_id(snap, action["unit_id"])
+    if unit is None:
+        return _fail("unknown_unit")
+    if int(unit["owner_id"]) != action["actor_id"]:
+        return _fail("unit_not_owned_by_player")
+    if _tile_companion(snap, unit) is None:
+        return _fail("no_unit_to_escort")
+    if (escort_partner(snap, unit) is not None) == action["active"]:
+        return _fail("escort_already_set")
+    return _ok()
+
+
+def apply_set_escort(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    """Links or unlinks the two units on the tile; nothing else changes. Only
+    after validate_set_escort returned ok."""
+    unit = _unit_by_id(snap, action["unit_id"])
+    pair = [unit, _tile_companion(snap, unit)]
+    civilian, military = sorted(
+        pair, key=lambda u: unit_definitions.tile_slot(u["type_id"])
+    )
+    units = []
+    for u in snap["units"]:
+        row = _unlinked(u) if u["id"] == civilian["id"] else dict(u)
+        if action["active"] and u["id"] == civilian["id"]:
+            row["escorted_by"] = military["id"]
+        units.append(row)
+    return _with_units(snap, units)
+
+
 def apply_attack_unit(
     snap: dict[str, Any],
     action: dict[str, Any],
@@ -527,47 +696,42 @@ def apply_attack_unit(
     no presentation fields): surviving defender → attacker stays on its
     original tile; defender eliminated and attacker survives → attacker
     captures the defender's former tile; attacker killed by retaliation →
-    no capture (attacker removed). A surviving defender only takes damage.
-    Units stay sorted ascending by id."""
+    no capture (attacker removed, its escorted unit stays, unlinked). Taking
+    the tile brings the escorted unit and captures a settler (_take_tile). A
+    surviving defender only takes damage. Units stay sorted ascending by id."""
     attacker_id = int(action["attacker_id"])
     defender_id = int(action["defender_id"])
     attacker_killed = bool(combat_result["attacker_killed"])
     defender_killed = bool(combat_result["defender_killed"])
     defender = _unit_by_id(snap, defender_id)
-    captured_position = (
-        [int(defender["position"][0]), int(defender["position"][1])]
-        if defender_killed and not attacker_killed
-        else None
-    )
+    killed_ids = {
+        i for i, killed in ((attacker_id, attacker_killed), (defender_id, defender_killed)) if killed
+    }
     new_units: list[dict[str, Any]] = []
     for u in snap["units"]:
         uid = int(u["id"])
-        if attacker_killed and uid == attacker_id:
-            continue
-        if defender_killed and uid == defender_id:
+        if uid in killed_ids:
             continue
         if uid == attacker_id:
-            row = {
-                **u,
-                "current_hp": int(combat_result["attacker_hp_after"]),
-                "has_attacked": True,
-                "remaining_movement": movement_points.AFTER_ATTACK,
-            }
-            if captured_position is not None:
-                row["position"] = list(captured_position)
-            new_units.append(row)
+            new_units.append(
+                {
+                    **u,
+                    "current_hp": int(combat_result["attacker_hp_after"]),
+                    "has_attacked": True,
+                    "remaining_movement": movement_points.AFTER_ATTACK,
+                }
+            )
         elif uid == defender_id:
             new_units.append(
                 {**u, "current_hp": int(combat_result["defender_hp_after"])}
             )
+        elif u.get("escorted_by") in killed_ids:
+            new_units.append(_unlinked(u))
         else:
             new_units.append(dict(u))
-    new_units.sort(key=lambda u: int(u["id"]))
-    return {
-        **snap,
-        "revision": int(snap["revision"]) + 1,
-        "units": new_units,
-    }
+    if defender_killed and not attacker_killed:
+        _take_tile(new_units, attacker_id, list(defender["position"]))
+    return _with_units(snap, new_units)
 
 
 def validate_found_city(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
@@ -887,17 +1051,17 @@ def _producing_city_facts(
 def resolve_production_spawn_tile(
     world_map: WorldMap,
     city_pos: tuple[int, int],
-    occupied: set[tuple[int, int]],
+    has_room_at: Callable[[tuple[int, int]], bool],
 ) -> tuple[int, int] | None:
-    """N8c WorldMap placement fact: city tile if unit-unoccupied, else first
-    unit-unoccupied smooth-adjacent tile in canonical DIRECTIONS order.
+    """N8c WorldMap placement fact: city tile if it has room for the unit, else
+    first smooth-adjacent tile with room in canonical DIRECTIONS order.
     Missing edge records and cliffs fail closed (skip that candidate)."""
-    if world_map.has_tile_coord(city_pos) and city_pos not in occupied:
+    if world_map.has_tile_coord(city_pos) and has_room_at(city_pos):
         return city_pos
     cq, cr = int(city_pos[0]), int(city_pos[1])
     for dq, dr in DIRECTIONS:
         cand = (cq + dq, cr + dr)
-        if cand in occupied:
+        if not has_room_at(cand):
             continue
         if not world_map.has_tile_coord(cand):
             continue
@@ -918,7 +1082,8 @@ def apply_end_turn(
         ONCE from the state before this end_turn; then the production tick,
         then food (store and growth), then one research tick;
     (2) turn advance + N7g.1 has_attacked reset for ALL units, and full
-        movement for the units of the player who has just become current;
+        movement for the units of the player who has just become current, whose
+        captured settlers may found from now on;
     (3) delivery for the player who has just become current: buildings, then
         units with WorldMap spawn placement / defer through the SAME canonical
         delivery loop.
@@ -983,6 +1148,7 @@ def apply_end_turn(
         row = {**u, "has_attacked": False} if "has_attacked" in u else dict(u)
         if int(u["owner_id"]) == next_player:
             row["remaining_movement"] = movement_points.full(str(u["type_id"]))
+            row.pop("just_captured", None)
         new_units.append(row)
 
     built, building_events = city_production_rules.deliver_completed_buildings(
@@ -1000,15 +1166,24 @@ def apply_end_turn(
     ]
 
     after_tick_facts = _producing_city_facts(city_rows)
-    occupied: set[tuple[int, int]] = {
-        (int(u["position"][0]), int(u["position"][1])) for u in new_units
-    }
+    on_tile: dict[tuple[int, int], list[tile_occupancy.Occupant]] = {}
+    for u in new_units:
+        on_tile.setdefault(_tile(u["position"]), []).append(_occupant(u))
 
     def _resolve(
-        city: city_production_rules.ProducingCityFacts,
-        occ: set[tuple[int, int]],
+        city: city_production_rules.ProducingCityFacts, unit_type: str, spawns
     ) -> tuple[int, int] | None:
-        return resolve_production_spawn_tile(world_map, city.position, occ)
+        unit = tile_occupancy.Occupant(city.owner_id, unit_type)
+
+        def has_room_at(tile: tuple[int, int]) -> bool:
+            placed = [
+                tile_occupancy.Occupant(s["owner_id"], s["unit_type_id"])
+                for s in spawns
+                if s["position"] == tile
+            ]
+            return tile_occupancy.has_room(unit, [*on_tile.get(tile, []), *placed])
+
+        return resolve_production_spawn_tile(world_map, city.position, has_room_at)
 
     # Alpha-store recreates matches on shape extension; defensive max+1 only
     # covers hand-seeded fixtures that omit next_unit_id.
@@ -1024,7 +1199,6 @@ def apply_end_turn(
             after_tick_facts,
             next_player,
             next_unit_id,
-            occupied_positions=occupied,
             resolve_spawn_position=_resolve,
         )
     )

@@ -100,6 +100,13 @@ func _init() -> void:
 	_check(typeof(norm_attack["defender_id"]) == TYPE_INT, "attack defender_id coerced to int")
 	_check(not norm_attack.has("from"), "attack POST has no from/to")
 	_check(not norm_attack.has("to"), "attack POST has no to")
+	var capture = from_server_attack_floats.merged({"action_type": "capture_unit"}, true)
+	var norm_capture = CloudClientScript.normalize_api_action_for_post(capture)
+	_check(typeof(norm_capture["attacker_id"]) == TYPE_INT and typeof(norm_capture["defender_id"]) == TYPE_INT, "capture ids coerced to int")
+	var norm_escort = CloudClientScript.normalize_api_action_for_post({
+		"schema_version": 1.0, "action_type": "set_escort", "actor_id": 0.0, "unit_id": 2.0, "active": true,
+	})
+	_check(typeof(norm_escort["unit_id"]) == TYPE_INT and norm_escort["active"] == true, "escort unit_id coerced to int")
 	var combat_map = HexMapScript.make_tiny_test_map()
 	var combat_units = [
 		UnitScript.new(2, 0, HexCoordScript.new(1, 0), "warrior"),

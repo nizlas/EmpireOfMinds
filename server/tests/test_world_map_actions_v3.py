@@ -540,7 +540,11 @@ def test_move_destination_edge_missing_fail_closed() -> None:
 
 
 def test_move_destination_occupied(client: TestClient) -> None:
+    """Own settler and warrior may share a tile, two warriors may not."""
     match_id, tokens, _ = _start_world_match(client)
+    snap = file_store.read_snapshot(match_id)
+    next(u for u in snap["units"] if u["id"] == 1)["type_id"] = "warrior"
+    file_store.write_snapshot(match_id, snap)
     r = _post(client, match_id, _move(0, 1, (1, 1), (2, 1)), tokens[0])
     _assert_reject(r, "destination_occupied")
 

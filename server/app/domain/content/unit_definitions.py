@@ -1,9 +1,15 @@
-"""Immutable unit type definitions. Parity: game/domain/content/unit_definitions.gd."""
+"""Immutable unit type definitions. Parity: game/domain/content/unit_definitions.gd.
+
+``tile_slot`` is which of a tile's two unit slots the type takes: military, or
+civilian for the client's categories civilian and support."""
 
 from __future__ import annotations
 
 import copy
 from typing import Any
+
+SLOT_MILITARY = "military"
+SLOT_CIVILIAN = "civilian"
 
 _ORDERED_IDS: list[str] = ["settler", "warrior", "bronze_armed_warrior"]
 
@@ -14,6 +20,8 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "can_found_city": True,
         "production_cost": 2,
         "role": "founder",
+        "tile_slot": SLOT_CIVILIAN,
+        "can_be_captured": True,
         "max_movement": 2,
         "combat_strength": 0,
         "max_hp": 100,
@@ -24,6 +32,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "can_found_city": False,
         "production_cost": 2,
         "role": "basic_melee",
+        "tile_slot": SLOT_MILITARY,
         "max_movement": 2,
         "combat_strength": 20,
         "max_hp": 100,
@@ -37,6 +46,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "can_found_city": False,
         "production_cost": 4,
         "role": "basic_melee",
+        "tile_slot": SLOT_MILITARY,
         "max_movement": 2,
         "combat_strength": 30,
         "max_hp": 100,
@@ -50,6 +60,7 @@ _DEFINITIONS: dict[str, dict[str, Any]] = {
         "can_found_city": False,
         "production_cost": 2,
         "role": "basic_melee",
+        "tile_slot": SLOT_MILITARY,
         "max_movement": 2,
         "combat_strength": 20,
         "max_hp": 100,
@@ -95,6 +106,15 @@ def combat_strength_for_type(type_id: str) -> int:
     if d is None:
         return 0
     return int(d.get("combat_strength", 0))
+
+
+def tile_slot(type_id: str) -> str:
+    return str(_DEFINITIONS[type_id]["tile_slot"])
+
+
+def can_be_captured(type_id: str) -> bool:
+    d = get_definition(type_id)
+    return d is not None and bool(d.get("can_be_captured", False))
 
 
 def is_melee_combatant(type_id: str) -> bool:

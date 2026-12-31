@@ -101,6 +101,7 @@ var _status_label: Label = null
 var _result_panel: PanelContainer = null
 var _action_label: Label = null
 var _end_turn_button: Button = null
+var _escort_button: Button = null
 # N8R focused components: city-selection UI (Found City button) and the
 # production-presentation panel own their own rendering; this scene only
 # composes them and submits the exact served rows they report.
@@ -406,6 +407,7 @@ func _setup_interaction() -> void:
 	if map_labels == null:
 		map_labels = WorldMapLabelsScript.new()
 		map_labels.name = "WorldMapLabels"
+		map_labels.unit_symbol_pressed.connect(_on_unit_symbol_pressed)
 		add_child(map_labels)
 	map_labels.attach(world, units_view, cities_view)
 	if ground_overlay == null:
@@ -474,6 +476,23 @@ func _on_terrain_picked(pick: Dictionary) -> void:
 			_refresh_interaction_ui()
 		_:
 			pass
+
+
+# One of the two symbols on a shared tile: a local choice, no effect on the match.
+func _on_unit_symbol_pressed(unit_id: int) -> void:
+	if interaction == null or _request_busy or not interaction.can_select_own_unit(unit_id):
+		return
+	interaction.select_unit(unit_id)
+	_selection_refetch_needed = true
+	_refresh_interaction_ui()
+	await _pump_legal_fetch()
+
+
+func _on_escort_pressed() -> void:
+	if interaction == null or _request_busy:
+		return
+	# Exact held served row only — never a client-built payload.
+	await _submit_action(interaction.escort_row())
 
 
 func _on_end_turn_pressed() -> void:
@@ -594,15 +613,15 @@ func _submit_action(action_row: Dictionary) -> void:
 		_apply_authoritative_snapshot(snap as Dictionary)
 		await _pump_legal_fetch()
 		return
-	# N7f.1 arrival gate: only an accepted move_unit with a usable snapshot
-	# enters it, bound to the exact moved unit and accepted revision. The
+	# N7f.1 arrival gate: only an accepted move_unit or capture_unit with a usable
+	# snapshot enters it, bound to the exact walking unit and accepted revision. The
 	# snapshot is applied IMMEDIATELY afterwards (gameplay state and the
 	# authoritative root never wait for animation) — the apply installs the
 	# accepted revision before any synchronous/degenerate settlement can
 	# release the gate, and only further local input waits for arrival.
 	var gated_unit := -1
-	if interaction != null and str(action_row.get("action_type", "")) == "move_unit":
-		gated_unit = int(action_row.get("unit_id", -1))
+	if interaction != null and str(action_row.get("action_type", "")) in ["move_unit", "capture_unit"]:
+		gated_unit = int(action_row.get("unit_id", action_row.get("attacker_id", -1)))
 		interaction.enter_arrival_gate(gated_unit, int(resp.get("revision", -1)))
 	_apply_authoritative_snapshot(snap as Dictionary)
 	# Degenerate/synchronous settlement (no glide started, unit vanished,
@@ -826,6 +845,16 @@ func _build_status_ui() -> void:
 	_city_selection_ui = WorldCitySelectionUiScript.new()
 	_city_selection_ui.found_city_requested.connect(_on_found_city_pressed)
 	_status_layer.add_child(_city_selection_ui)
+	_escort_button = Button.new()
+	_escort_button.name = "EscortButton"
+	_escort_button.visible = false
+	_escort_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_escort_button.offset_left = -140.0
+	_escort_button.offset_top = -156.0
+	_escort_button.offset_right = -16.0
+	_escort_button.offset_bottom = -120.0
+	_escort_button.pressed.connect(_on_escort_pressed)
+	_status_layer.add_child(_escort_button)
 	# N8b: production-presentation component — choices from served rows
 	# only; progress/cost from the authoritative snapshot city row.
 	_production_panel = WorldCityProductionPanelScript.new()
@@ -970,6 +999,8 @@ func _refresh_interaction_ui() -> void:
 			interaction.destination_tiles(),
 			interaction.attack_target_tiles(),
 		)
+	if units_view != null:
+		units_view.set_selected_unit(interaction.selected_unit_id)
 	if map_labels != null:
 		map_labels.set_state(
 			snapshot, interaction.my_actor_id, interaction.selected_unit_id, _pending_combat_snapshot,
@@ -983,6 +1014,11 @@ func _refresh_interaction_ui() -> void:
 		_sync_close_up(interaction.selected_city_id if managing else -1)
 	if _end_turn_button != null:
 		_end_turn_button.disabled = _request_busy or not interaction.can_submit_end_turn()
+	if _escort_button != null:
+		var escort: Dictionary = interaction.escort_row()
+		_escort_button.visible = not escort.is_empty()
+		_escort_button.disabled = _request_busy
+		_escort_button.text = "Escort" if bool(escort.get("active", true)) else "End escort"
 	if _city_selection_ui != null:
 		_city_selection_ui.refresh(interaction, _request_busy)
 	if _production_panel != null:

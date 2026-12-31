@@ -381,11 +381,11 @@ def test_delivery_resolver_can_defer_without_allocating_or_clearing() -> None:
         _prod_city(1, pos=(0, 0), project=_v3_project(progress=2)),
         _prod_city(2, pos=(1, 0), project=_v3_project(progress=2, pid="produce_unit:settler")),
     ]
-    occupied: set[tuple[int, int]] = {(0, 0)}
 
-    def resolve(city: cpr.ProducingCityFacts, occ: set[tuple[int, int]]):
+    def resolve(city: cpr.ProducingCityFacts, unit_type: str, spawns):
+        assert unit_type == {1: "warrior", 2: "settler"}[city.city_id]
         # City 1 blocked; city 2 places on its center when free.
-        if city.position in occ:
+        if city.position == (0, 0):
             return None
         return city.position
 
@@ -393,7 +393,6 @@ def test_delivery_resolver_can_defer_without_allocating_or_clearing() -> None:
         cities,
         0,
         10,
-        occupied_positions=occupied,
         resolve_spawn_position=resolve,
     )
     assert [s["city_id"] for s in spawns] == [2]
@@ -410,7 +409,8 @@ def test_delivery_resolver_updates_occupancy_across_ready_cities() -> None:
     ]
     # Both cities share the same preferred tile; the second must fall back.
 
-    def resolve(city: cpr.ProducingCityFacts, occ: set[tuple[int, int]]):
+    def resolve(city: cpr.ProducingCityFacts, _unit_type: str, spawns):
+        occ = [s["position"] for s in spawns]
         first = city.position
         if first not in occ:
             return first
@@ -423,7 +423,6 @@ def test_delivery_resolver_updates_occupancy_across_ready_cities() -> None:
         cities,
         0,
         5,
-        occupied_positions=set(),
         resolve_spawn_position=resolve,
     )
     assert [s["position"] for s in spawns] == [(0, 0), (1, 0)]

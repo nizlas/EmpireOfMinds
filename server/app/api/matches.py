@@ -199,16 +199,77 @@ def _handle_world_move_unit(match_id: str, snap: dict[str, Any], action: dict[st
         "result": "accepted",
         "accepted_at": accepted_at,
     }
+    partner = world_actions.escort_partner(
+        snap, world_actions.unit_by_id(snap, int(action["unit_id"]))
+    )
+    if partner is not None:
+        event["escort_partner_id"] = int(partner["id"])
+    return _store_world_action(match_id, new_snap, event)
+
+
+def _store_world_action(
+    match_id: str, new_snap: dict[str, Any], event: dict[str, Any]
+) -> dict[str, Any]:
     file_store.write_snapshot(match_id, new_snap)
     file_store.append_event(match_id, event)
     return {
         "accepted": True,
         "reason": "",
-        "index": log_index,
-        "revision": new_revision,
+        "index": event["index"],
+        "revision": event["revision"],
         "snapshot": new_snap,
         "state_hash": state_hash(new_snap),
         "event": event,
+    }
+
+
+def _handle_world_capture_unit(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    """Two-phase validation as attack_unit, then one atomic change of owner and
+    places. No combat, so the event carries no strengths or HP."""
+    vr = world_actions.validate_capture_unit_pre_map(snap, action)
+    if not vr["ok"]:
+        return _reject(str(vr["reason"]))
+    world_map = _resolve_world_map_or_500(snap)
+    vr = world_actions.validate_attack_unit_target(world_map, snap, action)
+    if not vr["ok"]:
+        return _reject(str(vr["reason"]))
+    new_snap = world_actions.apply_capture_unit(snap, action)
+    attacker = world_actions.unit_by_id(snap, action["attacker_id"])
+    target = world_actions.unit_by_id(snap, action["defender_id"])
+    return _store_world_action(match_id, new_snap, {
+        **_world_event_head(match_id, new_snap, action),
+        "attacker_id": attacker["id"],
+        "defender_id": target["id"],
+        "attacker_position": attacker["position"],
+        "defender_position": target["position"],
+        "captured_unit_ids": world_actions.captured_unit_ids(snap, new_snap),
+    })
+
+
+def _handle_world_set_escort(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    vr = world_actions.validate_set_escort(snap, action)
+    if not vr["ok"]:
+        return _reject(str(vr["reason"]))
+    _resolve_world_map_or_500(snap)
+    new_snap = world_actions.apply_set_escort(snap, action)
+    return _store_world_action(match_id, new_snap, {
+        **_world_event_head(match_id, new_snap, action),
+        "unit_id": action["unit_id"],
+        "active": action["active"],
+    })
+
+
+def _world_event_head(
+    match_id: str, new_snap: dict[str, Any], action: dict[str, Any]
+) -> dict[str, Any]:
+    return {
+        "index": len(file_store.read_events(match_id)),
+        "revision": int(new_snap["revision"]),
+        "schema_version": action["schema_version"],
+        "action_type": action["action_type"],
+        "actor_id": action["actor_id"],
+        "result": "accepted",
+        "accepted_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     }
 
 
@@ -261,17 +322,10 @@ def _handle_world_attack_unit(match_id: str, snap: dict[str, Any], action: dict[
         "result": "accepted",
         "accepted_at": accepted_at,
     }
-    file_store.write_snapshot(match_id, new_snap)
-    file_store.append_event(match_id, event)
-    return {
-        "accepted": True,
-        "reason": "",
-        "index": log_index,
-        "revision": new_revision,
-        "snapshot": new_snap,
-        "state_hash": state_hash(new_snap),
-        "event": event,
-    }
+    captured = world_actions.captured_unit_ids(snap, new_snap)
+    if captured:
+        event["captured_unit_ids"] = captured
+    return _store_world_action(match_id, new_snap, event)
 
 
 def _handle_world_end_turn(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
@@ -395,6 +449,10 @@ def _post_world_action(
         return _handle_world_end_turn(match_id, snap, action)
     if at == world_actions.ATTACK_UNIT_ACTION_TYPE:
         return _handle_world_attack_unit(match_id, snap, action)
+    if at == world_actions.CAPTURE_UNIT_ACTION_TYPE:
+        return _handle_world_capture_unit(match_id, snap, action)
+    if at == world_actions.SET_ESCORT_ACTION_TYPE:
+        return _handle_world_set_escort(match_id, snap, action)
     if at == world_actions.FOUND_CITY_ACTION_TYPE:
         return _handle_world_found_city(match_id, snap, action)
     if at == world_actions.SET_CITY_PRODUCTION_ACTION_TYPE:

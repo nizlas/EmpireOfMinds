@@ -2740,3 +2740,11 @@ Decision (project owner): a living combatant loses 1 strength for every whole te
 Ranged combat will use the same deduction. A garrison's bonus to a city will not: it scales with the unit's share of HP instead (decided, not built).
 
 Rules: ACTIONS.md, "Wounded units".
+
+## 2026-12-31 - Two units per tile, escort and capture of settlers
+
+Decision (project owner): a tile holds one military and one civilian or support unit of the same player. The two can be linked as an escort, which is never automatic; a linked pair moves, pays and advances together. Enemy settlers can be captured, unguarded or by the attack that defeats their guard. The captured settler cannot move or found until its new owner's next turn.
+
+When the attacker already escorts a unit, that pair takes the tile and the captured settler goes to the attacker's former tile, so no tile ever holds two civilians. Capture never affects a city on the tile. Which model a player sees on a shared tile is a local choice and not part of the match.
+
+Rules: MOVEMENT_RULES.md, "Two units on a tile"; ACTIONS.md, "Escort and capture".

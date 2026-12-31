@@ -118,6 +118,7 @@ signal combat_presentation_finished(attacker_id: int, defender_id: int)
 
 # Reused for asset-path resolution and the audited GLB idle-clip remap only
 # (RefCounted helpers; none of the legacy env-flag gating applies here).
+const UnitDefinitionsScript = preload("res://domain/content/unit_definitions.gd")
 const Warrior3DExperimentScript = preload("res://presentation/warrior_3d_unit_experiment.gd")
 const Warrior3DAnimationRemapScript = preload("res://presentation/warrior_3d_animation_remap.gd")
 const WorldUnitLegGrounderScript = preload("res://presentation/world/world_unit_leg_grounder.gd")
@@ -251,6 +252,8 @@ var _anchors_ready := false
 var _units_ready := false
 
 var _root_by_unit_id: Dictionary = {}
+var _selected_unit_id := -1
+var _hidden_beside: Dictionary = {}  # shown unit id -> hidden unit id on its tile
 var _type_by_unit_id: Dictionary = {}
 var _scene_by_type: Dictionary = {}
 var _warned_types: Dictionary = {}
@@ -310,6 +313,47 @@ func _process(delta: float) -> void:
 	_step_locomotion(delta)
 	_step_combat(delta)
 	advance_facing(delta)
+	_update_shown_units()
+
+
+# --- two units on one tile --------------------------------------------------
+
+
+# This client's own choice; it only decides which model a shared tile shows.
+func set_selected_unit(unit_id: int) -> void:
+	_selected_unit_id = unit_id
+	_update_shown_units()
+
+
+# The unit standing hidden beside this one, or -1.
+func hidden_companion(unit_id: int) -> int:
+	return int(_hidden_beside.get(unit_id, -1))
+
+
+# A tile with a military and a civilian unit shows one model: the selected unit's,
+# else the military one's. Both stay visible while only one of them is walking,
+# unless they are linked: a linked pair always shows as one.
+func _update_shown_units() -> void:
+	var by_tile := {}
+	for row in _units:
+		if typeof(row) != TYPE_DICTIONARY or not _root_by_unit_id.has(int(row.get("id", -1))):
+			continue
+		(_root_by_unit_id[int(row["id"])] as Node3D).visible = true
+		var tile := Vector2i(int(row["position"][0]), int(row["position"][1]))
+		if not by_tile.has(tile):
+			by_tile[tile] = {}
+		by_tile[tile][UnitDefinitionsScript.takes_civilian_slot(str(row.get("type_id", "")))] = row
+	_hidden_beside.clear()
+	for pair in by_tile.values():
+		if pair.size() < 2:
+			continue
+		var civilian := int(pair[true]["id"])
+		var military := int(pair[false]["id"])
+		if int(pair[true].get("escorted_by", -1)) != military and is_unit_moving(civilian) != is_unit_moving(military):
+			continue
+		var shown := civilian if civilian == _selected_unit_id else military
+		_hidden_beside[shown] = civilian + military - shown
+		(_root_by_unit_id[_hidden_beside[shown]] as Node3D).visible = false
 
 
 # Injects the presentation-only rendered-top-surface sampler (production:
@@ -344,6 +388,7 @@ func apply_snapshot_units(units: Array) -> void:
 	_units = units.duplicate(true)
 	_units_ready = true
 	_reconcile()
+	_update_shown_units()
 
 
 func unit_count() -> int:

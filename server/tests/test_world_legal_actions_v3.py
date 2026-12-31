@@ -45,10 +45,10 @@ from test_world_map_actions_v3 import (
 )
 
 # Pinned against canonical handdrawn_test_map_full_01 content: each spawn
-# unit has exactly 5 legal destinations (one neighbor occupied by its group
-# partner). DIRECTIONS order is E, NE, NW, W, SW, SE.
-UNIT_1_DESTINATIONS = [[2, 0], [1, 0], [0, 1], [0, 2], [1, 2]]
-UNIT_2_DESTINATIONS = [[3, 1], [3, 0], [2, 0], [1, 2], [2, 2]]
+# unit has 6 legal destinations, its group partner's tile included (a settler and
+# a warrior may share one). DIRECTIONS order is E, NE, NW, W, SW, SE.
+UNIT_1_DESTINATIONS = [[2, 1], [2, 0], [1, 0], [0, 1], [0, 2], [1, 2]]
+UNIT_2_DESTINATIONS = [[3, 1], [3, 0], [2, 0], [1, 1], [1, 2], [2, 2]]
 
 
 def _get_legal(
@@ -167,8 +167,8 @@ def test_summary_mode_deterministic(client: TestClient) -> None:
         {"schema_version": 1, "action_type": "end_turn", "actor_id": 0}
     ]
     assert body["unit_summaries"] == [
-        {"unit_id": 1, "legal_action_count": 6},  # 5 moves + found_city (N8a)
-        {"unit_id": 2, "legal_action_count": 5},
+        {"unit_id": 1, "legal_action_count": 7},  # 6 moves + found_city (N8a)
+        {"unit_id": 2, "legal_action_count": 6},
     ]
     assert body["city_summaries"] == []
 
@@ -187,8 +187,7 @@ def _found_city_row(actor_id: int, unit_id: int, pos) -> dict:
 
 
 def test_selected_unit_rows_direction_order(client: TestClient) -> None:
-    """Settler rows: found_city then moves in canonical DIRECTIONS order;
-    the occupied partner tile (2,1) is excluded for unit 1."""
+    """Settler rows: found_city then moves in canonical DIRECTIONS order."""
     match_id, tokens, _ = _start_world_match(client)
     r = _get_legal(client, match_id, 0, token=tokens[0], selected_unit_id=1)
     body = r.json()
@@ -198,7 +197,6 @@ def test_selected_unit_rows_direction_order(client: TestClient) -> None:
         _found_city_row(0, 1, [1, 1]),
         *[_move_row(0, 1, [1, 1], to) for to in UNIT_1_DESTINATIONS],
     ]
-    assert [2, 1] not in [a["to"] for a in body["actions"] if a["action_type"] == "move_unit"]
 
 
 def test_summary_count_equals_selected_rows(client: TestClient) -> None:
@@ -315,8 +313,8 @@ def test_every_advertised_action_accepted_by_n7a(client: TestClient) -> None:
             client, match_id, 0, token=tokens[0], selected_unit_id=row["unit_id"]
         ).json()
         advertised.extend(sel["actions"])
-    # end_turn + settler (5 moves + found_city) + warrior (5 moves)
-    assert len(advertised) == 1 + 6 + 5
+    # end_turn + settler (6 moves + found_city) + warrior (6 moves)
+    assert len(advertised) == 1 + 7 + 6
     for action in advertised:
         fresh_id, fresh_tokens, _ = _start_world_match(client)
         r = _post(client, fresh_id, action, fresh_tokens[0])

@@ -199,7 +199,7 @@ def test_delivery_prefers_unoccupied_city_tile(client: TestClient) -> None:
 def test_delivery_falls_back_to_first_smooth_neighbor(client: TestClient) -> None:
     match_id, tokens, _ = _start_world_match(client)
     _found_capital(client, match_id, tokens[0])
-    _seed_project(match_id, 1, "produce_unit:settler", 6)
+    _seed_project(match_id, 1, "produce_unit:warrior", 6)
     # Occupy city tile with the remaining warrior moved onto (1,1).
     snap = file_store.read_snapshot(match_id)
     assert snap is not None
@@ -216,7 +216,7 @@ def test_delivery_falls_back_to_first_smooth_neighbor(client: TestClient) -> Non
     spawned = next(u for u in body["snapshot"]["units"] if int(u["id"]) == 5)
     # First DIRECTIONS neighbor of (1,1) is (2,1) — free after warrior moved.
     assert spawned["position"] == [2, 1]
-    assert spawned["type_id"] == "settler"
+    assert spawned["type_id"] == "warrior"
     assert spawned["current_hp"] == unit_definitions.max_hp_for_type("settler")
 
 
@@ -404,13 +404,13 @@ def test_resolve_production_spawn_tile_helper_order() -> None:
 
     wm = load_world_map("handdrawn_test_map_full_01")
     city = (1, 1)
-    assert world_actions.resolve_production_spawn_tile(wm, city, set()) == city
+    assert world_actions.resolve_production_spawn_tile(wm, city, lambda t: True) == city
     occupied = {city}
-    first = world_actions.resolve_production_spawn_tile(wm, city, occupied)
+    first = world_actions.resolve_production_spawn_tile(wm, city, lambda t: t not in occupied)
     assert first == (city[0] + DIRECTIONS[0][0], city[1] + DIRECTIONS[0][1])
     assert wm.edge_between(city, first).transition == EDGE_SMOOTH
     # Block everything → None.
     all_occ = {city} | {
         (city[0] + dq, city[1] + dr) for dq, dr in DIRECTIONS
     }
-    assert world_actions.resolve_production_spawn_tile(wm, city, all_occ) is None
+    assert world_actions.resolve_production_spawn_tile(wm, city, lambda t: t not in all_occ) is None

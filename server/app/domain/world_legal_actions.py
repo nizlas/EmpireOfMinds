@@ -11,10 +11,11 @@ world validators the POST path uses against the resolved authoritative
 WorldMap (moves / attacks) or the snapshot (found_city / production). Every
 returned action is therefore submit-ready by construction.
 
-Selected-unit ordering is deterministic: ALL legal attack_unit rows first
-(canonical DIRECTIONS order of the defender tile), then the found_city row
-when legal, then all legal move_unit rows (canonical DIRECTIONS order of
-the destination tile). Unit summaries count attacks + found_city + moves;
+Selected-unit ordering is deterministic: ALL legal attack_unit and capture_unit
+rows first (canonical DIRECTIONS order of the defender tile; a tile never has both),
+then the found_city row when legal, then the set_escort row when another own unit
+is on the tile, then all legal move_unit rows (canonical DIRECTIONS order of
+the destination tile). Unit summaries count all of them;
 settlers stay non-attacking and a unit that has attacked or has no movement
 points left advertises neither attacks nor moves (enforced by the validators).
 The response also carries unit_combat, the unit's effective strength for display
@@ -103,29 +104,45 @@ def _attack_actions_for_unit(
     actor_id: int,
     unit: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Submit-ready attack_unit rows (exact N7g.1 POST shape) in canonical
-    DIRECTIONS order of the defender tile — derived through the N7g.1
-    validators only (never a second attack-legality implementation)."""
+    """Submit-ready attack_unit and capture_unit rows in canonical DIRECTIONS
+    order of the defender tile — derived through the POST validators only
+    (never a second attack-legality implementation)."""
     from_q = int(unit["position"][0])
     from_r = int(unit["position"][1])
     out: list[dict[str, Any]] = []
     for dq, dr in DIRECTIONS:
-        defender = world_actions.unit_at(snap, (from_q + dq, from_r + dr))
-        if defender is None:
-            continue
-        act = {
-            "schema_version": world_actions.SCHEMA_VERSION,
-            "action_type": world_actions.ATTACK_UNIT_ACTION_TYPE,
-            "actor_id": actor_id,
-            "attacker_id": int(unit["id"]),
-            "defender_id": int(defender["id"]),
-        }
-        if not world_actions.validate_attack_unit_pre_map(snap, act)["ok"]:
-            continue
-        if not world_actions.validate_attack_unit_target(world_map, snap, act)["ok"]:
-            continue
-        out.append(act)
+        for defender in world_actions.units_at(snap, (from_q + dq, from_r + dr)):
+            for action_type, validate in (
+                (world_actions.ATTACK_UNIT_ACTION_TYPE, world_actions.validate_attack_unit_pre_map),
+                (world_actions.CAPTURE_UNIT_ACTION_TYPE, world_actions.validate_capture_unit_pre_map),
+            ):
+                act = {
+                    "schema_version": world_actions.SCHEMA_VERSION,
+                    "action_type": action_type,
+                    "actor_id": actor_id,
+                    "attacker_id": int(unit["id"]),
+                    "defender_id": int(defender["id"]),
+                }
+                if (
+                    validate(snap, act)["ok"]
+                    and world_actions.validate_attack_unit_target(world_map, snap, act)["ok"]
+                ):
+                    out.append(act)
     return out
+
+
+def _set_escort_actions_for_unit(
+    snap: dict[str, Any], actor_id: int, unit: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """The one legal set_escort row: link, or end the link."""
+    act = {
+        "schema_version": world_actions.SCHEMA_VERSION,
+        "action_type": world_actions.SET_ESCORT_ACTION_TYPE,
+        "actor_id": actor_id,
+        "unit_id": int(unit["id"]),
+        "active": world_actions.escort_partner(snap, unit) is None,
+    }
+    return [act] if world_actions.validate_set_escort(snap, act)["ok"] else []
 
 
 def _found_city_action_if_legal(
@@ -259,6 +276,7 @@ def _unit_action_count(
     return (
         len(_attack_actions_for_unit(snap, world_map, actor_id, unit))
         + len(_found_city_action_if_legal(snap, actor_id, unit))
+        + len(_set_escort_actions_for_unit(snap, actor_id, unit))
         + len(_move_actions_for_unit(snap, world_map, actor_id, unit))
     )
 
@@ -308,9 +326,10 @@ def compute_world_legal_actions_payload(
         elif int(unit["owner_id"]) != actor_id:
             selection_error = "selection_not_owned"
         else:
-            # Deterministic ordering: attacks, found_city, then moves.
+            # Deterministic ordering: attacks, found_city, escort, then moves.
             actions.extend(_attack_actions_for_unit(snap, world_map, actor_id, unit))
             actions.extend(_found_city_action_if_legal(snap, actor_id, unit))
+            actions.extend(_set_escort_actions_for_unit(snap, actor_id, unit))
             actions.extend(_move_actions_for_unit(snap, world_map, actor_id, unit))
             out["unit_combat"] = _unit_combat_payload(unit)
 
@@ -338,7 +357,7 @@ def compute_world_legal_actions_payload(
         return out
 
     # Actor summary: submit-ready end_turn + per-unit action counts
-    # (attacks + found_city + moves) and city summaries (production rows).
+    # (every selected-unit row) and city summaries (production rows).
     out["actions"] = [_end_turn_action(actor_id)]
     out["research_actions"] = _set_current_research_actions(snap, actor_id)
     out["research_per_turn"] = world_actions.research_per_turn(snap, actor_id)

@@ -152,6 +152,7 @@ $Script:SliceTests = @{
 		"res://presentation/tests/test_world_cities_view.gd"
 		"res://cloud/tests/test_world_ground_overlay.gd"
 		"res://presentation/tests/test_world_map_labels.gd"
+		"res://cloud/tests/test_world_tile_slots.gd"
 		"res://cloud/tests/test_world_tech_tree_overview.gd"
 		"res://presentation/tests/test_city_asset_preview.gd"
 		"res://presentation/tests/probe_world_city_scale.gd"
