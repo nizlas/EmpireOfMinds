@@ -75,6 +75,15 @@ func _run() -> void:
 	scene._apply_authoritative_snapshot(_snapshot(cities))
 	_test_border(scene.world, border.mesh)
 
+	# Seen land of a foreign city that itself is not seen: in its owner's colour.
+	var view := _snapshot(cities.slice(0, 2))
+	view["knowledge"] = [{"player_id": 0, "seen": [], "last_seen": [
+		{"tile": [2, 13], "owner_id": 1, "city_id": 3}, {"tile": [1, 1], "owner_id": 0, "city_id": 1}]}]
+	scene._apply_authoritative_snapshot(view)
+	_check(_hexes(border.mesh).has(Vector2i(2, 13)) and overlay._tiles_by_owner[1] == [Vector2i(2, 13)], "seen land of an unseen city has its border")
+	_check(overlay._tiles_by_owner[0].size() == CAPITAL.size() + SECOND.size(), "and no tile counts twice")
+	scene._apply_authoritative_snapshot(_snapshot(cities))
+
 	scene.interaction.select_city(2)
 	scene._refresh_interaction_ui()
 	var border_before = border.mesh
