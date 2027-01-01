@@ -51,7 +51,7 @@ def known_match(snap: dict[str, Any], world_map: WorldMap, player_id: int) -> di
                 "owned_tiles": lands.get(int(city["id"]), []),
             })
     for tile, fact in remembered.items():
-        if "city" in fact and tile not in visible:
+        if "name" in fact.get("city", {}) and tile not in visible:
             cities.append({
                 "id": int(fact["city_id"]), "owner_id": int(fact["owner_id"]),
                 "position": list(tile), **fact["city"],
@@ -67,6 +67,31 @@ def known_match(snap: dict[str, Any], world_map: WorldMap, player_id: int) -> di
     }
 
 
+def _glimpses(
+    snap: dict[str, Any], world_map: WorldMap, player_id: int, row: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Units and cities at the edge of the mist. Units only while someone of the player's
+    is in reach now; a city as last glimpsed. Rows of their own kind: who stands there
+    and how it looks, and nothing that could be aimed at."""
+    glimpsed = {_tile(t) for t in row["glimpsed"]}
+    now = player_knowledge.visible_to(snap, world_map, player_id, 1) & glimpsed
+    units = [
+        {**{k: u[k] for k in ("id", "owner_id", "type_id", "position")}, "glimpsed": True}
+        for u in snap.get("units", []) if _tile(u["position"]) in now
+    ]
+    cities = [
+        {
+            "id": int(f["city_id"]), "owner_id": int(f["owner_id"]), "position": list(f["tile"]),
+            "building_ids": f["city"]["building_ids"], "glimpsed": True,
+            "owned_tiles": [
+                list(o["tile"]) for o in row["last_seen"] if o["city_id"] == f["city_id"]
+            ],
+        }
+        for f in row["last_seen"] if "city" in f and _tile(f["tile"]) in glimpsed
+    ]
+    return units, cities
+
+
 def served(snap: dict[str, Any], world_map: WorldMap, player_id: int) -> dict[str, Any]:
     """What is sent to the player."""
     if match_lifecycle.match_result(snap) is not None:
@@ -78,7 +103,11 @@ def served(snap: dict[str, Any], world_map: WorldMap, player_id: int) -> dict[st
         else {k: c[k] for k in (*PUBLIC_CITY_FIELDS, "owned_tiles", "remembered") if k in c}
         for c in known["cities"]
     ]
-    out[player_knowledge.KEY] = [player_knowledge.current_row(snap, world_map, player_id)]
+    row = player_knowledge.current_row(snap, world_map, player_id)
+    units, cities = _glimpses(snap, world_map, player_id, row)
+    out["units"] = sorted([*out["units"], *units], key=lambda u: int(u["id"]))
+    out["cities"] = sorted([*out["cities"], *cities], key=lambda c: int(c["id"]))
+    out[player_knowledge.KEY] = [row]
     if "progress_state" in snap:
         out["progress_state"] = {
             **snap["progress_state"],

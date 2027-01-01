@@ -109,6 +109,8 @@ func _process(_delta: float) -> void:
 # --- content ----------------------------------------------------------------
 
 
+# What is only glimpsed at the edge of the mist has no label.
+#
 # One entry per living unit with a shown visual: {id, tile, color, text, detail, hp,
 # max_hp, symbols, linked}. text and detail are "" unless selected or the attack target pointed at; hp is -1 when the snapshot
 # carries none. symbols is [] unless another unit stands hidden on the tile; then
@@ -121,7 +123,7 @@ func unit_labels() -> Array:
 			hidden[_units_view.hidden_companion(int(row.get("id", -1)))] = true
 	for row in _rows("units", _snapshot):
 		var id := int(row.get("id", -1))
-		if _units_view == null or _units_view.root_for_unit(id) == null or hidden.has(id):
+		if _units_view == null or _units_view.root_for_unit(id) == null or hidden.has(id) or row.get("glimpsed", false):
 			continue
 		var shown: Dictionary = row
 		if not _combat_snapshot.is_empty() and _units_view.combat_impact_shown(id):
@@ -170,7 +172,7 @@ func city_labels() -> Array:
 	var out: Array = []
 	for row in _rows("cities", _snapshot):
 		var id := int(row.get("id", -1))
-		if _cities_view == null or _cities_view.root_for_city(id) == null:
+		if _cities_view == null or _cities_view.root_for_city(id) == null or row.get("glimpsed", false):
 			continue
 		var owner_id := int(row.get("owner_id", -1))
 		out.append({

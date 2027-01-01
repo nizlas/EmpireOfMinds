@@ -158,6 +158,30 @@ def test_out_of_sight_a_city_stays_as_it_was_last_seen(client: TestClient) -> No
     assert last[(4, 2)]["city"]["building_ids"] == ["hearth"] and (3, 3) not in last
 
 
+def _glimpsed(snap: dict, player: int) -> set:
+    return {tuple(t) for t in next(r for r in snap["knowledge"] if r["player_id"] == player)["glimpsed"]}
+
+
+def test_the_edge_of_the_mist_is_one_step_further_by_the_same_rule() -> None:
+    def look(at: tuple, row: dict | None = None) -> dict:
+        unit = {"id": 1, "owner_id": 0, "position": list(at)}
+        snap = {"turn_state": {"players": [0, 1]}, "cities": [], "units": [unit]}
+        snap = {**snap, "knowledge": [row]} if row else player_knowledge.with_knowledge(snap, MAP)
+        return player_knowledge.current_row(snap, MAP, 0)
+
+    for start in MAP.tile_coords():
+        row = look(start)
+        seen, edge = ({tuple(t) for t in row[k]} for k in ("seen", "glimpsed"))
+        assert seen == world_sight.tiles_in_sight(MAP, start, 2)
+        assert edge == world_sight.tiles_in_sight(MAP, start, 3) - seen
+    # From the foot of the plateau nothing of its top, not even a glimpse.
+    assert not {(0, 10), (1, 9)} & {tuple(t) for t in look((1, 10))["glimpsed"]}
+    # A memory from before glimpses gets an edge of the same kind.
+    old = {k: v for k, v in look((1, 10)).items() if k in ("player_id", "seen", "last_seen")}
+    edge = {tuple(t) for t in look((8, 1), old)["glimpsed"]}
+    assert (3, 11) in edge and not {(0, 10), (1, 9)} & edge
+
+
 def _border(snap: dict, player: int) -> dict:
     row = next(r for r in snap["knowledge"] if r["player_id"] == player)
     return {tuple(b["tile"]): b["owner_id"] for b in row["border_beyond"]}
@@ -166,20 +190,25 @@ def _border(snap: dict, player: int) -> dict:
 def test_the_true_border_runs_on_into_unseen_land(client: TestClient) -> None:
     match_id, tokens, _ = _start_world_match(client)
     _seed_city(match_id, _city(5, 1, (2, 14)))
-    _edit_unit(match_id, 2, position=[1, 10])
-    far = _ok(client, match_id, _move(0, 2, (1, 10), (1, 11)), tokens)
+    _edit_unit(match_id, 2, position=[3, 8])
+    far = _ok(client, match_id, _move(0, 2, (3, 8), (3, 9)), tokens)
     realm = {tuple(t) for t in far["cities"][0]["owned_tiles"]}
     assert not realm & _known(far, 0)[0] and _border(far, 0) == {}  # nothing of it seen: no word of it
 
+    _edit_unit(match_id, 2, position=[1, 11], remaining_movement=2)
     near = _ok(client, match_id, _move(0, 2, (1, 11), (2, 11)), tokens)
     seen, last = _known(near, 0)
+    glimpsed = _glimpsed(near, 0)
     border = _border(near, 0)
-    assert realm & seen == {(2, 13)} == set(last)  # one tile of the city's land
-    assert not set(border) & seen
+    assert realm & seen == {(2, 13)}  # one tile of the city's land
+    assert set(last) == realm & (seen | glimpsed) and (2, 14) in glimpsed
+    assert not set(border) & (seen | glimpsed)
     assert all(owner == (1 if tile in realm else None) for tile, owner in border.items())
     # Along the line from the seen tile, whose the land is on both sides is known.
-    for tile, neighbour in (((2, 14), (1, 14)), ((2, 14), (3, 13)), ((3, 13), (4, 12))):
-        assert tile in border and (neighbour in border or neighbour in seen)
+    known = seen | glimpsed | set(border)
+    for tile in realm & (seen | glimpsed):
+        assert all((tile[0] + d[0], tile[1] + d[1]) in known for d in DIRECTIONS
+                   if MAP.has_tile_coord((tile[0] + d[0], tile[1] + d[1])))
     assert _border(near, 1) == {}  # the own border needs no such word
 
     # Out of sight it stays as it was, also when the land changes hands.
