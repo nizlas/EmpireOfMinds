@@ -99,6 +99,21 @@ func _run() -> void:
 		{"player_id": 0, "seen": [[5, 5], [5, 6]], "last_seen": []}, {"player_id": 1, "seen": [[2, 9]], "last_seen": []}]})
 	_check(again.seen_tiles(0) == [Vector2i(5, 5), Vector2i(5, 6)], "what the server remembers is used as it is")
 	_check(not FileAccess.file_exists(MistScript.memory_path(id + "c")), "and not kept here")
+	# Every tile where things are glimpsed lies well into the veil, which starts at its edge, also one
+	# with seen land all around it; no seen tile does.
+	var known: Array = again.tiles_in_sight(Vector2i(2, 11), 2)
+	known.erase(Vector2i(2, 12))
+	var edge := {}
+	for tile in known:
+		for delta in MistScript.Ts08TerrainMath.NEIGHBOR_DELTAS:
+			if scene.world.world_map.has_tile_coord(tile + delta) and not tile + delta in known:
+				edge[tile + delta] = true
+	var pairs := func(tiles): return tiles.map(func(t): return [t.x, t.y])
+	again.follow(0, {"match_id": id + "d", "units": [], "cities": [], "knowledge": [
+		{"player_id": 0, "seen": pairs.call(known), "glimpsed": pairs.call(edge.keys()), "last_seen": []}]})
+	again._process(100.0)
+	_check(edge.size() > 8 and edge.keys().all(func(t): return _mist_over(again, t) >= 0.4), "each glimpsed tile lies in half mist")
+	_check(known.all(func(t): return _mist_over(again, t) < 0.0), "and no seen tile")
 	again.follow(0, {"match_id": id + "b", "units": [_unit(1, 0, [3, 2])], "cities": []})
 	_check(not Vector2i(0, 1) in again.seen_tiles(0), "another match has its own")
 	for each in [id, id + "b"]:

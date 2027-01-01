@@ -69,10 +69,16 @@ layout(set = 0, binding = 6, rgba16f) uniform restrict writeonly image2D mist;
 const int MOST_STEPS = 110;
 const float LONG_STEP = 2.0;
 const float SHORT_STEP = 0.4;  // thinner than any mist
-// From the end of the seen tiles over the one beside them, where things are glimpsed.
-const float EDGE_FROM = 0.1;
-const float EDGE_TO = 1.75;
+// The billowing mist closes over the far half of the tile beside the seen ones.
+const float EDGE_FROM = 0.75;
+const float EDGE_TO = 1.8;
 const float WANDER = 0.7;
+// From that tile's nearest edge to its far one a veil without holes thickens gradually:
+// things there are glimpsed.
+const float VEIL_FROM = -0.1;
+const float VEIL_TO = 1.6;
+const float VEIL_HEIGHT = 1.25;
+const float VEIL_DENSITY = 0.42;
 
 // Large veils and finer streaks, drifting different ways and slowly rolling over.
 vec3 along_drift(vec3 p) {
@@ -94,7 +100,7 @@ float streaks(vec3 p, vec3 a, float large) {
 }
 
 // `skip` is how far the ray can go on without missing mist, when there is none here.
-float density_at(vec3 p, out float skip, out float lit) {
+float density_at(vec3 p, float steep, out float skip, out float lit) {
 	lit = 0.0;
 	vec2 uv = (p.xz - map_from) / map_size;
 	vec4 ground = textureLod(ground_map, uv, 0.0);
@@ -107,23 +113,28 @@ float density_at(vec3 p, out float skip, out float lit) {
 	vec2 seen = textureLod(seen_map, uv, 0.0).rg;
 	float unseen = mix(seen.r, seen.g, change);
 	// Well inside known land.
-	if (min(EDGE_FROM - WANDER * 0.5 - unseen, ravine.g - 0.4) > 0.0) {
+	if (min(VEIL_FROM - unseen, ravine.g - 0.4) > 0.0) {
 		skip = SHORT_STEP;
 		return 0.0;
 	}
 	vec3 a = along_drift(p);
 	float large = large_veils(a);
 	float wander = (large - 0.5) * WANDER;
-	float hiding = smoothstep(EDGE_FROM, EDGE_TO, unseen + wander) * (1.0 - smoothstep(1.2, 6.5, ground.b + wander));
+	float near_map = 1.0 - smoothstep(1.2, 6.5, ground.b + wander);
+	float hiding = smoothstep(EDGE_FROM, EDGE_TO, unseen + wander) * near_map;
+	// Flat views pass through more of it: thinner there, so that it hides as much.
+	float veil = pow(clamp((unseen - VEIL_FROM) / (VEIL_TO - VEIL_FROM), 0.0, 1.0), 0.85) * near_map * VEIL_DENSITY * (0.8 + 0.4 * large)
+		* smoothstep(0.0, 0.5, ground.r + VEIL_HEIGHT - p.y) * clamp(steep * 1.5, 0.3, 1.0);
+	lit = 0.25 + 0.5 * large;
 	float cover = max(hiding, ground.a);
 	if (cover <= 0.001) {
-		return 0.0;
+		return veil;
 	}
 	// Where it gives way it sinks as well as thins.
 	float top = mix(ravine_thickness * (0.45 + 1.1 * large), thickness * (0.7 + 0.6 * large), hiding) * mix(0.25, 1.0, cover);
 	float depth = top + mix(ravine.r, ground.r, hiding) - p.y;
 	if (depth <= 0.0) {
-		return 0.0;
+		return veil;
 	}
 	float fine = streaks(p, a, large);
 	float body = smoothstep(0.0, 0.75, depth);
@@ -133,8 +144,10 @@ float density_at(vec3 p, out float skip, out float lit) {
 	torn = mix(torn, 1.0, 0.62 * hiding * hiding);
 	// Pale on top, darker inside and on the side away from the sun.
 	float rise = large - large_veils(along_drift(vec3(p.x + to_sun.x * 0.9, p.y, p.z + to_sun.z * 0.9)));
-	lit = clamp(0.16 + 0.62 * exp(-1.5 * depth) + 0.9 * rise + 0.6 * (fine - 0.45), 0.0, 1.0);
-	return body * torn * cover * mix(0.85, 1.35, hollow);
+	float cloud = body * torn * cover * mix(0.85, 1.35, hollow);
+	float cloud_lit = clamp(0.16 + 0.62 * exp(-1.5 * depth) + 0.9 * rise + 0.6 * (fine - 0.45), 0.0, 1.0);
+	lit = mix(lit, cloud_lit, cloud / max(cloud + veil, 0.0001));
+	return max(cloud, veil);
 }
 
 void main() {
@@ -164,7 +177,7 @@ void main() {
 		vec3 p = eye + dir * (t + jitter * stride);
 		float skip;
 		float lit;
-		float d = density_at(p, skip, lit);
+		float d = density_at(p, abs(dir.y), skip, lit);
 		if (d > 0.002) {
 			float through = exp(-d * strength * min(stride, end - t) * 1.6);
 			sum += clear * (1.0 - through) * mix(shade_color, light_color, lit);
