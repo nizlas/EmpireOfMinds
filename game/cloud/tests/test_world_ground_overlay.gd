@@ -82,6 +82,21 @@ func _run() -> void:
 	scene._apply_authoritative_snapshot(view)
 	_check(_hexes(border.mesh).has(Vector2i(2, 13)) and overlay._tiles_by_owner[1] == [Vector2i(2, 13)], "seen land of an unseen city has its border")
 	_check(overlay._tiles_by_owner[0].size() == CAPITAL.size() + SECOND.size(), "and no tile counts twice")
+	# (2, 12) is seen and free, (2, 14) is not seen: the border is drawn toward the first only.
+	view["knowledge"][0]["seen"] = [[2, 13], [2, 12]]
+	scene._apply_authoritative_snapshot(view)
+	var line: Array = border.mesh.surface_get_arrays(0)
+	for side in [[2, true, "has its line"], [5, false, "is left open"]]:
+		var edge := OverlayScript.edge_segment(Vector2i(2, 13), side[0])
+		var away := _nearest_uv(_homes(border.mesh), line[Mesh.ARRAY_TEX_UV], (edge[0] + edge[1]) * 0.5)
+		_check((away < 0.001) == side[1], "a foreign border toward %s land %s" % ["seen" if side[1] else "unseen", side[2]])
+	# What the server tells of the border further on: (2, 14) belongs to it, (3, 13) not.
+	view["knowledge"][0]["border_beyond"] = [{"tile": [2, 14], "owner_id": 1}, {"tile": [3, 13], "owner_id": null}]
+	scene._apply_authoritative_snapshot(view)
+	_check(overlay._tiles_by_owner[1] == [Vector2i(2, 13), Vector2i(2, 14)], "the realm goes on into the unseen land")
+	var true_line := {Vector2i(2, 13): [0, 2], Vector2i(2, 14): [1]}
+	_check(overlay._without_unseen(OverlayScript.outline_edges(overlay._tiles_by_owner[1])) == true_line, "its border is drawn where both sides are known")
+	_check(not overlay._hex_index.has(Vector2i(2, 16)) and overlay._without_unseen({Vector2i(2, 15): [5]}) == {Vector2i(2, 15): [5]}, "the end of the map is known")
 	scene._apply_authoritative_snapshot(_snapshot(cities))
 
 	scene.interaction.select_city(2)

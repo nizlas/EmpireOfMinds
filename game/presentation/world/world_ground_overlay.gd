@@ -15,7 +15,9 @@
 #
 # - Realm border: per player the outline of the UNION of its cities' tiles,
 #   drawn on the owned side only. Edges between the player's own cities, also
-#   cliff edges, get none.
+#   cliff edges, get none. A foreign realm is drawn where the viewer knows whose
+#   the land is on both sides. That goes a little beyond the seen land
+#   (`border_beyond`), so that the true border runs on into the mist.
 # - Selected city: a pale tint over that city's own tiles, no line.
 # - Grid: each hex draws its half of the line along its six edges, so a shared
 #   edge is one line. Built on first use, then only shown and hidden.
@@ -56,7 +58,9 @@ var _border: MeshInstance3D = null
 var _city: MeshInstance3D = null
 var _grid: MeshInstance3D = null
 var _movement: MeshInstance3D = null
-var _shown_territory := {}
+var _shown_territory := []
+var _viewer := -1
+var _seen := {}  # tiles whose owner the viewer knows; empty when all is known
 var _shown_city: Array = []
 var _shown_movement: Array = []
 # "q,r|edge mask" -> [vertices, distances]; a new city rebuilds only its own hexes.
@@ -107,15 +111,27 @@ func set_state(snapshot: Dictionary, selected_city_id: int) -> void:
 		var owner_id := int(city.get("owner_id", -1))
 		_tiles_by_owner[owner_id] = _tiles_by_owner.get(owner_id, []) + tiles
 	var knowledge = snapshot.get("knowledge", [])
+	_seen = {}
 	if knowledge is Array and knowledge.size() == 1:  # one player's view
+		_viewer = int(knowledge[0]["player_id"])
+		for tile in knowledge[0]["seen"]:
+			_seen[Vector2i(int(tile[0]), int(tile[1]))] = true
 		for fact in knowledge[0]["last_seen"]:
 			if not _tiles_by_city.has(int(fact["city_id"])):
 				var owner_id := int(fact["owner_id"])
 				_tiles_by_owner[owner_id] = _tiles_by_owner.get(owner_id, []) + [Vector2i(int(fact["tile"][0]), int(fact["tile"][1]))]
+		for tile in knowledge[0].get("glimpsed", []):
+			_seen[Vector2i(int(tile[0]), int(tile[1]))] = true
+		for fact in knowledge[0].get("border_beyond", []):
+			var tile := Vector2i(int(fact["tile"][0]), int(fact["tile"][1]))
+			_seen[tile] = true
+			if fact["owner_id"] != null:
+				var owner_id := int(fact["owner_id"])
+				_tiles_by_owner[owner_id] = _tiles_by_owner.get(owner_id, []) + [tile]
 	if _geometry == null:
 		return
-	if _tiles_by_owner != _shown_territory:
-		_shown_territory = _tiles_by_owner
+	if [_tiles_by_owner, _seen] != _shown_territory:
+		_shown_territory = [_tiles_by_owner, _seen]
 		_border.mesh = _build_borders()
 	var city_tiles: Array = _tiles_by_city.get(selected_city_id, [])
 	if city_tiles != _shown_city:
@@ -236,11 +252,13 @@ func _hex_surface(tile: Vector2i, directions: Array, reach: float, beside_rock :
 # The line down the cliffs at the outline's corners, as [vertices, distances].
 # `both_sides`: also on the cliff outside that meets there, so that a line on the
 # very corner is seen from everywhere.
-func _cliff_lines(tiles: Array, both_sides: bool) -> Array:
+func _cliff_lines(tiles: Array, both_sides: bool, foreign := false) -> Array:
 	var vertices := PackedVector3Array()
 	var distances := PackedVector2Array()
 	for found in outline_cliff_corners(tiles, _walls):
 		var three: Array = found[0]
+		if foreign and _unseen(three[2]):
+			continue
 		var pieces: Array = _wall_pieces(three[0], three[1])
 		var outer := [_wall_pieces(three[0], three[2]), _wall_pieces(three[1], three[2])]
 		# With cliffs on both outer sides the one between the tiles is seen anyway.
@@ -281,6 +299,21 @@ func _rock_over(tile: Vector2i, direction: int) -> Array:
 	return out
 
 
+# A tile of the map whose owner the viewer does not know.
+func _unseen(tile: Vector2i) -> bool:
+	return not _seen.is_empty() and _hex_index.has(tile) and not _seen.has(tile)
+
+
+func _without_unseen(outline: Dictionary) -> Dictionary:
+	var out := {}
+	for tile in outline:
+		var known: Array = outline[tile].filter(
+			func(i): return not _unseen(tile + Ts08TerrainMathScript.NEIGHBOR_DELTAS[i]))
+		if not known.is_empty():
+			out[tile] = known
+	return out
+
+
 func _build_borders() -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var distances := PackedVector2Array()
@@ -290,6 +323,8 @@ func _build_borders() -> ArrayMesh:
 	for owner_id in _tiles_by_owner:
 		var color: Color = UnitNameplateViewScript.owner_nameplate_accent_color(owner_id).srgb_to_linear()
 		var outline := outline_edges(_tiles_by_owner[owner_id])
+		if owner_id != _viewer:
+			outline = _without_unseen(outline)
 		for tile in outline:
 			var key := "%s|%s" % [tile, outline[tile]]
 			if not _border_cache.has(key):
@@ -300,7 +335,7 @@ func _build_borders() -> ArrayMesh:
 			part.resize(_border_cache[key][0].size())
 			part.fill(color)
 			colors.append_array(part)
-		var down := _cliff_lines(_tiles_by_owner[owner_id], true)
+		var down := _cliff_lines(_tiles_by_owner[owner_id], true, owner_id != _viewer)
 		cliff[0].append_array(down[0])
 		cliff[1].append_array(down[1])
 		var painted := PackedColorArray()

@@ -102,6 +102,58 @@ def test_hidden_differences_leave_no_trace(client: TestClient) -> None:
     assert 77 in _ids(_view(client, match_id, tokens, 1))
 
 
+def test_a_glimpsed_city_tells_only_how_it_looks(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    _seed_city(match_id, _city(5, 1, (2, 14)))
+    _edit_unit(match_id, 2, position=[2, 11])
+    _edit_unit(match_id, 4, position=[2, 15])
+    _edit_unit(match_id, 3, position=[1, 15])
+    before = _answers(client, match_id, tokens[0], 0)
+    view = json.loads(before.splitlines()[0])["snapshot"]
+    assert [set(c) for c in view["cities"]] == [
+        {"id", "owner_id", "position", "building_ids", "glimpsed", "owned_tiles"}]
+    assert view["knowledge"][0]["border_beyond"]
+    snap = file_store.read_snapshot(match_id)
+    snap["cities"][0].update(name="Elsewhere", current_hp=3, food_stored=9, population=4)
+    snap["units"].append({**snap["units"][-1], "id": 77, "position": [2, 15]})  # further in
+    file_store.write_snapshot(match_id, snap)
+    assert _answers(client, match_id, tokens[0], 0) == before
+
+
+def test_the_edge_of_the_mist_without_anyone_near(client: TestClient) -> None:
+    """Troops there are seen only while someone stands by; the tile stays as it was."""
+    match_id, tokens, _ = _start_world_match(client)
+    _seed_city(match_id, _city(5, 1, (2, 14)))
+    _edit_unit(match_id, 2, position=[2, 10])
+    _edit_unit(match_id, 4, position=[2, 14])
+    _post(client, match_id, _move(0, 2, (2, 10), (2, 11)), tokens[0])
+    near = _view(client, match_id, tokens, 0)
+    assert _ids(near) == [1, 2, 3, 4] and near["cities"][0]["building_ids"] == []
+    _assert_reject(_post(client, match_id, _attack(0, 2, 4), tokens[0]), "unknown_defender")
+    hit = {"schema_version": 1, "action_type": "attack_city", "actor_id": 0, "attacker_id": 2, "city_id": 5}
+    _assert_reject(_post(client, match_id, hit, tokens[0]), "unknown_city")
+
+    _edit_unit(match_id, 2, position=[1, 8], remaining_movement=2)
+    _post(client, match_id, _move(0, 2, (1, 8), (1, 7)), tokens[0])
+    snap = file_store.read_snapshot(match_id)
+    snap["cities"][0]["building_ids"] = ["hearth"]
+    file_store.write_snapshot(match_id, snap)
+    away = _view(client, match_id, tokens, 0)
+    assert _ids(away) == [1, 2] and away["cities"] == near["cities"]
+
+    _edit_unit(match_id, 2, position=[2, 11])
+    assert _view(client, match_id, tokens, 0)["cities"][0]["building_ids"] == ["hearth"]
+
+
+def test_land_explored_before_gives_no_glimpse_of_troops(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    _edit_unit(match_id, 2, position=[2, 3])
+    _post(client, match_id, _move(0, 2, (2, 3), (2, 4)), tokens[0])  # sees (2, 5)
+    _edit_unit(match_id, 2, position=[2, 2])
+    _edit_unit(match_id, 4, position=[2, 5])  # three steps away, on land seen earlier
+    assert _ids(_view(client, match_id, tokens, 0)) == [1, 2]
+
+
 @pytest.mark.parametrize("action", ["attack_unit", "capture_unit", "attack_city"])
 def test_a_hidden_target_is_refused_like_none(client: TestClient, action: str) -> None:
     match_id, tokens, _ = _start_world_match(client)
@@ -156,9 +208,10 @@ def test_units_come_and_go_with_sight_and_answers_are_views(client: TestClient) 
     _edit_unit(match_id, 4, position=[2, 5])
     assert _ids(_view(client, match_id, tokens, 0)) == [1, 2]
     r = _post(client, match_id, _move(0, 2, (2, 1), (2, 2)), tokens[0]).json()
-    assert _ids(r["snapshot"]) == [1, 2] and [k["player_id"] for k in r["snapshot"]["knowledge"]] == [0]
+    assert r["snapshot"]["units"][-1] == {"id": 4, "owner_id": 1, "type_id": "warrior", "position": [2, 5], "glimpsed": True}
+    assert [k["player_id"] for k in r["snapshot"]["knowledge"]] == [0]
     r = _post(client, match_id, _move(0, 2, (2, 2), (2, 3)), tokens[0]).json()
-    assert _ids(r["snapshot"]) == [1, 2, 4]
+    assert _ids(r["snapshot"]) == [1, 2, 4] and "current_hp" in r["snapshot"]["units"][-1]
     assert r["snapshot"] == _view(client, match_id, tokens, 0)
     assert r["state_hash"] == _get(client, match_id, tokens[0]).json()["state_hash"]
     assert _ids(_view(client, match_id, tokens, 1)) == [2, 3, 4]  # level ground: seen back

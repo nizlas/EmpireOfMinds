@@ -2913,7 +2913,7 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2027-01-01: sight and memory (step 1 of 3 toward real mist).** The server works out what each player sees and keeps what they have seen, as last seen. Rules: [MOVEMENT_RULES.md](MOVEMENT_RULES.md), "Sight and memory". **Manual gate: approved by the owner, 2027-01-01.** Merged as PR 45 (approved revision `223e150b2c87e17b2ff6fe2e590dd3b3c5617af7`, merge commit `68b79f7f97fe5e2575515dcb6047a0f5fd54017d`).
 
-**Ordered 2027-01-01: hide the unseen (step 2 of 3).** The server sends each player only what they know of a running match, its events and possible actions. Contract: [CLOUD_API_V0.md](CLOUD_API_V0.md), "What a player is sent". **Manual gate: PENDING (owner).** Decided, not ordered: step 3, the mist (prototype in PR 44) is on in every 3D match and draws the server's answer, with remembered land dimmed.
+**Ordered 2027-01-01: hide the unseen (step 2 of 3).** The server sends each player only what they know of a running match, its events and possible actions. Contract: [CLOUD_API_V0.md](CLOUD_API_V0.md), "What a player is sent". **Manual gate: approved by the owner, 2027-01-01.** Merged as PR 46 (approved revision `e187bee6b29f7cfd797191cc9432ba63480c6d39`, merge commit `754a0f6aaaebee24f618d3da42c320a55f4ded8e`). Addition ordered the same day: glimpses at the edge of the mist, and foreign borders that run on into it. **Manual gate for the addition: PENDING (owner).** Decided, not ordered: step 3, the mist (prototype in PR 44) is on in every 3D match and draws the server's answer, with remembered land dimmed.
 
 ### 3. Visual contract per unit type
 

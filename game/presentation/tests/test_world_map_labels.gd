@@ -92,6 +92,14 @@ func _init() -> void:
 	_check(LabelsScript.production_text({"project_id": "mystery:x", "progress": 1, "cost": 3}) == "Production 1/3", "unknown project id is never shown")
 
 	# HP: exact numbers only when selected, max from the definitions, no guess.
+	# What is only glimpsed at the edge of the mist has no label.
+	var misty := _snap(100, 0)
+	misty["units"][1] = {"id": 4, "owner_id": 1, "position": [2, 2], "type_id": "warrior", "glimpsed": true}
+	misty["cities"][1] = {"id": 2, "owner_id": 1, "position": [4, 4], "building_ids": [], "glimpsed": true}
+	labels.set_state(misty, 0, -1)
+	_check(_by_id(labels.unit_labels()).keys() == [1, 9], "a glimpsed unit has no label")
+	_check(_by_id(labels.city_labels()).keys() == [1], "a glimpsed city has no label")
+
 	labels.set_state(_snap(35, 1), 1, 4)
 	var hurt := _by_id(labels.unit_labels())
 	_check(hurt[4]["hp"] == 35 and hurt[4]["max_hp"] == UnitDefinitionsScript.max_hp_for_type("warrior"), "damaged unit shows its current and defined max HP")

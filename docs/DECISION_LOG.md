@@ -2796,3 +2796,15 @@ Decision (project owner), seven points:
 The server decides and stores it, because today it sends the whole match to everyone. Built in three steps: sight and memory, hiding, mist as standard.
 
 Rules: MOVEMENT_RULES.md, "Sight and memory".
+
+## 2027-01-01 - Glimpses at the edge of the mist
+
+Decision (project owner): in the tiles at the edge of the mist everything is drawn as it is, so that half mist always means the same: what one makes out there is real. Troops show only while an own unit stands by, and the tile is then up to date. When the unit leaves, the troops are gone and the tile is no longer updated for that player. In practice one senses things three steps away instead of two.
+
+Rules: MOVEMENT_RULES.md, "Sight and memory".
+
+## 2027-01-01 - A foreign border runs on into the mist
+
+Decision (project owner): where a player has seen part of a foreign realm, its border is shown as it truly runs, a little way into the unseen land, so that the line disappears into the mist. An invented continuation is not enough. So the server tells whose those tiles are, and nothing else of them. Of a realm never seen nothing is told.
+
+Rules: MOVEMENT_RULES.md, "Sight and memory".

@@ -48,6 +48,8 @@ Approved by the owner, 2027-01-01, for the 3D match. **Implemented, on the serve
 
 - What a player has seen is never forgotten.
 - **Out of sight, everything changeable is known as the player last saw it:** borders and cities today, and by the same rule later felled or grown forest, improvements and whatever else can change. `tile_facts` is the one list of such things.
+- **The edge of the mist (owner, 2027-01-01).** One step beyond what a player sees now, by the same sight rule, lies a tile in half mist. If it has never been seen, what stands there is glimpsed: units, buildings and borders, without name, HP or strength. Nothing glimpsed can be attacked. Units are glimpsed only while someone of the player's is that near. When they leave, the units are gone and the tile stays as last glimpsed, without being updated. Nothing on a cliff above is glimpsed from below, and explored land gives no glimpse of units.
+- **Borders go a little further (owner, 2027-01-01):** who has seen or glimpsed part of a foreign realm also knows how its true border runs on: along the land known to the player, and one tile deeper. It tells whose that land is and nothing else of it, and is kept as last seen. Of a realm never seen nothing is told.
 - A change out of sight is learned of only by seeing the tile again. Until then nothing tells the player that the memory is old.
 - A player's own land is always in sight, so it is always up to date, whoever caused the change.
 - Units are never remembered. They are known only while they are seen.
