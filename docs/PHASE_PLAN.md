@@ -2915,9 +2915,11 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2027-01-01: hide the unseen (step 2 of 3).** The server sends each player only what they know of a running match, its events and possible actions. Contract: [CLOUD_API_V0.md](CLOUD_API_V0.md), "What a player is sent". **Manual gate: approved by the owner, 2027-01-01.** Merged as PR 46 (approved revision `e187bee6b29f7cfd797191cc9432ba63480c6d39`, merge commit `754a0f6aaaebee24f618d3da42c320a55f4ded8e`). Addition ordered the same day: glimpses at the edge of the mist, and foreign borders that run on into it. **Manual gate for the addition: approved by the owner, 2027-01-01.** Merged as PR 47 (approved revision `3cda36391db77586dde77798c23818ce7dd8b4f4`, merge commit `46023dad4c83b9bfbf9e25bf92bdc87bcbc97f33`).
 
-**Ordered 2027-01-01: mist as standard (step 3 of 3).** Mist over unseen land in every 3D match, drawn from the server's answer, and remembered land slightly dimmed. The prototype's test buttons, switch and local memory are gone. How it looks: [MOVEMENT_RULES.md](MOVEMENT_RULES.md), "Sight and memory". No new assets. **Manual gate: PENDING (owner).** Draft PR 44.
+**Ordered 2027-01-01: mist as standard (step 3 of 3).** Mist over unseen land in every 3D match, drawn from the server's answer, and remembered land slightly dimmed. The prototype's test buttons, switch and local memory are gone. How it looks: [MOVEMENT_RULES.md](MOVEMENT_RULES.md), "Sight and memory". No new assets. **Manual gate: approved by the owner, 2027-01-01.** Merged as PR 44 (approved revision `fcb7889a89851b459fa2e8de82df0046a5b23dd1`, merge commit `0a684b1f9e5e6076071b82188ac049ca63f725ac`).
 
-**Ordered 2027-01-01: move by press, hold and release.** A unit goes straight to any tile within its reach, the way is shown while the button is held, and the green symbols are gone. Rules: [MOVEMENT_RULES.md](MOVEMENT_RULES.md), "World movement v1". Not ordered: moves over several turns. No new assets. **Manual gate: PENDING (owner).**
+**Ordered 2027-01-01: move by press, hold and release.** A unit goes straight to any tile within its reach, the way is shown while the button is held, and the green symbols are gone. Rules: [MOVEMENT_RULES.md](MOVEMENT_RULES.md), "World movement v1". Not ordered: moves over several turns. No new assets. **Manual gate: approved by the owner, 2027-01-01.** Merged as PR 48 (approved revision `72a85d6615bf3c21f1782ea7274d0cff2c0e3890`, merge commit `9cd8213e0a9758561755e3827ac3d6a4b3f8157f`).
+
+**Ordered 2027-01-01: a selection ring.** A gold ring on the ground instead of the blue diamond. How it looks: [CITIES.md](CITIES.md). No new assets. **Manual gate: PENDING (owner).**
 
 ### 3. Visual contract per unit type
 
