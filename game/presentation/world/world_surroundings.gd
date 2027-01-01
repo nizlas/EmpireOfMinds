@@ -19,7 +19,12 @@
 # The collision body exists only so that a click on scenery in front of the map is
 # a click on nothing (terrain_world.gd); it never names a tile.
 #
-# It also sets the camera's limits, so that the landscape holds from every view.
+# Beyond the ravine the ground soon rises into rocky foothills and on to the massifs.
+# They start at an uneven distance from the map's outer shape (its convex hull), so a
+# long or broken map has them as near as a round one, and they stay low where the
+# camera goes in the ordinary views.
+#
+# It also gives the camera its limits, so that the landscape holds from every view.
 extends Node3D
 
 const HexWorldProjection = preload("res://domain/world/hex_world_projection.gd")
@@ -37,7 +42,7 @@ const RING_POINTS := 320
 const LAYOUT_RING := 19.1265
 const LEAST_SCALE := 0.6
 const OUTER_RADIUS := 420.0
-const COLLISION_MARGIN := 14.0
+const COLLISION_MARGIN := 16.0  # scaled; covers the scenery the camera can stand behind
 # Edge heights blend into the valley floor over this distance from the map.
 const EDGE_BLEND := 8.0
 # [point spacing, from, to] by distance from the map.
@@ -54,9 +59,10 @@ const REFINED_SIDE := 0.23  # longest triangle side on the ravine's far rock
 const REFINE_PASSES := 4
 const FAR_PLANES := 0.45  # how much of its planes the far rock shows
 const WALL_TURN_PASSES := 10
-# Scenery near the map that is steeper than this (up part of the normal) is drawn
-# as rock.
+# The ravine's sides that are steeper than this (up part of the normal) are drawn as
+# rock, this far from the map; the foothills keep the ground material with its stone.
 const CLIFF_UP := 0.74
+const CLIFF_REACH := 6.0
 
 # Massifs: compass angle, distance from the map centre, half length along the
 # ring, half depth, height. The gaps between them are the passes.
@@ -70,11 +76,12 @@ const FAR_RANGE_RADIUS := 235.0
 const FAR_RANGE_DEPTH := 62.0
 const FAR_RANGE_HEIGHT := 46.0
 
-# Limits that keep the scenery believable, as factors of the map's extent.
-const MAX_ZOOM_FACTOR := 1.8
-const PAN_MARGIN_FACTOR := 0.0
+# The overview shows the ravine's far side too, this far outside the map.
+const RAVINE_REACH := 3.6
 const CAMERA_CLEARANCE := 0.8
 const SIGHT_CLEARANCE := 0.3
+const OVER_REACH := 2  # grid squares
+const INSIDE_DEPTH := 6.0
 const SIGHT_STEPS := 50
 const SIGHT_TURNS_DEG := [-6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0]
 const CAMERA_FAR := 900.0
@@ -83,7 +90,18 @@ const FAR_STONE_ROUGHNESS := 1.7
 # The ground shader's finest noise is too small to see out there and costs most.
 const FAR_FINE_NOISE_DETAIL := 0.0
 
-# Rocky knolls on the valley floor: highest rise, and how far in they may come.
+# Foothills. They begin this far outside the map's hull; the rest is scaled: how much
+# later they begin in places, their height, and the distances where they have risen
+# and where they give way to the massifs.
+const FOOT_GAP := 4.0
+const FOOT_START := [0.0, 7.0]
+const FOOT_HEIGHT := [2.5, 9.0]
+const FOOT_RISE := 22.0
+const FOOT_END := [24.0, 58.0]
+const OUTCROP_HEIGHT := 1.5
+const CRAG_HEIGHT := 0.9
+const HULL_GRID := 1.5  # scaled
+# Rocky knolls on the valley floor: highest rise.
 const KNOLL_HEIGHT := 5.5
 const HAZE_START := 14.0  # beyond the first ring
 
@@ -118,12 +136,17 @@ var _walls := RockWalls.new()
 var _edge_cells := {}  # the same points by unit square
 var _coarse_cells := {}  # fewer of them, by square of EDGE_BLEND, with the squares around
 var _map_ground: Array = []  # tile anchors
+var _hull := PackedVector2Array()
+var _beyond := PackedFloat32Array()  # distance outside the hull, on a grid
+var _beyond_half := 0
+var _near_over := PackedFloat32Array()  # an even surface over the foothills, as _near_heights
+var _near_step := 1.0
 var _hills := FastNoiseLite.new()
 var _ridges := FastNoiseLite.new()
 var _crags := FastNoiseLite.new()
 var _shape := FastNoiseLite.new()  # how the ravine varies along the edge
 var _body: StaticBody3D = null
-var _near_heights := PackedFloat32Array()  # 1-unit grid around the map, for the camera
+var _near_heights := PackedFloat32Array()  # grid around the map, for the camera
 var _near_half := 0
 
 
@@ -162,13 +185,29 @@ func attach(world) -> void:
 	_build_near_heights()
 	build_msec = Time.get_ticks_msec() - t0
 	world.camera.set_landscape_limits({
-		"max_zoom_factor": MAX_ZOOM_FACTOR, "pan_margin_factor": PAN_MARGIN_FACTOR,
+		"overview": _overview_points(),
 		"far": CAMERA_FAR * _scale, "lowest_height": lowest_camera_height,
 	})
 	# Below the horizon the sky goes on in the horizon's colour, behind the last ridge.
 	var sky: ProceduralSkyMaterial = world.get_node("%s/%s" % [TerrainLighting.RIG_NAME, TerrainLighting.ENVIRONMENT_NAME]).environment.sky.sky_material
 	sky.ground_bottom_color = TerrainLighting.HORIZON_COLOR
 	print("world_surroundings: %d triangles, %d ms" % [triangle_count, build_msec])
+
+
+# The hull's corners at the map's highest level, and the ravine's far side outside them.
+func _overview_points() -> PackedVector3Array:
+	var top := -INF
+	for v in _map_ground:
+		top = maxf(top, v.y)
+	var points := PackedVector3Array()
+	for i in _hull.size():
+		var p := _hull[i]
+		var before := (p - _hull[i - 1]).normalized()
+		var after := (_hull[(i + 1) % _hull.size()] - p).normalized()
+		var out := (before - after).normalized()
+		points.append(Vector3(p.x, top, p.y))
+		points.append(Vector3(p.x + out.x * RAVINE_REACH, _floor_y + 1.0, p.y + out.y * RAVINE_REACH))
+	return points
 
 
 # --- heights ------------------------------------------------------------------
@@ -183,8 +222,10 @@ func lowest_camera_height(at: Vector3, target: Vector3) -> float:
 	for turn in SIGHT_TURNS_DEG:
 		var near := target + (at - target).rotated(Vector3.UP, deg_to_rad(turn))
 		sight += maxf(at.y, _sight_height(near, target))
-		ground += maxf(at.y, _ground_height(near.x, near.z) + CAMERA_CLEARANCE)
-	return maxf(maxf(sight, ground) / SIGHT_TURNS_DEG.size(), _ground_height(at.x, at.z) + SIGHT_CLEARANCE)
+		ground += maxf(at.y, maxf(_ground_height(near.x, near.z), _on_grid(_near_over, near.x, near.z)) + CAMERA_CLEARANCE)
+	var here := Vector2(at.x, at.z)
+	var exact := _ground_height(at.x, at.z) if _on_map(here) else _height(here)
+	return maxf(maxf(sight, ground) / SIGHT_TURNS_DEG.size(), exact + SIGHT_CLEARANCE)
 
 
 func _sight_height(at: Vector3, target: Vector3) -> float:
@@ -192,15 +233,18 @@ func _sight_height(at: Vector3, target: Vector3) -> float:
 	for i in range(1, SIGHT_STEPS):
 		var part := float(i) / SIGHT_STEPS
 		var p := target.lerp(at, part)
-		if Vector2(p.x, p.z).distance_to(_centre) > _ring_start:
-			lowest = maxf(lowest, target.y + (_ground_height(p.x, p.z) + SIGHT_CLEARANCE - target.y) / part)
+		lowest = maxf(lowest, target.y + (_on_grid(_near_over, p.x, p.z) + SIGHT_CLEARANCE - target.y) / part)
 	return lowest
 
 
 # The map's own ground inside it, the scenery outside.
 func _ground_height(x: float, z: float) -> float:
-	var gx := x - _centre.x + _near_half
-	var gz := z - _centre.y + _near_half
+	return _on_grid(_near_heights, x, z)
+
+
+func _on_grid(heights: PackedFloat32Array, x: float, z: float) -> float:
+	var gx := (x - _centre.x) / _near_step + _near_half
+	var gz := (z - _centre.y) / _near_step + _near_half
 	var side := 2 * _near_half
 	if gx < 0.0 or gz < 0.0 or gx >= side or gz >= side:
 		return _open_height(Vector2(x, z))
@@ -208,18 +252,93 @@ func _ground_height(x: float, z: float) -> float:
 	var j := int(gz)
 	var row := side + 1
 	return lerpf(
-		lerpf(_near_heights[j * row + i], _near_heights[j * row + i + 1], gx - i),
-		lerpf(_near_heights[(j + 1) * row + i], _near_heights[(j + 1) * row + i + 1], gx - i),
+		lerpf(heights[j * row + i], heights[j * row + i + 1], gx - i),
+		lerpf(heights[(j + 1) * row + i], heights[(j + 1) * row + i + 1], gx - i),
 		gz - j
 	)
 
 
+# As far out as the camera goes. The camera looks over the foothills by an even surface
+# that lies on their tops, so that it does not follow every hump as it turns. Ground
+# inside the hull and in the ravine lifts it only when it is right above it.
 func _build_near_heights() -> void:
-	_near_half = int(ceil(_ring_start + EDGE_BLEND))
+	_near_step = _scale
+	_near_half = ceili((_ring_start + COLLISION_MARGIN * _scale) / _near_step)
 	for j in 2 * _near_half + 1:
 		for i in 2 * _near_half + 1:
-			var at := _centre + Vector2(i - _near_half, j - _near_half)
-			_near_heights.append(_blend_of(_map_ground, at)[0] if _on_map(at) else _height(at))
+			var at := _centre + Vector2(i - _near_half, j - _near_half) * _near_step
+			var height: float = _blend_of(_map_ground, at)[0] if _on_map(at) else _height(at)
+			_near_heights.append(height)
+			_near_over.append(height if _hull_distance(at) > FOOT_GAP else _floor_y - INSIDE_DEPTH)
+	_near_over = _along_rows(_along_rows(_near_over, true, OVER_REACH), true, OVER_REACH)
+	for pass_ in 2:
+		_near_over = _along_rows(_along_rows(_near_over, false, OVER_REACH), false, OVER_REACH)
+	# Outside the map the ground is steep between the grid's points: count the highest near.
+	var tops := _along_rows(_along_rows(_near_heights, true, 1), true, 1)
+	var side := 2 * _near_half + 1
+	for i in tops.size():
+		if not _on_map(_centre + Vector2(i % side - _near_half, i / side - _near_half) * _near_step):
+			_near_heights[i] = tops[i]
+
+
+# The highest or the mean value within `reach` along each row, turned so that a second
+# call takes the columns.
+func _along_rows(from: PackedFloat32Array, highest: bool, reach: int) -> PackedFloat32Array:
+	var side := 2 * _near_half + 1
+	var to := PackedFloat32Array()
+	to.resize(from.size())
+	for j in side:
+		for i in side:
+			var value := -INF if highest else 0.0
+			for k in range(i - reach, i + reach + 1):
+				var here := from[j * side + clampi(k, 0, side - 1)]
+				value = maxf(value, here) if highest else value + here / (2 * reach + 1)
+			to[i * side + j] = value
+	return to
+
+
+# How far outside the map's hull a place is; 0 inside it.
+func _hull_distance(at: Vector2) -> float:
+	var g := (at - _centre) / (HULL_GRID * _scale) + Vector2(_beyond_half, _beyond_half)
+	var side := 2 * _beyond_half
+	if g.x < 0.0 or g.y < 0.0 or g.x >= side or g.y >= side:
+		return INF
+	var i := int(g.x)
+	var j := int(g.y)
+	var n := j * (side + 1) + i
+	return lerpf(lerpf(_beyond[n], _beyond[n + 1], g.x - i), lerpf(_beyond[n + side + 1], _beyond[n + side + 2], g.x - i), g.y - j)
+
+
+func _build_hull(points: PackedVector2Array) -> void:
+	_hull = Geometry2D.convex_hull(points)
+	_hull.remove_at(_hull.size() - 1)  # it repeats the first
+	_beyond_half = ceili((_ring_start / _scale + FOOT_END[1] + 6.0) / HULL_GRID)
+	for j in 2 * _beyond_half + 1:
+		for i in 2 * _beyond_half + 1:
+			var at := _centre + Vector2(i - _beyond_half, j - _beyond_half) * HULL_GRID * _scale
+			var nearest := INF
+			if Geometry2D.is_point_in_polygon(at, _hull):
+				nearest = 0.0
+			else:
+				for k in _hull.size():
+					nearest = minf(nearest, at.distance_squared_to(Geometry2D.get_closest_point_to_segment(at, _hull[k - 1], _hull[k])))
+			_beyond.append(sqrt(nearest))
+
+
+# The rise of the foothills `x` (scaled) outside the ravine. Uneven all the way: late
+# and early starts, high and low parts, and gaps that lead out between them.
+func _foothills(at: Vector2, x: float) -> float:
+	var q := at / _scale
+	var u := x - _vary(FOOT_START, q, 400.0)
+	if u <= 0.0 or x >= FOOT_END[1]:
+		return 0.0
+	var gap := lerpf(0.25, 1.0, smoothstep(-0.3, 0.1, _hills.get_noise_2d(q.x * 0.5 - 500.0, q.y * 0.5)))
+	var broad := _vary(FOOT_HEIGHT, q * 0.5, 520.0) * gap * smoothstep(0.0, FOOT_RISE, u)
+	var ridge := 0.5 + 0.5 * _ridges.get_noise_2d(q.x * 1.7 + 700.0, q.y * 1.7)
+	var fine := 0.5 + 0.5 * _ridges.get_noise_2d(q.x * 4.0 - 300.0, q.y * 4.0)
+	var crag := 0.5 + 0.5 * _crags.get_noise_2d(q.x * 4.5 + 90.0, q.y * 4.5)
+	var outcrop := (OUTCROP_HEIGHT * fine + CRAG_HEIGHT * crag * ridge) * smoothstep(0.0, 4.0, u)
+	return (broad * (0.15 + 0.95 * ridge) + outcrop) * (1.0 - smoothstep(FOOT_END[0], FOOT_END[1], x)) * _scale
 
 
 func _on_map(at: Vector2) -> bool:
@@ -288,7 +407,9 @@ func _open_height(at: Vector2) -> float:
 	var height := _floor_y + _hills.get_noise_2d(at.x, at.y) * (1.1 + 0.02 * r)
 	var crag := 0.5 + 0.5 * _crags.get_noise_2d(at.x, at.y)
 	var where := smoothstep(0.05, 0.45, _hills.get_noise_2d(at.x * 0.6 + 300.0, at.y * 0.6))
-	height += KNOLL_HEIGHT * where * smoothstep(0.35, 0.95, crag) * smoothstep(_ring_start / _scale - 4.0, _ring_start / _scale + 34.0, r)
+	var x := (_hull_distance(at) - FOOT_GAP) / _scale
+	height += KNOLL_HEIGHT * where * smoothstep(0.35, 0.95, crag) * smoothstep(0.0, 34.0, x)
+	height += _foothills(at, x)
 	if r < 36.0:
 		return height
 	var ridge := 0.5 + 0.5 * _ridges.get_noise_2d(at.x / _scale, at.y / _scale)
@@ -348,6 +469,7 @@ func _build() -> void:
 	for p in points:
 		_ring_start = maxf(_ring_start, p.distance_to(_centre) + RINGS_START_MARGIN)
 	_scale = maxf(LEAST_SCALE, snappedf(_ring_start / LAYOUT_RING, 0.01))
+	_build_hull(points)
 
 	for i in vertices.size():
 		vertices[i].y = _height(points[i])
@@ -635,7 +757,7 @@ func _add_mesh(vertices: PackedVector3Array, indices: PackedInt32Array, near_cou
 	for i in range(0, near_count, 3):
 		var a := vertices[indices[i]]
 		var n := (vertices[indices[i + 2]] - a).cross(vertices[indices[i + 1]] - a)
-		steep.append(n.y < CLIFF_UP * n.length())
+		steep.append(n.y < CLIFF_UP * n.length() and _edge_distance(Vector2(a.x, a.z), CLIFF_REACH) < CLIFF_REACH)
 	var outside := indices.slice(near_count)
 	var near := _refined(vertices, indices.slice(0, near_count), steep, first_ring)
 	var normals := _normals_of(vertices, near + outside)
@@ -651,7 +773,10 @@ func _add_mesh(vertices: PackedVector3Array, indices: PackedInt32Array, near_cou
 	for t in steep.size():
 		var i := 3 * t
 		if not steep[t]:
-			gentle.append_array([near[i], near[i + 1], near[i + 2]])
+			# The foothills have the distant ground's duller stone wherever they begin.
+			var first := vertices[near[i]]
+			var on := outside if _hull_distance(Vector2(first.x, first.z)) > FOOT_GAP else gentle
+			on.append_array([near[i], near[i + 1], near[i + 2]])
 			continue
 		var a := vertices[near[i]]
 		var b := vertices[near[i + 1]]
@@ -661,7 +786,7 @@ func _add_mesh(vertices: PackedVector3Array, indices: PackedInt32Array, near_cou
 		for p in [a, b, c]:
 			near_wall.round_off(p, FAR_PLANES)
 	# Rock and ground have one direction where they meet, so the light runs on.
-	for i in gentle:
+	for i in gentle + outside:
 		near_wall.meet(vertices[i], normals[i])
 	arrays[Mesh.ARRAY_INDEX] = gentle
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -691,7 +816,7 @@ func _add_mesh(vertices: PackedVector3Array, indices: PackedInt32Array, near_cou
 
 func _add_body(vertices: PackedVector3Array, indices: PackedInt32Array, wall: PackedVector3Array) -> void:
 	var faces := wall.duplicate()
-	var reach := _ring_start + COLLISION_MARGIN
+	var reach := _ring_start + COLLISION_MARGIN * _scale
 	for i in range(0, indices.size(), 3):
 		if Vector2(vertices[indices[i]].x, vertices[indices[i]].z).distance_to(_centre) < reach:
 			for k in 3:

@@ -36,6 +36,15 @@ const PAN_SPEED_PER_PX := 0.0015
 const ZOOM_STEP_FACTOR := 1.12
 const GLIDE_SECONDS := 0.45
 
+# With a landscape the farthest zoom is the overview: all of it in view at the
+# strategic tilt or steeper, from every direction, with this part of the half window free.
+const OVERVIEW_MARGIN := 0.05
+const OVERVIEW_YAW_STEP_DEG := 5
+# Panning is free up to this part of the farthest zoom. From there to the overview its
+# room shrinks evenly to the least part, so that the map stays in the picture.
+const PAN_FREE_TO := 0.6
+const LEAST_PAN_ROOM := 0.1
+
 var target := Vector3.ZERO
 var yaw_deg := STRATEGIC_YAW_DEG
 var pitch_deg := STRATEGIC_PITCH_DEG
@@ -51,8 +60,9 @@ var _pan_bounds := AABB()
 # returning the farthest allowed distance for the current view; it only stops
 # zooming OUT and never moves the camera by itself.
 var _zoom_out_limit := Callable()
-# Limits from the landscape (world_surroundings.gd): {} or max_zoom_factor, pan_margin_factor, far,
-# lowest_height (Callable camera position, target -> lowest allowed height).
+# Limits from the landscape (world_surroundings.gd): {} or overview (points that the
+# farthest zoom shows), far, lowest_height (Callable camera position, target -> lowest
+# allowed height).
 var _landscape := {}
 var _aabb := AABB()
 # {} when still, else from_target/to_target/from_distance/to_distance/time.
@@ -73,13 +83,48 @@ func configure_from_aabb(aabb: AABB) -> void:
 	preset_strategic()
 
 
-# Tighter zoom and pan, and a camera lifted over the ground it would be in or behind.
-# {} gives the ordinary limits back. Moves the camera only if it is outside them.
+# Zoom and pan that follow the map's own outline, and a camera lifted over the ground
+# it would be in or behind. Ends in the strategic view, which is then the farthest.
 func set_landscape_limits(limits: Dictionary) -> void:
 	_landscape = limits
-	_max_distance = float(limits.get("max_zoom_factor", MAX_ZOOM_FACTOR)) * _map_extent
-	_pan_bounds = _aabb.grow(float(limits.get("pan_margin_factor", PAN_BOUNDS_MARGIN_FACTOR)) * _map_extent)
-	far = limits.get("far", 4.0 * _map_extent + 100.0)
+	_pan_bounds = _aabb
+	far = limits["far"]
+	_fit_overview()
+	if is_inside_tree() and not get_viewport().size_changed.is_connected(_on_window_resized):
+		get_viewport().size_changed.connect(_on_window_resized)
+	preset_strategic()
+
+
+func _fit_overview() -> void:
+	var size := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(5.0, 3.0)
+	_max_distance = maxf(overview_distance(_landscape["overview"], size.x / maxf(size.y, 1.0)), _min_distance)
+
+
+# The distance at which a camera turning around the map's centre at the strategic tilt
+# or steeper has all of `points` in a window `aspect` times as wide as high. One
+# distance for all directions, so that turning never zooms.
+func overview_distance(points: PackedVector3Array, aspect: float) -> float:
+	var half := tan(deg_to_rad(fov) * 0.5) * (1.0 - OVERVIEW_MARGIN)  # vertical
+	var needed := 0.0
+	for pitch in [STRATEGIC_PITCH_DEG, 0.5 * (STRATEGIC_PITCH_DEG + MAX_PITCH_DEG), MAX_PITCH_DEG]:
+		var tilt := deg_to_rad(pitch)
+		for yaw in range(0, 360, OVERVIEW_YAW_STEP_DEG):
+			var turn := deg_to_rad(yaw)
+			var back := Vector3(sin(turn) * cos(tilt), sin(tilt), cos(turn) * cos(tilt))
+			var right := Vector3(cos(turn), 0.0, -sin(turn))
+			var up := back.cross(right)
+			for p in points:
+				var v := p - _map_center
+				needed = maxf(needed, v.dot(back) + maxf(absf(v.dot(right)) / aspect, absf(v.dot(up))) / half)
+	return needed
+
+
+# A view at the farthest zoom stays there; others move only if they are beyond it.
+func _on_window_resized() -> void:
+	var farthest := distance >= _max_distance - 1e-3
+	_fit_overview()
+	if farthest and not _zoom_out_limit.is_valid():
+		distance = _max_distance
 	_apply_clamps()
 	_apply_transform()
 
@@ -89,7 +134,7 @@ func preset_strategic() -> void:
 	target = _map_center
 	yaw_deg = STRATEGIC_YAW_DEG
 	pitch_deg = STRATEGIC_PITCH_DEG
-	distance = _zoomed_out_to(STRATEGIC_ZOOM_FACTOR * _map_extent, 0.0)
+	distance = _zoomed_out_to(STRATEGIC_ZOOM_FACTOR * _map_extent if _landscape.is_empty() else _max_distance, 0.0)
 	_apply_clamps()
 	_apply_transform()
 
@@ -198,9 +243,18 @@ func _apply_clamps() -> void:
 	pitch_deg = clampf(pitch_deg, MIN_PITCH_DEG, MAX_PITCH_DEG)
 	distance = clampf(distance, _min_distance, _max_distance)
 	if _pan_bounds.size != Vector3.ZERO:
-		target.x = clampf(target.x, _pan_bounds.position.x, _pan_bounds.end.x)
-		target.z = clampf(target.z, _pan_bounds.position.z, _pan_bounds.end.z)
+		var room := _pan_bounds.size * 0.5 * _pan_room()
+		var middle := _pan_bounds.get_center()
+		target.x = clampf(target.x, middle.x - room.x, middle.x + room.x)
+		target.z = clampf(target.z, middle.z - room.z, middle.z + room.z)
 	target.y = _map_center.y
+
+
+# The part of the pan bounds that is open at this zoom.
+func _pan_room() -> float:
+	if _landscape.is_empty():
+		return 1.0
+	return clampf(remap(distance / _max_distance, PAN_FREE_TO, 1.0, 1.0, LEAST_PAN_ROOM), LEAST_PAN_ROOM, 1.0)
 
 
 func _apply_transform() -> void:

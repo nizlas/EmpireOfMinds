@@ -25,6 +25,7 @@ func _init() -> void:
 	_check_map("one tile", _map(func(q, r): return q == 0 and r == 0))
 	# Holes in the middle and two cliffs across x = 0, where the sign of zero matters.
 	_check_map("ring", _map(func(q, r): return _steps(q, r) in [1, 2, 3] and Vector2i(q, r) != Vector2i(2, 0)))
+	_check_map("long strip", _map(func(q, r): return absi(q) <= 5 and absi(r) <= 0))
 	_check_map("two islands", _map(func(q, r): return _steps(q - 3, r) <= 1 or _steps(q + 3, r) <= 1))
 	print("test_world_surroundings: %s (%d checks)" % ["OK" if _fails == 0 else "FAILED", _total])
 	quit(1 if _fails > 0 else 0)
@@ -49,8 +50,6 @@ func _check_map(map_name: String, world_map) -> void:
 	var world = TerrainWorldScript.new()
 	root.add_child(world)
 	_check(world.build(world_map, Ts08HeightSolver.BACKEND_NATIVE), "terrain builds")
-	var camera = world.camera
-	var limits := [camera._max_distance, camera._pan_bounds, camera.far]
 	var before: PackedVector3Array = world.geometry.top_positions.duplicate()
 	var ground_shape: PackedVector3Array = world.get_node("TerrainCollision").get_child(0).shape.get_faces()
 	var scenery = SurroundingsScript.new()
@@ -161,16 +160,105 @@ func _check_map(map_name: String, world_map) -> void:
 			gaps += 1
 	_check(gaps == 0, "the cliffs have no gaps (%d of %d sides open)" % [gaps, uses.size()])
 
-	_check(camera._max_distance < limits[0], "the camera stays nearer with the scenery")
-	var low := true
-	for yaw in range(0, 360, 5):
-		camera.yaw_deg = yaw
-		camera.pitch_deg = camera.MIN_PITCH_DEG
-		camera.distance = camera._max_distance
-		camera._apply_transform()
-		low = low and camera.position.y > scenery._ground_height(camera.position.x, camera.position.z)
-	_check(low, "the camera is above the ground all the way round")
+	_check_camera(world, scenery)
 	world.free()
+
+
+# The farthest zoom is an overview of the map and its ravine, in any window and from
+# any direction, and the foothills leave the camera room.
+func _check_camera(world, scenery) -> void:
+	var camera = world.camera
+	_check(camera.distance == camera._max_distance and camera.target == camera._map_center, "the strategic view is the farthest")
+	var shown: PackedVector3Array = scenery._overview_points()
+	for p in scenery._edge:
+		shown.append(p)
+	for aspect in [0.6, 1.0, 4.0 / 3.0, 5.0 / 3.0, 21.0 / 9.0]:
+		camera.distance = camera.overview_distance(scenery._overview_points(), aspect)
+		var least := INF
+		var most := 0.0
+		for pitch in [camera.STRATEGIC_PITCH_DEG, 65.0, camera.MAX_PITCH_DEG]:
+			for yaw in range(0, 360, 3):
+				camera.yaw_deg = yaw
+				camera.pitch_deg = pitch
+				camera.position = camera.target + Basis.from_euler(Vector3(-deg_to_rad(pitch), deg_to_rad(yaw), 0.0)).z * camera.distance
+				camera.transform.basis = Basis.looking_at(camera.target - camera.position, Vector3.UP)
+				var farthest := 0.0  # 1 is the window's side
+				for p in shown:
+					var v: Vector3 = camera.transform.affine_inverse() * p
+					farthest = maxf(farthest, maxf(absf(v.x) / aspect, absf(v.y)) / (-v.z * tan(deg_to_rad(camera.fov) * 0.5)))
+				least = minf(least, farthest)
+				most = maxf(most, farthest)
+		_check(most <= 0.97 and most > 0.9, "all of the map and the ravine is in view, with a small margin, in a window %.2f wide (%.2f to %.2f)" % [aspect, least, most])
+
+	# Zooming out from a corner leads evenly to the overview, and panning there cannot leave it.
+	camera.preset_strategic()
+	camera.pitch_deg = camera.STRATEGIC_PITCH_DEG
+	camera.distance = camera._min_distance
+	camera.target = camera._pan_bounds.end
+	camera._apply_clamps()
+	var corner: Vector3 = camera.target
+	_check(is_equal_approx(corner.x, camera._pan_bounds.end.x) and is_equal_approx(corner.z, camera._pan_bounds.end.z), "close up the camera reaches the map's corner")
+	var jump := 0.0
+	while camera.distance < camera._max_distance:
+		var before: Vector3 = camera.target
+		var from: float = camera.distance
+		camera.zoom_by(1.01)
+		if camera.distance > from:
+			jump = maxf(jump, before.distance_to(camera.target) / (camera.distance - from))
+	_check(jump < 3.0, "zooming out moves the focus evenly (%.2f)" % jump)
+	camera.pan_screen(1e5, 1e5)
+	var off: Vector3 = camera.target - camera._map_center
+	_check(absf(off.x) <= 0.051 * camera._pan_bounds.size.x and absf(off.z) <= 0.051 * camera._pan_bounds.size.z, "panning cannot carry the overview away from the map")
+
+	# All round, from the middle and the corners, at low and ordinary tilts.
+	var under := 0
+	var most_lift := 0.0
+	var jerk := 0.0
+	for part in [0.3, 0.6, 1.0]:
+		for corner_at in [Vector2.ZERO, Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+			for pitch in [camera.MIN_PITCH_DEG, 8.0, 15.0, 30.0]:
+				var last := INF
+				for yaw in range(0, 361, 2):
+					camera.distance = part * camera._max_distance
+					camera.target = camera._map_center + Vector3(corner_at.x, 0.0, corner_at.y) * 1e3
+					camera.pitch_deg = pitch
+					camera.yaw_deg = yaw
+					camera._apply_clamps()
+					camera._apply_transform()
+					var at := Vector2(camera.position.x, camera.position.z)
+					if not scenery._on_map(at) and camera.position.y <= scenery._height(at):
+						under += 1
+					if pitch == 30.0:
+						most_lift = maxf(most_lift, camera.position.y - camera.target.y - camera.distance * 0.5)
+					if last < INF:
+						jerk = maxf(jerk, absf(camera.position.y - last) / 2.0 / camera.distance)
+					last = camera.position.y
+	_check(under == 0, "the camera is above the ground all the way round (%d below)" % under)
+	# A single tile is smaller than its ravine, whose far side is then under the camera.
+	var tiny: bool = world.tile_anchors.size() == 1
+	_check(tiny or most_lift < 0.01, "the foothills do not touch the ordinary views (%.2f)" % most_lift)
+	_check(tiny or jerk < 0.025, "the camera turns past the hills evenly (%.3f of its distance per degree)" % jerk)
+
+	# Every tile at the edge can be seen over the scenery, from every direction.
+	var hidden := 0
+	for tile in world.tile_anchors:
+		var goal: Vector3 = world.tile_anchors[tile]
+		if scenery._edge_distance(Vector2(goal.x, goal.z), 1.1) >= 1.1:
+			continue
+		for part in [0.35, 1.0]:
+			for yaw in range(0, 360, 15):
+				camera.distance = part * camera._max_distance
+				camera.target = goal
+				camera.pitch_deg = 30.0
+				camera.yaw_deg = yaw
+				camera._apply_clamps()
+				camera._apply_transform()
+				for k in range(1, 60):
+					var p: Vector3 = goal.lerp(camera.position, k / 60.0)
+					if not scenery._on_map(Vector2(p.x, p.z)) and p.y < scenery._height(Vector2(p.x, p.z)):
+						hidden += 1
+						break
+	_check(hidden == 0, "no tile at the edge is hidden by the scenery (%d views)" % hidden)
 
 
 func _check(cond: bool, msg: String) -> void:
