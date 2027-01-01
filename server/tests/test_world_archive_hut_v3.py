@@ -22,6 +22,7 @@ from test_world_research_hearth_v3 import (
     _city, _event_types, _ok, _progress, _projects, _research, _round,
 )
 from test_world_set_city_production_v3 import _found_capital, _set_prod
+from world_read import read
 
 ARCHIVE = "build:archive_hut"
 CHAIN = [
@@ -153,7 +154,7 @@ def test_a_later_city_can_build_its_own_and_only_the_owner_gains(client: TestCli
     snap = _ok(client, match_id, _end_turn(1), tokens)
 
     with TestClient(app) as again:  # a restarted server and a reconnecting seat
-        assert again.get(f"/v1/matches/{match_id}").json()["snapshot"] == snap
+        assert read(again, match_id).json()["snapshot"] == snap
         assert _rate(again, match_id, tokens) == 5
         assert ARCHIVE not in _projects(again, match_id, tokens, new_id)
 

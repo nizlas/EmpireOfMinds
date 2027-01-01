@@ -20,6 +20,7 @@ from test_world_map_actions_v3 import _assert_reject, _move, _post, _start_world
 from test_world_production_v3 import _end_turn
 from test_world_research_hearth_v3 import _ok, _progress, _research, _round
 from test_world_set_city_production_v3 import _found_capital, _set_prod
+from world_read import read
 
 GAME = Path(__file__).resolve().parents[2] / "game"
 EXPEDITION = "exoplanet_expedition"
@@ -136,7 +137,7 @@ def test_full_path_wins_once_and_the_match_stays_finished(client: TestClient) ->
 
     # A restarted server and reconnecting seats read the same stored result.
     with TestClient(app) as again:
-        assert again.get(f"/v1/matches/{match_id}").json()["snapshot"] == won
+        assert read(again, match_id).json()["snapshot"] == won
         for actor in (0, 1):
             body = _get_legal(again, match_id, actor, token=tokens[actor]).json()
             assert body["actions"] == [] and "research_actions" not in body
@@ -208,7 +209,7 @@ def test_giving_up_hands_the_match_to_the_opponent(
     ]:
         _assert_reject(_post(client, match_id, action, token), "match_finished")
     with TestClient(app) as again:
-        assert again.get(f"/v1/matches/{match_id}").json()["snapshot"] == ended
+        assert read(again, match_id).json()["snapshot"] == ended
         listed = again.get("/v1/matches?status=finished").json()["matches"]
         assert [(m["match_id"], m["match_result"]) for m in listed] == [(match_id, result)]
         assert again.get("/v1/matches?status=ongoing").json()["matches"] == []

@@ -15,6 +15,7 @@ from app.storage import file_store
 from test_world_combat_v3 import _attack, _place_smooth_chain
 from test_world_found_city_v3 import _get_legal, _seed_city
 from test_world_map_actions_v3 import _assert_reject, _end_turn, _move, _post, _start_world_match
+from world_read import read
 
 UNIT_TYPES = ("settler", "warrior", "bronze_armed_warrior")
 
@@ -72,7 +73,7 @@ def test_reads_and_a_restarted_server_give_nothing_back(client: TestClient) -> N
     snap = _ok(client, match_id, _move(0, 2, (2, 1), (3, 1)), tokens)
     with TestClient(app) as again:
         for _ in range(2):
-            assert again.get(f"/v1/matches/{match_id}").json()["snapshot"] == snap
+            assert read(again, match_id).json()["snapshot"] == snap
             _kinds(again, match_id, tokens, 2)
         snap = _ok(again, match_id, _move(0, 2, (3, 1), (4, 0)), tokens)
         assert _left(snap, 2) == 0
@@ -140,7 +141,7 @@ def test_match_saved_before_movement_points_keeps_working(client: TestClient) ->
     for u in old["units"]:
         del u["remaining_movement"]
     file_store.write_snapshot(match_id, old)
-    assert client.get(f"/v1/matches/{match_id}").json()["snapshot"] == old  # reading rewrites nothing
+    assert read(client, match_id).json()["snapshot"] == old  # reading rewrites nothing
     snap = _ok(client, match_id, _move(0, 2, (2, 1), (3, 1)), tokens)
     assert _left(snap, 2) == 1 and "remaining_movement" not in _unit(snap, 1)
     _edit_unit(match_id, 1, type_id="warrior", has_attacked=True)

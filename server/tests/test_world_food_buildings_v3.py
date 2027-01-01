@@ -20,6 +20,7 @@ from test_world_research_hearth_v3 import (
     _city, _event_types, _ok, _progress, _projects, _research, _round,
 )
 from test_world_set_city_production_v3 import _found_capital, _set_prod
+from world_read import read
 
 POTTERY, STORAGE = "build:pottery_workshop", "build:storage_hall"
 CHAINS = {
@@ -126,7 +127,7 @@ def test_both_and_hearth_in_one_city_survive_a_reconnect(client: TestClient) -> 
     assert e["production"] == 1 + sum(t["production"] for t in worked) + 1  # Hearth only
 
     # A reconnecting client reads the same techs, buildings and yields from disk.
-    assert client.get(f"/v1/matches/{match_id}").json()["snapshot"] == snap
+    assert read(client, match_id).json()["snapshot"] == snap
     assert file_store.read_snapshot(match_id) == snap
     assert _served(client, match_id, tokens) == e
     done = _progress(snap, 0)["completed_progress_ids"]

@@ -1,7 +1,9 @@
 # Territory borders, selected-city area and hex grid on the 3D match terrain.
 #
 # Presentation only. Territory is exactly the snapshot's city `owned_tiles`; a
-# city without that field gets no border, and nothing is guessed here.
+# city without that field gets no border, and nothing is guessed here. Of a foreign
+# city the player may have seen some land but not the city itself: that land comes from
+# what the player has seen (`knowledge`).
 #
 # Every overlay is made of COPIES of the terrain's own top-surface triangles
 # (Ts08SurfaceGeometry), so it follows height and curvature exactly. Each hex
@@ -104,6 +106,12 @@ func set_state(snapshot: Dictionary, selected_city_id: int) -> void:
 		_tiles_by_city[int(city.get("id", -1))] = tiles
 		var owner_id := int(city.get("owner_id", -1))
 		_tiles_by_owner[owner_id] = _tiles_by_owner.get(owner_id, []) + tiles
+	var knowledge = snapshot.get("knowledge", [])
+	if knowledge is Array and knowledge.size() == 1:  # one player's view
+		for fact in knowledge[0]["last_seen"]:
+			if not _tiles_by_city.has(int(fact["city_id"])):
+				var owner_id := int(fact["owner_id"])
+				_tiles_by_owner[owner_id] = _tiles_by_owner.get(owner_id, []) + [Vector2i(int(fact["tile"][0]), int(fact["tile"][1]))]
 	if _geometry == null:
 		return
 	if _tiles_by_owner != _shown_territory:

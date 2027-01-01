@@ -9,6 +9,7 @@ from test_world_found_city_v3 import _get_legal, _seed_city
 from test_world_map_actions_v3 import _assert_reject, _post, _start_world_match
 from test_world_production_v3 import _end_turn
 from test_world_set_city_production_v3 import _found_capital, _set_prod
+from world_read import read
 
 
 def _research(actor_id: int, science_id: str = "controlled_fire", schema: int = 1) -> dict:
@@ -178,7 +179,7 @@ def test_reads_never_advance_and_both_seats_see_the_same(client: TestClient) -> 
     _ok(client, match_id, _research(0), tokens)
     snap = _round(client, match_id, tokens)
     for _ in range(3):  # polling / reconnect
-        assert client.get(f"/v1/matches/{match_id}").json()["snapshot"] == snap
+        assert read(client, match_id).json()["snapshot"] == snap
         for actor in (0, 1):
             _get_legal(client, match_id, actor, token=tokens[actor])
     assert file_store.read_snapshot(match_id) == snap
@@ -196,7 +197,7 @@ def test_match_saved_before_research_keeps_working(client: TestClient) -> None:
         del c["building_ids"]
     file_store.write_snapshot(match_id, old)
 
-    assert client.get(f"/v1/matches/{match_id}").json()["snapshot"] == old  # reading rewrites nothing
+    assert read(client, match_id).json()["snapshot"] == old  # reading rewrites nothing
     assert _projects(client, match_id, tokens) == ["produce_unit:settler", "produce_unit:warrior"]
     snap = _discover(client, match_id, tokens)
     assert _progress(snap, 0)["completed_progress_ids"] == ["controlled_fire"]

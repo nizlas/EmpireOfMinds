@@ -60,6 +60,11 @@ def _row(player_id: int, seen: set[TileCoord], last: dict[TileCoord, dict[str, A
     }
 
 
+def row_of(snap: dict[str, Any], player_id: int) -> dict[str, Any]:
+    """The player's row of a snapshot that has knowledge."""
+    return next(row for row in snap[KEY] if int(row["player_id"]) == player_id)
+
+
 def _noticed(
     row: dict[str, Any] | None, player_id: int, visible: set[TileCoord], facts: dict[TileCoord, Any]
 ) -> dict[str, Any]:
@@ -91,6 +96,13 @@ def with_knowledge(snap: dict[str, Any], world_map: WorldMap) -> dict[str, Any]:
             for p in snap["turn_state"]["players"]
         ],
     }
+
+
+def current_row(snap: dict[str, Any], world_map: WorldMap, player_id: int) -> dict[str, Any]:
+    """The player's row with all that is in sight right now as it is."""
+    return _noticed(
+        row_of(snap, player_id), player_id, visible_to(snap, world_map, player_id), tile_facts(snap)
+    )
 
 
 def after_action(

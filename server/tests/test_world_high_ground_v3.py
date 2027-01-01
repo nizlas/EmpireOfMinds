@@ -14,6 +14,7 @@ from test_world_city_combat_v3 import _add_city, _city, _hit, _set_city
 from test_world_combat_v3 import REFERENCE_MAP_ID, _attack
 from test_world_found_city_v3 import _get_legal
 from test_world_tile_slots_v3 import Game, _capture, _edit, _escort, _unit
+from world_read import read
 
 WM = load_world_map(REFERENCE_MAP_ID)
 ACTIONS = {"unit": _attack(0, 2, 4), "city": _hit()}
@@ -41,7 +42,7 @@ def _stand(game: Game, transition: str, drop: int) -> None:
 
 
 def _snap(game: Game) -> dict:
-    return game.client.get(f"/v1/matches/{game.id}").json()["snapshot"]
+    return read(game.client, game.id).json()["snapshot"]
 
 
 def _shown(game: Game) -> list[dict]:

@@ -15,6 +15,7 @@ from app.storage import file_store
 from test_world_found_city_v3 import _seed_city
 from test_world_map_actions_v3 import _end_turn, _move, _start_world_match
 from test_world_movement_points_v3 import _edit_unit, _ok
+from world_read import read
 
 MAP = load_world_map(DEFAULT_WORLD_MAP_ID)
 
@@ -97,6 +98,7 @@ def _city(city_id: int, owner: int, at: tuple[int, int], **more) -> dict:
     return {
         "id": city_id, "owner_id": owner, "position": list(at), "name": f"C{city_id}",
         "building_ids": [], "current_hp": 150, "current_project": None,
+        "population": 1, "food_stored": 0, "locked_tiles": [],
         "owned_tiles": [list(t) for t in land if MAP.has_tile_coord(t)], **more,
     }
 
@@ -125,7 +127,7 @@ def test_every_step_adds_and_nothing_is_forgotten(client: TestClient) -> None:
     assert first < _known(middle, 0)[0] == _known(last, 0)[0]
     assert _known(last, 1) == _known(middle, 1)  # the other player's is their own
     with TestClient(app) as again:
-        assert again.get(f"/v1/matches/{match_id}").json()["snapshot"] == last
+        assert read(again, match_id).json()["snapshot"] == last
 
 
 def test_out_of_sight_a_city_stays_as_it_was_last_seen(client: TestClient) -> None:
@@ -187,7 +189,7 @@ def test_a_match_from_before_starts_with_what_is_seen_now(client: TestClient) ->
     old = file_store.read_snapshot(match_id)
     start = old.pop("knowledge")
     file_store.write_snapshot(match_id, old)
-    assert client.get(f"/v1/matches/{match_id}").json()["snapshot"] == {**old, "knowledge": start}
+    assert read(client, match_id).json()["snapshot"] == {**old, "knowledge": start}
     assert file_store.read_snapshot(match_id) == old  # reading writes nothing
     snap = _ok(client, match_id, _move(0, 2, (2, 1), (2, 2)), tokens)
     assert {tuple(t) for t in start[0]["seen"]} < _known(snap, 0)[0]
