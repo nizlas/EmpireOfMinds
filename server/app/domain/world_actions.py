@@ -6,8 +6,8 @@ authoritative WorldMap: destination tile must exist, must be adjacent via the
 canonical neighbor deltas, the connecting edge must be smooth (cliff blocks;
 a missing edge record between existing adjacent tiles rejects fail-closed),
 and the destination must have room (tile_occupancy.py: one military and one
-civilian unit per tile, one owner). Each step costs one movement point
-(movement_points.py, docs/MOVEMENT_RULES.md); there is no terrain-category
+civilian unit per tile, one owner). Each step costs movement points, more into
+forest (movement_points.py, docs/MOVEMENT_RULES.md); there is no terrain-category
 passability on the world path. Cities never block unit movement (N8a locked).
 
 N7g.1 World Combat 0.1 (warrior-vs-warrior only, locked): attack_unit keeps
@@ -123,7 +123,8 @@ Locked first-failure reject order (docs/CLOUD_API_V0.md):
     -> movement_exhausted
     -> destination_not_on_map -> destination_not_adjacent
     -> destination_edge_missing -> destination_cliff_blocked
-    -> destination_enemy_city -> destination_occupied -> escort_movement_exhausted
+    -> destination_enemy_city -> destination_occupied -> not_enough_movement
+    -> escort_movement_exhausted
   attack_unit: wrong_action_type -> unsupported_schema_version
     -> malformed_action -> not_current_player -> unknown_attacker
     -> unknown_defender -> actor_not_owner -> attacker_not_warrior
@@ -191,7 +192,7 @@ from app.domain.content import city_project_definitions as cpd
 from app.domain.hex_coord import DIRECTIONS
 from app.domain.progress_state import ProgressState
 from app.domain.turn_state import advance_turn_state
-from app.domain.world_map import EDGE_CLIFF, EDGE_SMOOTH, WorldMap
+from app.domain.world_map import EDGE_CLIFF, EDGE_SMOOTH, GROUND_FOREST, WorldMap
 
 SCHEMA_VERSION = 1
 SET_CITY_PRODUCTION_SCHEMA_VERSION = 2
@@ -332,6 +333,45 @@ def remaining_movement(unit: dict[str, Any]) -> int:
     if bool(unit.get("has_attacked", False)):
         return movement_points.AFTER_ATTACK
     return movement_points.full(str(unit["type_id"]))
+
+
+def step_cost_onto(world_map: WorldMap, snap: dict[str, Any], tile: tuple[int, int]) -> int:
+    """What a step onto the tile costs. A city has no forest on its own tile."""
+    forest = world_map.tile_at(*tile).ground_cover == GROUND_FOREST
+    return movement_points.step_cost(forest and city_at(snap, tile) is None)
+
+
+def reachable_tiles(
+    world_map: WorldMap, snap: dict[str, Any], unit_id: int
+) -> list[tuple[int, int]]:
+    """Every tile the unit can stand on this turn by steps alone, its own excluded.
+    Found by taking the legal steps one after another, so the step rules decide."""
+    start = _tile(_unit_by_id(snap, unit_id)["position"])
+    best = {start: remaining_movement(_unit_by_id(snap, unit_id))}
+    queue = [snap]
+    while queue:
+        at = queue.pop(0)
+        unit = _unit_by_id(at, unit_id)
+        q, r = _tile(unit["position"])
+        for dq, dr in DIRECTIONS:
+            step = {
+                "schema_version": SCHEMA_VERSION,
+                "action_type": MOVE_UNIT_ACTION_TYPE,
+                "actor_id": int(unit["owner_id"]),
+                "unit_id": unit_id,
+                "from": [q, r],
+                "to": [q + dq, r + dr],
+            }
+            if not validate_move_unit_pre_map(at, step)["ok"]:
+                break
+            if not validate_move_unit_destination(world_map, at, step)["ok"]:
+                continue
+            after = apply_move_unit(world_map, at, step)
+            left = remaining_movement(_unit_by_id(after, unit_id))
+            if left > best.get((q + dq, r + dr), -1):
+                best[(q + dq, r + dr)] = left
+                queue.append(after)
+    return sorted(t for t in best if t != start)
 
 
 def _owned_city_count(snap: dict[str, Any], owner_id: int) -> int:
@@ -519,18 +559,24 @@ def validate_move_unit_destination(
     for mover in [unit] if partner is None else [unit, partner]:
         if not tile_occupancy.has_room(_occupant(mover), present):
             return _fail("destination_occupied")
-    if partner is not None and not movement_points.can_step(remaining_movement(partner)):
+    cost = step_cost_onto(world_map, snap, to_c)
+    if not movement_points.can_step(remaining_movement(unit), cost):
+        return _fail("not_enough_movement")
+    if partner is not None and not movement_points.can_step(remaining_movement(partner), cost):
         return _fail("escort_movement_exhausted")
     return _ok()
 
 
-def apply_move_unit(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
-    """New snapshot with the unit, and its escort partner, moved, one step paid by
+def apply_move_unit(
+    world_map: WorldMap, snap: dict[str, Any], action: dict[str, Any]
+) -> dict[str, Any]:
+    """New snapshot with the unit, and its escort partner, moved, the step paid by
     each and revision bumped. Only after both validation phases returned ok. Units
     stay sorted ascending by id."""
     unit = _unit_by_id(snap, int(action["unit_id"]))
     partner = escort_partner(snap, unit)
     movers = {u["id"] for u in (unit, partner) if u is not None}
+    cost = step_cost_onto(world_map, snap, _tile(action["to"]))
     new_units: list[dict[str, Any]] = []
     for u in snap["units"]:
         if u["id"] in movers:
@@ -538,7 +584,7 @@ def apply_move_unit(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, A
                 {
                     **u,
                     "position": [int(action["to"][0]), int(action["to"][1])],
-                    "remaining_movement": movement_points.after_step(remaining_movement(u)),
+                    "remaining_movement": movement_points.after_step(remaining_movement(u), cost),
                 }
             )
         else:
@@ -650,6 +696,7 @@ def _attack_budget(snap: dict[str, Any], attacker: dict[str, Any]) -> dict[str, 
         return _fail("movement_exhausted")
     # Taking the tile must be possible for the pair before any damage is done.
     # Its edge is checked with the target, and the taken tile always has room.
+    # Following is part of the attack, not a step: one point is enough in forest too.
     escorted = escort_partner(snap, attacker)
     if escorted is not None and not movement_points.can_step(remaining_movement(escorted)):
         return _fail("escort_movement_exhausted")

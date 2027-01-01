@@ -130,6 +130,7 @@ var selected_city_id: int = NO_SELECTION
 # all arrive in the same response).
 var served_move_rows: Array = []
 var served_attack_rows: Array = []
+var _reachable_tiles: Array = []  # Vector2i, where the server says the selected unit can go this turn
 var served_found_city_row: Dictionary = {}
 var served_escort_row: Dictionary = {}
 var served_production_rows: Array = []
@@ -505,6 +506,8 @@ func accept_selection_legal_actions(serial: int, response: Dictionary) -> bool:
 	_clear_served_move_rows()
 	var combat = response.get("unit_combat", null)
 	_unit_combat = (combat as Dictionary).duplicate(true) if typeof(combat) == TYPE_DICTIONARY else {}
+	for tile in response.get("reachable_tiles", []):
+		_reachable_tiles.append(Vector2i(int(tile[0]), int(tile[1])))
 	_attack_strengths = {}
 	for row in response.get("attack_strengths", []):
 		_attack_strengths[Vector2i(int(row["target"][0]), int(row["target"][1]))] = row
@@ -569,6 +572,14 @@ func destination_tiles() -> Array:
 		if typeof(to_variant) == TYPE_ARRAY and (to_variant as Array).size() == 2:
 			tiles.append(Vector2i(int(to_variant[0]), int(to_variant[1])))
 	return tiles
+
+
+# The selected unit's own tile and every tile it can reach this turn, as served;
+# empty when it can go nowhere or the rows are stale.
+func movement_area() -> Array:
+	if not _served_rows_fresh() or _reachable_tiles.is_empty() or selected_tile() == null:
+		return []
+	return [selected_tile()] + _reachable_tiles
 
 
 # The EXACT served row targeting `tile`, or {} when none / stale binding.
@@ -1142,6 +1153,7 @@ func status_text() -> String:
 
 func _clear_served_move_rows() -> void:
 	served_move_rows = []
+	_reachable_tiles = []
 	served_attack_rows = []
 	served_found_city_row = {}
 	served_escort_row = {}

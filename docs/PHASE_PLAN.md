@@ -2909,6 +2909,8 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2027-01-01: landscape around the 3D map.** The map lies in a mountain valley behind a ravine, with natural edges and cliffs, on by default and built for any map. Details: [MAP_MODEL.md](MAP_MODEL.md), "Landscape around the map in the 3D match". No new assets, no rule changes. The look was approved by the owner, 2027-01-01 (revision `871da646cf12cd66a68f198d91375d35cd6f20ce`). The owner then found the look on other map shapes good, and ordered foothills close to the ravine and a farthest zoom that just shows the whole map; both are built, the zoom after the owner's own pictures. **Manual gate for the zoom and the foothills: PENDING (owner).** Open: the farthest zoom on larger maps. Later: shorter loading, and trees kept clear of the drawn edges.
 
+**Ordered 2027-01-01: forest costs 2 movement points, and lines that show reach and land.** A step into forest costs 2. A selected unit shows a line around the tiles it can reach this turn, in place of the line along the map's edge. A realm's border is closed also down cliffs. Rules: [MOVEMENT_RULES.md](MOVEMENT_RULES.md); lines: [CITIES.md](CITIES.md). No new assets. **Manual gate: PENDING (owner).**
+
 ### 3. Visual contract per unit type
 
 **Scope:** Worker, Slinger (Stone Tools), Tracker Scout (Animal Tracking), Mounted Scout (Pastoral Herding), Reed Boat (Fishing Methods), Archer, War Canoe (Timber Working), Bronze-Armed Warrior (Bronze Alloying), Cart Support Unit (Wheelwrighting) and Siege Precursor (Simple Levers), next to the baseline Warrior and Settler.

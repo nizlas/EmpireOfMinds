@@ -12,7 +12,8 @@ from dataclasses import dataclass
 EDGE_SMOOTH = "smooth"
 EDGE_CLIFF = "cliff"
 
-# Vegetation on a tile. Never affects height, edges, movement or combat.
+# Vegetation on a tile. Never affects height, edges or combat; a step into forest
+# costs more (movement_points.py).
 GROUND_OPEN = "open"
 GROUND_FOREST = "forest"
 GROUND_COVERS = (GROUND_OPEN, GROUND_FOREST)

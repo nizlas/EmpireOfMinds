@@ -186,6 +186,20 @@ func _init() -> void:
 			and st.can_submit_end_turn(),
 		"selection-first order: markers AND End Turn usable together"
 	)
+	_check(st.movement_area().is_empty(), "no served reach: no movement area")
+	var reach_serial: int = st.begin_selection_fetch()
+	var reach := _selection_response(0, 1, rows)
+	reach["reachable_tiles"] = [[0, 1], [3, 1]]
+	st.accept_selection_legal_actions(reach_serial, reach)
+	_check(
+		st.movement_area() == [Vector2i(1, 1), Vector2i(0, 1), Vector2i(3, 1)],
+		"the movement area is the unit's tile and the served ones, as served"
+	)
+	st.clear_selection()
+	_check(st.movement_area().is_empty(), "no movement area without a selection")
+	st.select_unit(1)
+	st.accept_selection_legal_actions(st.begin_selection_fetch(), _selection_response(0, 1, rows))
+	_check(st.movement_area().is_empty(), "an old reach never outlives its response")
 	# Order B: summary first, then selection — accepting one never clears
 	# the other.
 	var st_b = WorldInteractionStateScript.new(0)

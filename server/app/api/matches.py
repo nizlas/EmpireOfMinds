@@ -188,7 +188,7 @@ def _handle_world_move_unit(match_id: str, snap: dict[str, Any], action: dict[st
     if not vr["ok"]:
         return _reject(str(vr["reason"]))
 
-    new_snap = world_actions.apply_move_unit(snap, action)
+    new_snap = world_actions.apply_move_unit(world_map, snap, action)
     new_revision = int(new_snap["revision"])
     log_index = len(file_store.read_events(match_id))
     accepted_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
