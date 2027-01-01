@@ -51,6 +51,10 @@ var _pan_bounds := AABB()
 # returning the farthest allowed distance for the current view; it only stops
 # zooming OUT and never moves the camera by itself.
 var _zoom_out_limit := Callable()
+# PROTOTYPE (world_surroundings.gd): {} or max_zoom_factor, pan_margin_factor, far,
+# lowest_height (Callable camera position, target -> lowest allowed height).
+var _landscape := {}
+var _aabb := AABB()
 # {} when still, else from_target/to_target/from_distance/to_distance/time.
 var _glide := {}
 
@@ -58,6 +62,7 @@ var _glide := {}
 # Initial framing derived from the generated mesh AABB; ends in the
 # strategic preset.
 func configure_from_aabb(aabb: AABB) -> void:
+	_aabb = aabb
 	_map_center = aabb.get_center()
 	_map_extent = maxf(maxf(aabb.size.x, aabb.size.z), 1e-3)
 	_min_distance = MIN_ZOOM_FACTOR * _map_extent
@@ -66,6 +71,17 @@ func configure_from_aabb(aabb: AABB) -> void:
 	_pan_bounds = aabb.grow(margin)
 	far = 4.0 * _map_extent + 100.0
 	preset_strategic()
+
+
+# Tighter zoom and pan, and a camera lifted over the ground it would be in or behind.
+# {} gives the ordinary limits back. Moves the camera only if it is outside them.
+func set_landscape_limits(limits: Dictionary) -> void:
+	_landscape = limits
+	_max_distance = float(limits.get("max_zoom_factor", MAX_ZOOM_FACTOR)) * _map_extent
+	_pan_bounds = _aabb.grow(float(limits.get("pan_margin_factor", PAN_BOUNDS_MARGIN_FACTOR)) * _map_extent)
+	far = limits.get("far", 4.0 * _map_extent + 100.0)
+	_apply_clamps()
+	_apply_transform()
 
 
 func preset_strategic() -> void:
@@ -196,6 +212,8 @@ func _apply_transform() -> void:
 		cos(yaw_rad) * cos(pitch_rad)
 	)
 	position = target + direction * distance
+	if not _landscape.is_empty():
+		position.y = maxf(position.y, _landscape["lowest_height"].call(position, target))
 	# Basis.looking_at instead of look_at: works outside the scene tree
 	# (headless camera tests) and never depends on global transforms.
 	transform.basis = Basis.looking_at((target - position).normalized(), Vector3.UP)

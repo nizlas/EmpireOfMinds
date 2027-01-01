@@ -1,0 +1,76 @@
+# Headless test: godot --headless --path game -s res://presentation/tests/test_world_surroundings.gd
+#
+# PROTOTYPE scenery around the map (world_surroundings.gd): off unless asked for,
+# tight against the map's rendered edge, never over the map, and switched off
+# together with its camera limits. Requires the built GDExtension.
+extends SceneTree
+
+const SurroundingsScript = preload("res://presentation/world/world_surroundings.gd")
+const TerrainWorldScript = preload("res://presentation/world/terrain_world.gd")
+const MapContentLoader = preload("res://domain/world/map_content_loader.gd")
+const Ts08HeightSolver = preload("res://domain/world/ts08_height_solver.gd")
+
+var _total := 0
+var _fails := 0
+
+
+func _init() -> void:
+	OS.unset_environment(SurroundingsScript.ENABLE_ENV)
+	_check(not SurroundingsScript.wanted(), "off without the environment variable")
+	if not ClassDB.class_exists("EomTerrainSolver"):
+		GDExtensionManager.load_extension("res://bin/eom_native.gdextension")
+	var world = TerrainWorldScript.new()
+	root.add_child(world)
+	_check(world.build(MapContentLoader.load_reference_world_map(), Ts08HeightSolver.BACKEND_NATIVE), "terrain builds")
+	var camera = world.camera
+	var limits := [camera._max_distance, camera._pan_bounds, camera.far]
+	var before: PackedVector3Array = world.geometry.top_positions.duplicate()
+	var scenery = SurroundingsScript.new()
+	world.add_child(scenery)
+	scenery.attach(world)
+	_check(world.geometry.top_positions == before, "the map's own surface is untouched")
+
+	var arrays: Array = scenery.get_node("Landscape").mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var sides := {}
+	var over := 0
+	for t in range(0, ix.size(), 3):
+		var tri := [v[ix[t]], v[ix[t + 1]], v[ix[t + 2]]]
+		for k in 3:
+			sides[[tri[k], tri[(k + 1) % 3]]] = true
+			sides[[tri[(k + 1) % 3], tri[k]]] = true
+		var middle: Vector3 = (tri[0] + tri[1] + tri[2]) / 3.0
+		var area := absf(Vector2(tri[1].x - tri[0].x, tri[1].z - tri[0].z).cross(Vector2(tri[2].x - tri[0].x, tri[2].z - tri[0].z)))
+		if area > 1e-4 and scenery._on_map(Vector2(middle.x, middle.z)):
+			over += 1
+	var open := 0
+	var outline: Array = SurroundingsScript._outer_edges(world.geometry)
+	for e in outline:
+		if not sides.has([before[e[0]], before[e[1]]]):
+			open += 1
+	_check(outline.size() > 1000 and open == 0, "every piece of the map's outline is joined (%d of %d open)" % [open, outline.size()])
+	_check(over == 0, "no scenery lies over the map")
+
+	_check(camera._max_distance < limits[0], "the camera stays nearer with the scenery")
+	var low := true
+	for yaw in range(0, 360, 5):
+		camera.yaw_deg = yaw
+		camera.pitch_deg = camera.MIN_PITCH_DEG
+		camera.distance = camera._max_distance
+		camera._apply_transform()
+		low = low and camera.position.y > scenery._ground_height(camera.position.x, camera.position.z)
+	_check(low, "the camera is above the ground all the way round")
+	scenery.set_shown(false)
+	_check([camera._max_distance, camera._pan_bounds, camera.far] == limits, "hiding it gives the ordinary camera limits back")
+	_check(not scenery.visible and scenery._body.collision_layer == 0, "hidden scenery stops no clicks")
+	world.free()
+	print("test_world_surroundings: %s (%d checks)" % ["OK" if _fails == 0 else "FAILED", _total])
+	quit(1 if _fails > 0 else 0)
+
+
+func _check(cond: bool, msg: String) -> void:
+	_total += 1
+	if not cond:
+		_fails += 1
+	print("%s: %s" % ["PASS" if cond else "FAIL", msg])

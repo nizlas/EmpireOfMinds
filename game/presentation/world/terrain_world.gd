@@ -67,6 +67,8 @@ var last_pick: Dictionary = {}
 var tile_anchors: Dictionary = {}
 
 var camera: Camera3D = null
+# PROTOTYPE: scenery around the map (world_surroundings.gd), or null.
+var surroundings = null
 
 # N4 input contract: pointer movement beyond this screen distance (small
 # natural click jitter allowed) reclassifies the LMB interaction as a camera
@@ -257,6 +259,8 @@ func _resolve_screen_pick(screen_pos: Vector2) -> Dictionary:
 	var direction := camera.project_ray_normal(screen_pos)
 	var params := PhysicsRayQueryParameters3D.create(origin, origin + direction * camera.far)
 	var hit := get_world_3d().direct_space_state.intersect_ray(params)
+	if surroundings != null and surroundings.is_click_stop(hit.get("collider")):
+		return {}
 	return TerrainPicker.resolve_pick(hit, world_map, geometry, _wall_triangle_map)
 
 
