@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from app.domain.map_content_loader import load_world_map
 from app.storage import file_store
 from test_world_found_city_v3 import _get_legal
 from test_world_map_actions_v3 import _assert_reject, _post, _start_world_match
@@ -72,7 +73,12 @@ def test_bronze_armed_warrior_fights_with_its_own_strength(client: TestClient) -
     mine = next(u for u in snap["units"] if u["owner_id"] == 0 and u["type_id"] == "warrior")
     enemy = next(u for u in snap["units"] if u["owner_id"] == 1 and u["type_id"] == "warrior")
     body = _get_legal(client, match_id, 0, token=tokens[0], selected_unit_id=mine["id"]).json()
-    enemy["position"] = next(a for a in body["actions"] if a["action_type"] == "move_unit")["to"]
+    wm = load_world_map(snap["map"]["map_id"])
+    level = wm.tile_elevation(*mine["position"])
+    enemy["position"] = next(
+        a["to"] for a in body["actions"]
+        if a["action_type"] == "move_unit" and wm.tile_elevation(*a["to"]) == level
+    )
     mine["type_id"] = "bronze_armed_warrior"
     file_store.write_snapshot(match_id, snap)
     after = _ok(client, match_id, {

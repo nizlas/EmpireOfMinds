@@ -36,7 +36,8 @@
 #   positions for MARKER PLACEMENT ONLY — legality stays entirely served;
 #   picking a marked defender tile submits that exact served row.
 #   `capture_unit` rows have the same shape and are kept and picked with them, and
-#   `attack_city` rows too: their tile is the city's.
+#   `attack_city` rows too: their tile is the city's. `attack_strengths` holds the
+#   server's strengths for each target tile, shown while the player points at it.
 # - City combat: `city_combat` in the summary response is the server's strength of
 #   every city, shown on the banners during the own turn. HP comes from the snapshot.
 # - Two units on a tile: a tile pick means the unit already selected there, else
@@ -140,6 +141,7 @@ var _city_economy: Dictionary = {}
 # The server's strength of the selected unit (`unit_combat`), kept the same way and
 # shown only while it belongs to the unit's present HP.
 var _unit_combat: Dictionary = {}
+var _attack_strengths: Dictionary = {}  # target tile -> served row, used with fresh attack rows only
 var _city_combat: Dictionary = {}  # city id -> served row, dropped when the turn changes
 var managing_citizens := false
 var served_city_selection: int = NO_SELECTION
@@ -503,6 +505,9 @@ func accept_selection_legal_actions(serial: int, response: Dictionary) -> bool:
 	_clear_served_move_rows()
 	var combat = response.get("unit_combat", null)
 	_unit_combat = (combat as Dictionary).duplicate(true) if typeof(combat) == TYPE_DICTIONARY else {}
+	_attack_strengths = {}
+	for row in response.get("attack_strengths", []):
+		_attack_strengths[Vector2i(int(row["target"][0]), int(row["target"][1]))] = row
 	if bool(response.get("is_current_player", false)):
 		var actions_variant = response.get("actions", null)
 		var actions: Array = actions_variant if typeof(actions_variant) == TYPE_ARRAY else []
@@ -615,6 +620,28 @@ func attack_row_for_tile(tile: Vector2i) -> Dictionary:
 		if _attack_row_tile(row as Dictionary) == tile:
 			return row
 	return {}
+
+
+# What the selected unit would attack `tile` with, from the server's numbers:
+# {unit_id, city_id, text}, the id that is not the target's being NO_SELECTION. {} when
+# the tile is no target, for a capture, and while the rows are stale.
+func attack_hint(tile: Vector2i) -> Dictionary:
+	var target := attack_row_for_tile(tile)
+	if target.is_empty() or not _attack_strengths.has(tile):
+		return {}
+	var row: Dictionary = _attack_strengths[tile]
+	var parts := str(int(row["base"]))
+	if int(row["height"]) > 0:
+		parts += " + %d height" % int(row["height"])
+	if int(row["wounded"]) > 0:
+		parts += " − %d wounded" % int(row["wounded"])
+	return {
+		"unit_id": int(target.get("defender_id", NO_SELECTION)),
+		"city_id": int(target.get("city_id", NO_SELECTION)),
+		"text": "Attack %d%s; defence against retaliation %d" % [
+			int(row["attack"]), " (%s)" % parts if parts.contains(" ") else "", int(row["defence"]),
+		],
+	}
 
 
 func can_submit_end_turn() -> bool:

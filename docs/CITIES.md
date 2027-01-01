@@ -34,7 +34,7 @@ Ordered by the owner, 2026-12-31. **All values are provisional and not balanced.
 | City healing | +10 at every start of the owner's turn, also under attack |
 | Healing of the owner's units on the tile | +10 at the same time, only if the city was not attacked since the previous such start |
 
-**Attack.** `attack_city` is melee by a Warrior or Bronze-Armed Warrior under the rules of an ordinary attack: a point and an attack left, no cliff, and an escorted unit that can follow. The city loses HP first. It strikes back if it has HP left. It never attacks by itself.
+**Attack.** `attack_city` is melee by a Warrior or Bronze-Armed Warrior under the rules of an ordinary attack: a point and an attack left, no cliff, and an escorted unit that can follow. The city loses HP first. It strikes back if it has HP left. It never attacks by itself. An attacker on a higher tile gets the high ground bonus ([ACTIONS.md](ACTIONS.md)).
 
 **Shield.** Every attack on the tile hits the city. Units there cannot be attacked or captured, and the garrison takes no damage. An enemy city's tile is entered only by capturing it, also when the city stands at 0 HP. A city at 0 HP keeps its owner until such an attack takes it, without a blow in return, and it can heal. With melee only, no city is left at 0; ranged combat would make it possible.
 

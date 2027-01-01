@@ -48,8 +48,12 @@ func _init() -> void:
 	state.select_unit(2)
 	state.accept_selection_legal_actions(state.begin_selection_fetch(), {
 		"revision": 1, "actor_id": 0, "is_current_player": true, "selected_unit_id": 2, "selected_city_id": null, "actions": [HIT],
+		"attack_strengths": [{"target": [1.0, 0.0], "attack": 20.0, "base": 20.0, "height": 5.0, "wounded": 5.0, "defence": 15.0}],
 	})
 	var city_tile := Vector2i(1, 0)
+	var hint: Dictionary = state.attack_hint(city_tile)
+	_check(hint == {"unit_id": -1, "city_id": 7, "text": "Attack 20 (20 + 5 height − 5 wounded); defence against retaliation 15"}, "pointing at the city tells the attack's strengths")
+	_check(state.attack_hint(Vector2i(5, 0)).is_empty(), "a tile that is no target tells nothing")
 	_check(state.attack_target_tiles() == [city_tile], "the enemy city is a marked target")
 	_check(state.classify_pick({"kind": "tile", "tile": city_tile}) == {"kind": "submit_attack", "action": HIT}, "picking it submits the served row")
 
@@ -62,8 +66,13 @@ func _init() -> void:
 		rows[row["id"]] = row
 	_check(rows[7]["hp"] == 120 and rows[7]["defence"] == "Defence 30 (20 + 10 garrison)", "a foreign city shows HP and its garrison's share")
 	_check(rows[8]["hp"] == 150 and rows[8]["defence"] == "Defence 20", "a city saved without HP counts as undamaged")
+	_check(rows[7]["attack"] == "", "no attack line before the player points at a target")
+	labels.set_attack_hint(hint)
+	for row in labels.city_labels():
+		_check(row["attack"] == (hint["text"] if row["id"] == 7 else ""), "only the target's banner carries the line")
 	_check(rows[7]["production"] == "", "a foreign city's production stays hidden")
 	state.apply_snapshot(_snap(2, 1))
+	_check(state.attack_hint(city_tile).is_empty(), "no attack line in the opponent's turn")
 	_check(state.city_defence_texts().is_empty(), "defence is not shown stale in the opponent's turn")
 	labels.free()
 

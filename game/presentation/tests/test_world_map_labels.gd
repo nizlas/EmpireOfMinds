@@ -107,6 +107,13 @@ func _init() -> void:
 	var strong := _by_id(labels.unit_labels())
 	_check(strong[4]["detail"] == "Strength 14 (20 − 6 wounded)" and strong[1]["detail"] == "", "only the selected unit shows its strength")
 	_check(labels._unit_rect(strong[4], {"screen": Vector2.ZERO, "scale": 1.0}).size.y > plain.size.y, "the strength gets its own line")
+	labels.set_state(moved, 0, 1, null, "Strength 20")
+	labels.set_attack_hint({"unit_id": 4, "city_id": -1, "text": "Attack 25 (20 + 5 height); defence against retaliation 20"})
+	var aimed := _by_id(labels.unit_labels())
+	_check(aimed[4]["text"] == "Warrior 35/%d" % hurt[4]["max_hp"] and str(aimed[4]["detail"]).begins_with("Attack 25"), "the target pointed at shows the attack's strengths")
+	_check(aimed[1]["detail"] == "Strength 20", "the attacker's own strength does not include the height")
+	labels.set_attack_hint({})
+	_check(_by_id(labels.unit_labels())[4]["text"] == "", "the line goes when the pointer leaves")
 	labels.set_state(_snap(35, 1), 1, 4)
 	_check(hurt[9]["hp"] == -1, "a unit without HP data gets no invented HP")
 

@@ -2758,3 +2758,11 @@ A city heals 10 at every start of its owner's turn, also under attack, so that s
 Every player with a city has exactly one Palace, moved to the lowest city id when it is lost. A player is in the match while having a city, a settler or a unit that can capture cities. The last one left wins, beside Exoplanet Expedition. No time limit for a player without cities. A button to give up is approved as a separate step.
 
 Rules: CITIES.md, "City combat in the 3D match".
+
+## 2027-01-01 - High ground in melee, and the rules for ranged combat
+
+Decision (project owner): an attacker on a higher tile gets a fixed +5 attack strength, against units and cities. It never counts in the attacker's defence against the blow in return, and the defender never gets it. Cliffs still block melee. Built as a first step, for the 3D match only.
+
+Seven rules for Slinger and Archer are approved but not implemented: cost, shooting only, -10 against cities, a lone Settler as a target, no shots at a city with 0 HP, a symmetric line of sight, and shooting while escorting. All values are provisional.
+
+Rules: ACTIONS.md, "High ground" and "Ranged combat: decided, NOT implemented".

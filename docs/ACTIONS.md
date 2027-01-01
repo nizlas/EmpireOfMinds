@@ -118,10 +118,37 @@ Built with **`AttackUnit.make(actor_id, attacker_id, defender_id)`** in [attack_
 **Wounded units (owner, 2026-12-31; server, `server/app/domain/combat_rules.py`).** For a living unit that can fight:
 
 - `deduction = floor(10 * (max_hp - current_hp) / max_hp)`, so 0-9. It follows the share of max HP lost, not HP points: 50/100 and 75/150 both give 5.
-- `effective strength = max(1, base + bonuses - deduction)`. There are no bonuses yet. A unit without strength of its own, such as a Settler, gets none from the floor.
-- The damage formula is unchanged. The same effective strength counts for attack, defence and retaliation. Both sides' strengths are fixed from their HP **before** the attack and hold for the whole exchange. A defender that dies does not strike back.
+- `effective strength = max(1, base + bonuses - deduction)`. The bonus from high ground is below. A unit without strength of its own, such as a Settler, gets none from the floor.
+- The damage formula is unchanged. The same effective strength counts for attack, defence and retaliation, except for the attack bonus from high ground. Both sides' strengths are fixed from their HP **before** the attack and hold for the whole exchange. A defender that dies does not strike back.
 - The attack event carries the strengths used. `*_damage_taken` is HP actually lost, so a unit with 10 HP loses 10 even when the blow is computed to 43.
 - **Where it applies:** the 3D match and the old 2D mode's server matches share this code. The frozen local 2D game (`game/domain/combat_rules.gd`) keeps its old combat without the deduction.
+
+**High ground (owner, 2027-01-01; server, 3D match only).** `combat_rules.height_bonus`, applied in `world_actions.melee_strengths`. The value is provisional and not balanced.
+
+- An attacker whose tile has a higher `elevation` in the map content than the target's gets **+5** attack strength, against units and cities. The bonus is fixed, not per level. Level ground gives nothing, and attacking uphill has no penalty.
+- It counts only for the blow the attacker deals: `attack = max(1, base + 5 - deduction)`. Against the blow in return the attacker has `max(1, base - deduction)`. Both use the HP before the attack.
+- The defender never gets it, and city defence and garrison bonus are unchanged. If the extra damage kills the defender, there is no blow in return.
+- Melee still needs a smooth edge; a cliff blocks whatever the height.
+- Healthy Warrior against Warrior: 37 damage downhill instead of 30, and 30 in return either way. Against a Bronze-Armed Warrior: 25 instead of 20, and 45 in return. Against an empty city: 37 instead of 30, and 30 in return.
+- Pointing at an attack target shows the server's strengths on its label, for example "Attack 25 (20 + 5 height); defence against retaliation 20". The unit's own strength never includes the height.
+- The old 2D mode, local and on the server, has no height and is unchanged.
+
+**Ranged combat: decided, NOT implemented (owner, 2027-01-01).** For Slinger and Archer in the 3D match. All values are provisional.
+
+| | HP | Moves | Melee defence | Ranged strength | Range | Production |
+|---|---|---|---|---|---|---|
+| Slinger (Stone Tools) | 100 | 2 | 5 | 15 | 1 | 5 |
+| Archer (Timber Working) | 100 | 2 | 15 | 25 | 2; 3 against a lower target | 10 |
+
+1. Cost: Slinger 5, Archer 10.
+2. They only shoot, also at adjacent targets. Melee defence is used when they are attacked in melee, and for the blow in return. They cannot capture cities.
+3. Ranged strength against a city is 10 lower. The floor of 1 is applied once, last: `max(1, ranged + height - 10 - deduction)`.
+4. A lone Settler defends against shots with strength 1. It can be hurt and killed but not captured by them, and does not strike back.
+5. A city at 0 HP cannot be shot at.
+6. Sight is a straight line between the tile centres, one level above the ground at both ends, so it is the same in both directions. A tile between them blocks if it is higher than the line; touching is free. For step `i` of `n`, with end elevations `a` and `b`: blocked if `n * (mid - 1) > (n - i) * a + i * b`. Where the line runs along the edge between two tiles, one free side is enough, and if one is missing the other decides. Units, forest and cliff edges do not block. Extra range never overrides blocked sight.
+7. An escorted shooter may shoot when the civilian has no movement left. The link holds and the civilian's points do not change. Melee still needs the civilian to be able to follow.
+
+Also decided: the height bonus applies to shots, they get no blow in return, and the shooter never moves. A shot needs an attack and 1 point left, and uses up the rest.
 
 **Escort and capture (owner, 2026-12-31; server, `server/app/domain/world_actions.py`, 3D match only).** Which units may share a tile, and how a linked pair moves: [MOVEMENT_RULES.md](MOVEMENT_RULES.md).
 

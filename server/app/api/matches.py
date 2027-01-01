@@ -281,7 +281,7 @@ def _handle_world_attack_city(match_id: str, snap: dict[str, Any], action: dict[
     vr = world_actions.validate_attack_city_target(world_map, snap, action)
     if not vr["ok"]:
         return _reject(str(vr["reason"]))
-    new_snap, result = world_actions.apply_attack_city(snap, action)
+    new_snap, result = world_actions.apply_attack_city(world_map, snap, action)
     city = world_actions.city_by_id(snap, action["city_id"])
     garrison = result["garrison"]
     captured = result["defender_killed"]
@@ -294,6 +294,7 @@ def _handle_world_attack_city(match_id: str, snap: dict[str, Any], action: dict[
         "attacker_position": world_actions.unit_by_id(snap, action["attacker_id"])["position"],
         "city_position": city["position"],
         "attacker_strength": result["attacker_strength"],
+        "attacker_defence": result["attacker_defence"],
         "city_strength": result["defender_strength"],
         "attacker_damage_taken": result["attacker_damage_taken"],
         "city_damage_taken": result["defender_damage_taken"],
@@ -365,7 +366,7 @@ def _handle_world_attack_unit(match_id: str, snap: dict[str, Any], action: dict[
     atk_pos = [int(atk_u["position"][0]), int(atk_u["position"][1])]
     def_pos = [int(def_u["position"][0]), int(def_u["position"][1])]
 
-    combat_result = world_actions.resolve_attack_combat(snap, action)
+    combat_result = world_actions.resolve_attack_combat(world_map, snap, action)
     new_snap = world_actions.apply_attack_unit(snap, action, combat_result)
     new_revision = int(new_snap["revision"])
     log_index = len(file_store.read_events(match_id))
@@ -381,6 +382,7 @@ def _handle_world_attack_unit(match_id: str, snap: dict[str, Any], action: dict[
         "attacker_position": atk_pos,
         "defender_position": def_pos,
         "attacker_strength": int(combat_result["attacker_strength"]),
+        "attacker_defence": int(combat_result["attacker_defence"]),
         "defender_strength": int(combat_result["defender_strength"]),
         "attacker_damage_taken": int(combat_result["attacker_damage_taken"]),
         "defender_damage_taken": int(combat_result["defender_damage_taken"]),
