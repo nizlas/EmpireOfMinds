@@ -1,4 +1,4 @@
-# PROTOTYPE: natural rock for upright faces, used for the map's own cliffs and for
+# Natural rock for upright faces, used for the map's own cliffs and for
 # the near side of the ravine around the map (world_surroundings.gd).
 #
 # Presentation only. Terrain geometry, collision, anchors, edges and clicks stay as

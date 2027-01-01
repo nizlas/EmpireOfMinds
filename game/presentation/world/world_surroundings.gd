@@ -1,25 +1,25 @@
-# PROTOTYPE (owner's visual test, 2027-01-01): scenery around the playable map.
+# The landscape around the playable map in the 3D match.
 #
-# Presentation only. The map ends in the middle of a wide valley: the ground goes
-# on from the map's rendered edge, a few massifs stand at a distance, and hazy
-# ranges close the horizon all the way round. Nothing here is a tile. Everything
-# is fixed in the world and generated from constants plus the finished terrain
-# geometry, so the same map always gets the same scenery.
+# Presentation only. The map lies in a wide valley: the ground goes on outside it, a
+# few massifs stand at a distance, and hazy ranges close the horizon all the way
+# round. Nothing here is a tile. Everything is fixed in the world and generated from
+# constants plus the finished terrain geometry, for a map of any size and shape: the
+# outline is read from the tiles, holes and separate parts included, and the
+# distances grow with the map. The same map always gets the same landscape.
 #
 # Right outside the edge the ground breaks off into a ravine with an unbroken steep
 # side, so that the end of the playable land can be seen. The near side is a rock wall
-# built like the map's cliffs (world_rock_walls.gd). Depth, width and far bank vary; in places the far bank rises into a rock wall. The far side runs
-# into the valley floor.
+# built like the map's cliffs (world_rock_walls.gd). Depth, width and far bank vary;
+# in places the far bank rises into a rock wall. The far side runs into the valley.
 #
-# One mesh: an irregular part that shares the edge's exact points, heights and
-# normals, then rings that grow coarser outwards. It uses the map's own ground
-# material; a second pass lays haze over it by distance from the map, so there is
-# no step at the edge. It casts no shadows.
+# One mesh: an irregular part around the map, then rings that grow coarser outwards.
+# It uses the map's own ground material; a second pass lays haze over the rings by
+# distance from the map. It casts no shadows.
 #
 # The collision body exists only so that a click on scenery in front of the map is
 # a click on nothing (terrain_world.gd); it never names a tile.
 #
-# TOGGLE_KEY shows and hides it together with its camera limits and sky colour.
+# It also sets the camera's limits, so that the landscape holds from every view.
 extends Node3D
 
 const HexWorldProjection = preload("res://domain/world/hex_world_projection.gd")
@@ -27,12 +27,15 @@ const TerrainSurfaceMaterial = preload("res://presentation/terrain_surface_mater
 const RockWalls = preload("res://presentation/world/world_rock_walls.gd")
 const TerrainLighting = preload("res://presentation/world/terrain_lighting.gd")
 
-const ENABLE_ENV := "EOM_SURROUNDINGS_PROTOTYPE"
-const TOGGLE_KEY := KEY_B
 const COLLISION_LAYER := 1 << 19
 
 const RINGS_START_MARGIN := 4.0  # beyond the map's farthest corner
 const RING_POINTS := 320
+# The landscape's distances below are laid out for a map whose first ring has this
+# radius (19 tiles by 14). Larger and smaller maps scale them (_scale), so that the
+# mountains keep their distance from the map and from the camera.
+const LAYOUT_RING := 19.1265
+const LEAST_SCALE := 0.6
 const OUTER_RADIUS := 420.0
 const COLLISION_MARGIN := 14.0
 # Edge heights blend into the valley floor over this distance from the map.
@@ -90,11 +93,12 @@ render_mode unshaded, cull_disabled, shadows_disabled, blend_mix, depth_draw_nev
 uniform vec3 haze : source_color;
 uniform vec2 centre;
 uniform float start;
+uniform float scale;
 varying vec3 at;
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
-	float away = max(distance(at.xz, centre) - start, 0.0);
-	float low = mix(1.25, 0.8, smoothstep(0.0, 22.0, at.y));
+	float away = max(distance(at.xz, centre) - start, 0.0) / scale;
+	float low = mix(1.25, 0.8, smoothstep(0.0, 22.0, at.y / scale));
 	ALBEDO = haze;
 	ALPHA = max(1.0 - exp(-away * low / 105.0), smoothstep(250.0, 380.0, away));
 }
@@ -107,11 +111,12 @@ var _world = null
 var _centre := Vector2.ZERO
 var _floor_y := 0.0
 var _ring_start := 0.0
+var _scale := 1.0
 var _edge := PackedVector3Array()  # the map's outer edge points
 var cliffs := {}  # what world_rock_walls.gd made of the map's own cliffs
 var _walls := RockWalls.new()
 var _edge_cells := {}  # the same points by unit square
-var _edge_coarse := PackedVector3Array()
+var _coarse_cells := {}  # fewer of them, by square of EDGE_BLEND, with the squares around
 var _map_ground: Array = []  # tile anchors
 var _hills := FastNoiseLite.new()
 var _ridges := FastNoiseLite.new()
@@ -120,10 +125,6 @@ var _shape := FastNoiseLite.new()  # how the ravine varies along the edge
 var _body: StaticBody3D = null
 var _near_heights := PackedFloat32Array()  # 1-unit grid around the map, for the camera
 var _near_half := 0
-
-
-static func wanted() -> bool:
-	return OS.get_environment(ENABLE_ENV) == "1"
 
 
 func attach(world) -> void:
@@ -160,26 +161,14 @@ func attach(world) -> void:
 	_build()
 	_build_near_heights()
 	build_msec = Time.get_ticks_msec() - t0
-	print("world_surroundings: %d triangles, %d ms" % [triangle_count, build_msec])
-	set_shown(true)
-
-
-func set_shown(shown: bool) -> void:
-	visible = shown
-	_body.collision_layer = COLLISION_LAYER if shown else 0
-	_world.camera.set_landscape_limits({
+	world.camera.set_landscape_limits({
 		"max_zoom_factor": MAX_ZOOM_FACTOR, "pan_margin_factor": PAN_MARGIN_FACTOR,
-		"far": CAMERA_FAR, "lowest_height": lowest_camera_height,
-	} if shown else {})
-	var sky: ProceduralSkyMaterial = _world.get_node("%s/%s" % [TerrainLighting.RIG_NAME, TerrainLighting.ENVIRONMENT_NAME]).environment.sky.sky_material
-	sky.ground_bottom_color = TerrainLighting.HORIZON_COLOR if shown else TerrainLighting.GROUND_BOTTOM_COLOR
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	var key := event as InputEventKey
-	if key != null and key.pressed and not key.echo and key.keycode == TOGGLE_KEY and key.get_modifiers_mask() == 0:
-		set_shown(not visible)
-		get_viewport().set_input_as_handled()
+		"far": CAMERA_FAR * _scale, "lowest_height": lowest_camera_height,
+	})
+	# Below the horizon the sky goes on in the horizon's colour, behind the last ridge.
+	var sky: ProceduralSkyMaterial = world.get_node("%s/%s" % [TerrainLighting.RIG_NAME, TerrainLighting.ENVIRONMENT_NAME]).environment.sky.sky_material
+	sky.ground_bottom_color = TerrainLighting.HORIZON_COLOR
+	print("world_surroundings: %d triangles, %d ms" % [triangle_count, build_msec])
 
 
 # --- heights ------------------------------------------------------------------
@@ -256,8 +245,11 @@ func _height(at: Vector2) -> float:
 	var open := _open_height(at)
 	if at.distance_to(_centre) > _ring_start + EDGE_BLEND:
 		return open
+	var around: PackedVector3Array = _coarse_cells.get(Vector2i((at / EDGE_BLEND).floor()), PackedVector3Array())
+	if around.is_empty():
+		return open  # no edge within EDGE_BLEND
 	var close := _edge_distance(at, 1.5) < 1.5
-	var blend := _blend_of(_edge_near(at, 2) if close else _edge_coarse, at)
+	var blend := _blend_of(_edge_near(at, 2) if close else around, at)
 	var away: float = blend[1]
 	if away >= EDGE_BLEND:
 		return open
@@ -292,14 +284,14 @@ func _floor_height(at: Vector2, edge: float) -> float:
 # Valley floor, massifs and far ranges, without regard to the map.
 func _open_height(at: Vector2) -> float:
 	var from := at - _centre
-	var r := from.length()
+	var r := from.length() / _scale
 	var height := _floor_y + _hills.get_noise_2d(at.x, at.y) * (1.1 + 0.02 * r)
 	var crag := 0.5 + 0.5 * _crags.get_noise_2d(at.x, at.y)
 	var where := smoothstep(0.05, 0.45, _hills.get_noise_2d(at.x * 0.6 + 300.0, at.y * 0.6))
-	height += KNOLL_HEIGHT * where * smoothstep(0.35, 0.95, crag) * smoothstep(_ring_start - 4.0, _ring_start + 34.0, r)
+	height += KNOLL_HEIGHT * where * smoothstep(0.35, 0.95, crag) * smoothstep(_ring_start / _scale - 4.0, _ring_start / _scale + 34.0, r)
 	if r < 36.0:
 		return height
-	var ridge := 0.5 + 0.5 * _ridges.get_noise_2d(at.x, at.y)
+	var ridge := 0.5 + 0.5 * _ridges.get_noise_2d(at.x / _scale, at.y / _scale)
 	var angle := rad_to_deg(from.angle())
 	var rock := 0.0
 	for m in MASSIFS:
@@ -310,7 +302,7 @@ func _open_height(at: Vector2) -> float:
 	var out := (r - FAR_RANGE_RADIUS) / FAR_RANGE_DEPTH
 	var lift := 0.62 + 0.55 * _hills.get_noise_2d(cos(from.angle()) * 60.0, sin(from.angle()) * 60.0)
 	rock = maxf(rock, FAR_RANGE_HEIGHT * lift * exp(-out * out))
-	return height + rock * (0.2 + 0.85 * ridge + 0.16 * crag)
+	return height + _scale * rock * (0.2 + 0.85 * ridge + 0.16 * crag)
 
 
 # --- mesh ---------------------------------------------------------------------
@@ -340,7 +332,13 @@ func _build() -> void:
 			_edge_cells[cell] = PackedVector3Array()
 		_edge_cells[cell].append(v)
 	for i in range(0, _edge.size(), 6):
-		_edge_coarse.append(_edge[i])
+		var cell := Vector2i((Vector2(_edge[i].x, _edge[i].z) / EDGE_BLEND).floor())
+		for y in range(-2, 3):
+			for x in range(-2, 3):
+				var near_cell := cell + Vector2i(x, y)
+				if not _coarse_cells.has(near_cell):
+					_coarse_cells[near_cell] = PackedVector3Array()
+				_coarse_cells[near_cell].append(_edge[i])
 	var box := Rect2(points[0], Vector2.ZERO)
 	_floor_y = INF
 	for v in _edge:
@@ -349,6 +347,7 @@ func _build() -> void:
 	_centre = box.get_center()
 	for p in points:
 		_ring_start = maxf(_ring_start, p.distance_to(_centre) + RINGS_START_MARGIN)
+	_scale = maxf(LEAST_SCALE, snappedf(_ring_start / LAYOUT_RING, 0.01))
 
 	for i in vertices.size():
 		vertices[i].y = _height(points[i])
@@ -375,7 +374,7 @@ func _build() -> void:
 	var near_count := indices.size()
 	var previous := first_ring
 	var radius := _ring_start
-	while radius < OUTER_RADIUS:
+	while radius < OUTER_RADIUS * _scale:
 		radius *= 1.0 + TAU / RING_POINTS
 		var start := vertices.size()
 		for i in RING_POINTS:
@@ -522,14 +521,15 @@ func _scatter(points: PackedVector2Array) -> void:
 				if at.distance_to(_centre) > _ring_start - 0.6 * step or not (reached.is_empty() or reached.has(Vector2i(at.floor()))):
 					continue
 				var away := _edge_distance(at, band[2])
-				if away >= float(band[1]) and away < float(band[2]) and not _on_map(at):
+				if away >= float(band[1]) and (away < float(band[2]) or band[2] == INF) and not _on_map(at):
 					points.append(at)
 
 
-# Distance to the nearest edge point, or `limit` if none is nearer.
+# Distance to the nearest edge point, or `limit` if none is nearer. Beyond the
+# squares around the edge the exact distance does not matter.
 func _edge_distance(at: Vector2, limit: float) -> float:
 	var nearest := limit * limit
-	for p in _edge_coarse if limit > 6.0 else _edge_near(at, ceili(limit)):
+	for p in _coarse_cells.get(Vector2i((at / EDGE_BLEND).floor()), PackedVector3Array()) if limit > 6.0 else _edge_near(at, ceili(limit)):
 		nearest = minf(nearest, (p.x - at.x) * (p.x - at.x) + (p.z - at.y) * (p.z - at.y))
 	return sqrt(nearest)
 
@@ -672,7 +672,8 @@ func _add_mesh(vertices: PackedVector3Array, indices: PackedInt32Array, near_cou
 	haze.shader.code = HAZE_CODE
 	haze.set_shader_parameter("haze", TerrainLighting.HORIZON_COLOR)
 	haze.set_shader_parameter("centre", _centre)
-	haze.set_shader_parameter("start", _ring_start + HAZE_START)
+	haze.set_shader_parameter("start", _ring_start + HAZE_START * _scale)
+	haze.set_shader_parameter("scale", _scale)
 	material.next_pass = haze
 	mesh.surface_set_material(1, material)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, near_wall.arrays())
@@ -696,6 +697,7 @@ func _add_body(vertices: PackedVector3Array, indices: PackedInt32Array, wall: Pa
 	var node := CollisionShape3D.new()
 	node.shape = shape
 	_body = StaticBody3D.new()
+	_body.collision_layer = COLLISION_LAYER
 	_body.name = "ClickStop"
 	_body.add_child(node)
 	add_child(_body)

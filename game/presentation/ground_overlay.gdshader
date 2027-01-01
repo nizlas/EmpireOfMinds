@@ -10,7 +10,7 @@ const float DEPTH_PULL = 0.0015;
 const vec3 RIM_COLOR = vec3(0.015, 0.012, 0.025);
 
 // 0 = hex grid, 1 = realm border (COLOR = owner), 2 = selected city,
-// 3 = the map's outer edge (PROTOTYPE).
+// 3 = the map's outer edge.
 uniform int kind = 0;
 
 void vertex() {

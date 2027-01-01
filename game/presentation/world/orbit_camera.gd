@@ -51,7 +51,7 @@ var _pan_bounds := AABB()
 # returning the farthest allowed distance for the current view; it only stops
 # zooming OUT and never moves the camera by itself.
 var _zoom_out_limit := Callable()
-# PROTOTYPE (world_surroundings.gd): {} or max_zoom_factor, pan_margin_factor, far,
+# Limits from the landscape (world_surroundings.gd): {} or max_zoom_factor, pan_margin_factor, far,
 # lowest_height (Callable camera position, target -> lowest allowed height).
 var _landscape := {}
 var _aabb := AABB()

@@ -5,6 +5,10 @@
 # owned side and on the terrain's own surface, never bridges a cliff; the grid
 # toggles by button and G without touching the map, the turn or the borders.
 #
+# The ground is drawn a little shifted near cliffs and the map's edge
+# (world_rock_walls.gd). Every overlay point must be a point of the ground that is
+# shown; it is then checked at that point's own place on the exact hex map.
+#
 # Requires the built GDExtension (from repo root): .\scripts\build-native.ps1
 extends SceneTree
 
@@ -20,6 +24,7 @@ const ENEMY := [[2, 14], [3, 14], [3, 13], [2, 13]]
 
 var _total := 0
 var _fails := 0
+var _home := {}  # point of the shown ground -> its place on the hex map
 
 
 # The production scene without its network boot.
@@ -54,6 +59,10 @@ func _run() -> void:
 	var scene := Match.new()
 	root.add_child(scene)
 	_check(scene.bootstrap_from_snapshot(_snapshot([])), "the match scene builds")
+	var shown: PackedVector3Array = scene.world.get_node("TopSurface").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for i in shown.size():
+		_home[shown[i]] = scene.world.geometry.top_positions[i]
+	_check(_home.size() == shown.size(), "every point of the shown ground has one place on the map")
 	var overlay = scene.ground_overlay
 	var border: MeshInstance3D = overlay.get_node("RealmBorders")
 	var area: MeshInstance3D = overlay.get_node("SelectedCityArea")
@@ -90,7 +99,7 @@ func _test_outline() -> void:
 # drawn line reaches exactly the outline.
 func _test_border(world, mesh: ArrayMesh) -> void:
 	var arrays := mesh.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var vertices := _homes(mesh)
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var terrain := {}
 	for t in range(0, world.geometry.top_triangles.size(), 3):
@@ -159,7 +168,7 @@ func _test_grid(scene, overlay, border: MeshInstance3D) -> void:
 # At the middle of a cliff edge the grid lies on both sides at their own height,
 # and no grid triangle is steeper than the terrain by spanning the gap.
 func _test_cliff(world, mesh: ArrayMesh) -> void:
-	var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var vertices := _homes(mesh)
 	var terrain := {}
 	for p in world.geometry.top_positions:
 		terrain[p] = true
@@ -199,13 +208,22 @@ func _tiles(raw: Array) -> Array:
 
 
 func _hexes(mesh: ArrayMesh) -> Array:
-	var vertices: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var vertices := _homes(mesh)
 	var seen := {}
 	for t in range(0, vertices.size(), 3):
 		var c := (vertices[t] + vertices[t + 1] + vertices[t + 2]) / 3.0
 		seen[HexWorldProjectionScript.world_xz_to_axial(c.x, c.z)] = true
 	var out := seen.keys()
 	out.sort()
+	return out
+
+
+# The overlay's points at their places on the hex map; a point that is not on the
+# shown ground goes far away and fails the checks.
+func _homes(mesh: ArrayMesh) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for v in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		out.append(_home.get(v, Vector3(1e6, 1e6, 1e6)))
 	return out
 
 

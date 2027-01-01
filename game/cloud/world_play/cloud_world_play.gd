@@ -321,10 +321,9 @@ func bootstrap_from_snapshot(snap: Dictionary) -> bool:
 		world = null
 		_fail("terrain world build failed for map %s" % world_map.identity.map_id)
 		return false
-	if WorldSurroundingsScript.wanted():
-		world.surroundings = WorldSurroundingsScript.new()
-		world.add_child(world.surroundings)
-		world.surroundings.attach(world)
+	world.surroundings = WorldSurroundingsScript.new()
+	world.add_child(world.surroundings)
+	world.surroundings.attach(world)
 	anchor_ui = WorldAnchorUiScript.new()
 	anchor_ui.name = "WorldAnchorUi"
 	add_child(anchor_ui)
@@ -1093,9 +1092,7 @@ func _refresh_interaction_ui() -> void:
 		)
 	if ground_overlay != null:
 		ground_overlay.set_state(snapshot, interaction.selected_city_id)
-		ground_overlay.set_map_edge_shown(
-			world != null and world.get("surroundings") != null and interaction.selected_unit_id >= 0
-		)
+		ground_overlay.set_map_edge_shown(interaction.selected_unit_id >= 0)
 	if city_tiles_view != null:
 		var managing: bool = interaction.managing_citizens
 		city_tiles_view.set_tiles(interaction.city_economy().get("tiles", []) if managing else [])

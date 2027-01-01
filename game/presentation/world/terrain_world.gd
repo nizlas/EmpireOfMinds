@@ -67,7 +67,7 @@ var last_pick: Dictionary = {}
 var tile_anchors: Dictionary = {}
 
 var camera: Camera3D = null
-# PROTOTYPE: scenery around the map (world_surroundings.gd), or null.
+# The landscape around the map (world_surroundings.gd), or null without one.
 var surroundings = null
 # Length of the pick ray: the camera's ordinary reach. A far longer ray, as the
 # scenery's view distance would give, is too coarse and misses between triangles.

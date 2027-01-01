@@ -15,8 +15,8 @@
 # - Selected city: a pale tint over that city's own tiles, no line.
 # - Grid: each hex draws its half of the line along its six edges, so a shared
 #   edge is one line. Built on first use, then only shown and hidden.
-# - Map edge (PROTOTYPE, with world_surroundings.gd): a thin pale line along the
-#   outline of all tiles, on the playable side.
+# - Map edge: a thin pale line along the
+#   outline of all tiles, on the playable side, while an own unit is selected.
 #
 # No collision, no input: clicks go to the terrain as before. The terrain is
 # read, never changed or rebuilt.
@@ -75,7 +75,7 @@ func attach(world) -> void:
 		push_error("world_ground_overlay: unexpected terrain triangle layout")
 		return
 	_geometry = world.geometry
-	# PROTOTYPE: natural edges shift the drawn ground a little; lines follow it.
+	# Natural edges shift the drawn ground a little; lines follow it.
 	var scenery = world.get("surroundings")
 	_drawn = scenery.cliffs["drawn"] if scenery != null else world.geometry.top_positions
 	_hex_index.clear()

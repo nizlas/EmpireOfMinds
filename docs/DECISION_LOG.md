@@ -2766,3 +2766,11 @@ Decision (project owner): an attacker on a higher tile gets a fixed +5 attack st
 Seven rules for Slinger and Archer are approved but not implemented: cost, shooting only, -10 against cities, a lone Settler as a target, no shots at a city with 0 HP, a symmetric line of sight, and shooting while escorting. All values are provisional.
 
 Rules: ACTIONS.md, "High ground" and "Ranged combat: decided, NOT implemented".
+
+## 2027-01-01 - Landscape around the 3D map
+
+Decision (project owner): the 3D match shows the map as a region in a mountain valley, not as a floating board. A ravine outside the tiles marks the end of the playable land. Drawn edges and cliffs may leave the hex line by at most 8 % of the hex width; rules, collision and tile data stay exact hexes.
+
+It is on by default and generated from the map alone, so every map gets one without work by hand. To make that hold, the terrain builder no longer fails on a cliff through x = 0, where the sign of zero made one place into two.
+
+Rules: MAP_MODEL.md, "Landscape around the map in the 3D match".

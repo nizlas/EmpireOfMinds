@@ -89,6 +89,14 @@ Owner decision, 2026-12-30. Forest versus open ground is the first difference be
 - **Matches created before this cannot be opened**: a match is bound to the hash of its map file, and there is deliberately no compatibility path. Their files are left alone.
 - Clearing or planting forest is later. It would be match state on top of the map, never a change to the map file.
 
+**Landscape around the map in the 3D match (owner, 2027-01-01).** The map lies in a mountain valley: a ravine right outside the tiles shows where the playable land ends, and ground, massifs and hazy ranges go on beyond it. Presentation only: nothing there is a tile, takes a click or reaches the server. Code: `game/presentation/world/world_surroundings.gd`, and `world_rock_walls.gd` for the rock.
+
+- **Any map.** The outline, holes and separate parts are read from the tiles, and distances, mountains, haze and camera limits grow with the map's size. Nothing is placed by hand, and there is no data to keep per map. Tried on one tile, rings with holes, an L, two islands, a 41 by 5 strip and 919 tiles.
+- **Edges.** The drawn map edge and the map's own cliffs leave the hex line by at most 8 % of the hex width (0.139 of 1.732), with rounded corners, a rim that bends into the rock and a foot that meets the ground the same way. Less in narrow passages and at cliff ends. Borders, grid and map edge follow the drawn ground.
+- **Unchanged.** Terrain geometry, collision, tile centres, edges and rules. So within that distance of an edge a click can name the tile beside the one it seems to hit.
+- **Camera.** Zoom out to 1.8 times the map's extent, pan to the map's edge, and never in the ground or behind a hill.
+- **Cost.** Building it takes about 5 s when a match is opened on today's map, and about 16 s on 919 tiles, where the terrain itself takes 20 s. Saving the result is a possible later step.
+
 **Forest in the 3D match.** `game/presentation/world/world_forest_view.gd` shows logical forest with one repeated spruce model ([origin and import](../game/assets/prototype/3d/nature/spruce/README.md)). The trees **show** the forest and never decide it. They stand on the terrain's own surface, keep clear of the tile centre and the hex edge, and have no collision. A tile with a city shows none; its logical data is unchanged.
 
 Trees are drawn as one MultiMesh per forest tile, all sharing one mesh and material. This was chosen (owner, 2026-12-31) for finer local control and a clear structure. It is **not** proven faster on larger maps; on today's map it measured the same as larger groups. The grouping is presentation only (`_group_of` in the view), so it can change without touching the map or the rules.

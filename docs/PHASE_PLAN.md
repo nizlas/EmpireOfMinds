@@ -2907,6 +2907,8 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2027-01-01: high ground in melee (step A).** An attacker on a higher tile gets a fixed +5 attack strength, and pointing at a target shows the strengths. Rules: [ACTIONS.md](ACTIONS.md), "High ground". Values are provisional. **Manual gate: PENDING (owner).** Step B, Slinger and Archer with ranged combat and sight, has its rules decided in the same document but is not ordered and not implemented.
 
+**Ordered 2027-01-01: landscape around the 3D map.** The map lies in a mountain valley behind a ravine, with natural edges and cliffs, on by default and built for any map. Details: [MAP_MODEL.md](MAP_MODEL.md), "Landscape around the map in the 3D match". No new assets, no rule changes. The look was approved by the owner, 2027-01-01 (revision `871da646cf12cd66a68f198d91375d35cd6f20ce`). **Manual gate for the standard version: PENDING (owner).** Later: shorter loading, and trees kept clear of the drawn edges.
+
 ### 3. Visual contract per unit type
 
 **Scope:** Worker, Slinger (Stone Tools), Tracker Scout (Animal Tracking), Mounted Scout (Pastoral Herding), Reed Boat (Fishing Methods), Archer, War Canoe (Timber Working), Bronze-Armed Warrior (Bronze Alloying), Cart Support Unit (Wheelwrighting) and Siege Precursor (Simple Levers), next to the baseline Warrior and Settler.

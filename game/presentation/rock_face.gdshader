@@ -1,4 +1,4 @@
-// PROTOTYPE rock for steep faces (presentation/world/world_rock_walls.gd).
+// Rock for steep faces (presentation/world/world_rock_walls.gd).
 //
 // The map's stone textures with the cliff material's strengths and scale, but laid
 // on from three world directions and blended by the smooth surface direction

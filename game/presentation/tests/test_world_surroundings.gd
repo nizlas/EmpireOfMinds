@@ -1,27 +1,54 @@
 # Headless test: godot --headless --path game -s res://presentation/tests/test_world_surroundings.gd
 #
-# PROTOTYPE scenery around the map (world_surroundings.gd): off unless asked for,
-# tight against the map's rendered edge, never over the map, and switched off
-# together with its camera limits. Requires the built GDExtension.
+# The landscape around the map (world_surroundings.gd, world_rock_walls.gd), on the
+# match map and on maps of other sizes and shapes: tight against the drawn edge, never
+# over the map, no way out on the level, edges within their limit, tile centres and
+# collision untouched, and a camera that stays above the ground. Requires the built
+# GDExtension.
 extends SceneTree
 
 const SurroundingsScript = preload("res://presentation/world/world_surroundings.gd")
+const WorldMapScript = preload("res://domain/world/world_map.gd")
 const TerrainWorldScript = preload("res://presentation/world/terrain_world.gd")
 const MapContentLoader = preload("res://domain/world/map_content_loader.gd")
 const Ts08HeightSolver = preload("res://domain/world/ts08_height_solver.gd")
 
 var _total := 0
 var _fails := 0
+var _map_name := ""
 
 
 func _init() -> void:
-	OS.unset_environment(SurroundingsScript.ENABLE_ENV)
-	_check(not SurroundingsScript.wanted(), "off without the environment variable")
 	if not ClassDB.class_exists("EomTerrainSolver"):
 		GDExtensionManager.load_extension("res://bin/eom_native.gdextension")
+	_check_map("match map", MapContentLoader.load_reference_world_map())
+	_check_map("one tile", _map(func(q, r): return q == 0 and r == 0))
+	# Holes in the middle and two cliffs across x = 0, where the sign of zero matters.
+	_check_map("ring", _map(func(q, r): return _steps(q, r) in [1, 2, 3] and Vector2i(q, r) != Vector2i(2, 0)))
+	_check_map("two islands", _map(func(q, r): return _steps(q - 3, r) <= 1 or _steps(q + 3, r) <= 1))
+	print("test_world_surroundings: %s (%d checks)" % ["OK" if _fails == 0 else "FAILED", _total])
+	quit(1 if _fails > 0 else 0)
+
+
+static func _steps(q: int, r: int) -> int:
+	return (absi(q) + absi(r) + absi(q + r)) / 2
+
+
+# A map of the tiles `has` accepts, with a high part that gives smooth and cliff edges.
+static func _map(has: Callable):
+	var tiles := {}
+	for q in range(-5, 6):
+		for r in range(-5, 6):
+			if has.call(q, r):
+				tiles[Vector2i(q, r)] = WorldMapScript.WorldTile.new(q, r, 4 if r > 0 else 1)
+	return WorldMapScript.new(null, 0.4, 1, 1, tiles, MapContentLoader._derive_edges(tiles, 1))
+
+
+func _check_map(map_name: String, world_map) -> void:
+	_map_name = map_name
 	var world = TerrainWorldScript.new()
 	root.add_child(world)
-	_check(world.build(MapContentLoader.load_reference_world_map(), Ts08HeightSolver.BACKEND_NATIVE), "terrain builds")
+	_check(world.build(world_map, Ts08HeightSolver.BACKEND_NATIVE), "terrain builds")
 	var camera = world.camera
 	var limits := [camera._max_distance, camera._pan_bounds, camera.far]
 	var before: PackedVector3Array = world.geometry.top_positions.duplicate()
@@ -55,7 +82,7 @@ func _init() -> void:
 	for e in outline:
 		if not sides.has([scenery.cliffs["drawn"][e[0]], scenery.cliffs["drawn"][e[1]]]):
 			open += 1
-	_check(outline.size() > 1000 and open == 0, "every piece of the map's outline is joined (%d of %d open)" % [open, outline.size()])
+	_check(not outline.is_empty() and open == 0, "every piece of the map's outline is joined (%d of %d open)" % [open, outline.size()])
 	_check(over == 0, "no scenery lies over the map")
 
 	# Straight out from the edge the ground falls steeply at once, all the way round.
@@ -102,7 +129,11 @@ func _init() -> void:
 	_check(turned == 0, "no ground triangle turns over (%d)" % turned)
 	# Inside the walls every side has two triangles; the free ones are the rim, the
 	# foot and the upright lines where cliffs meet or end.
-	var rock: PackedVector3Array = world.get_node("RockCliffs").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var rock := PackedVector3Array()
+	var cliff_mesh: ArrayMesh = world.get_node("RockCliffs").mesh
+	_check((cliff_mesh.get_surface_count() > 0) == (world_map.cliff_edge_count() > 0), "%d cliff edges are drawn as rock" % world_map.cliff_edge_count())
+	if cliff_mesh.get_surface_count() > 0:
+		rock = cliff_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var overhang := 0
 	for t in range(0, rock.size(), 3):
 		# Front faces run clockwise, so this points out of the rock.
@@ -134,16 +165,11 @@ func _init() -> void:
 		camera._apply_transform()
 		low = low and camera.position.y > scenery._ground_height(camera.position.x, camera.position.z)
 	_check(low, "the camera is above the ground all the way round")
-	scenery.set_shown(false)
-	_check([camera._max_distance, camera._pan_bounds, camera.far] == limits, "hiding it gives the ordinary camera limits back")
-	_check(not scenery.visible and scenery._body.collision_layer == 0, "hidden scenery stops no clicks")
 	world.free()
-	print("test_world_surroundings: %s (%d checks)" % ["OK" if _fails == 0 else "FAILED", _total])
-	quit(1 if _fails > 0 else 0)
 
 
 func _check(cond: bool, msg: String) -> void:
 	_total += 1
 	if not cond:
 		_fails += 1
-	print("%s: %s" % ["PASS" if cond else "FAIL", msg])
+	print("%s: %s: %s" % ["PASS" if cond else "FAIL", _map_name, msg])
