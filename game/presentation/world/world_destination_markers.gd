@@ -1,8 +1,7 @@
-# N7d/N7g.3 projected selection/attack markers (presentation-only, reusable).
+# N7g.3 projected attack markers (presentation-only, reusable).
 #
-# Shows the selected own unit's tile and one attack marker per served
-# `attack_unit` row (a red square) at the projected N4 tile anchors. Follows the N4 projected
-# UI pattern (world_anchor_ui.gd): attach to a built TerrainWorld, read its
+# Shows one attack marker per served `attack_unit` row (a red square) at the
+# projected N4 tile anchors. Follows the N4 projected UI pattern (world_anchor_ui.gd): attach to a built TerrainWorld, read its
 # `camera` and `tile_anchors` (derived presentation data — never gameplay
 # authority), and re-project EVERY FRAME so markers track camera orbit,
 # pitch, pan, zoom, and viewport resizing.
@@ -20,19 +19,14 @@ extends CanvasLayer
 
 const WorldAnchorUiScript = preload("res://presentation/world/world_anchor_ui.gd")
 
-const SELECTED_MARKER_SIZE := Vector2(20.0, 20.0)
-const SELECTED_COLOR := Color(0.30, 0.85, 1.0, 0.95)
-# N7g.3 attack markers: distinct color AND shape (red unrotated square).
 const ATTACK_MARKER_SIZE := Vector2(16.0, 16.0)
 const ATTACK_COLOR := Color(0.98, 0.25, 0.20, 0.95)
 
 # Current marker inputs (read-only mirrors for tests/diagnostics).
-var selected_tile = null  # Variant: null or Vector2i
 var attack_tiles: Array = []  # Array of Vector2i (served attack rows)
 
 var _world = null
 var _overlay: Control = null
-var _selected_marker: Control = null
 var _attack_markers: Array = []  # Array of Control, 1:1 with attack_tiles
 
 
@@ -43,8 +37,6 @@ func _init() -> void:
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_overlay)
-	_selected_marker = _make_diamond("SelectedUnitMarker", SELECTED_MARKER_SIZE, SELECTED_COLOR)
-	_overlay.add_child(_selected_marker)
 
 
 # Attaches to a built TerrainWorld (needs `camera` and `tile_anchors`).
@@ -54,10 +46,8 @@ func attach(world) -> void:
 	refresh()
 
 
-# Replaces the markers: `p_selected_tile` (Variant: null or Vector2i) and
-# `p_attack_tiles` (Vector2i, taken 1:1 from the served attack rows).
-func set_markers(p_selected_tile, p_attack_tiles: Array = []) -> void:
-	selected_tile = p_selected_tile
+# Replaces the markers: `p_attack_tiles` (Vector2i, taken 1:1 from the served rows).
+func set_markers(p_attack_tiles: Array) -> void:
 	attack_tiles = p_attack_tiles.duplicate()
 	for marker in _attack_markers:
 		(marker as Node).queue_free()
@@ -73,7 +63,7 @@ func set_markers(p_selected_tile, p_attack_tiles: Array = []) -> void:
 
 
 func clear() -> void:
-	set_markers(null, [])
+	set_markers([])
 
 
 func attack_count() -> int:
@@ -84,16 +74,11 @@ func attack_marker_for_tile(tile: Vector2i) -> Control:
 	return _overlay.get_node_or_null("Attack_%d_%d" % [tile.x, tile.y]) as Control
 
 
-func selected_marker() -> Control:
-	return _selected_marker
-
-
 # Re-projects every marker into the current camera/viewport state. Called
 # every frame (and directly by set_markers and tests).
 func refresh() -> void:
 	var camera: Camera3D = _world.camera if _world != null else null
 	var anchors: Dictionary = _world.tile_anchors if _world != null else {}
-	_place_marker(_selected_marker, selected_tile, camera, anchors)
 	for i in _attack_markers.size():
 		_place_marker(_attack_markers[i], attack_tiles[i], camera, anchors)
 
@@ -116,25 +101,6 @@ func _place_marker(marker: Control, tile_variant, camera: Camera3D, anchors: Dic
 	marker.visible = true
 
 
-func _make_diamond(marker_name: String, marker_size: Vector2, color: Color) -> Control:
-	var marker_root := Control.new()
-	marker_root.name = marker_name
-	marker_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	marker_root.visible = false
-	var diamond := ColorRect.new()
-	diamond.name = "Diamond"
-	diamond.color = color
-	diamond.size = marker_size
-	diamond.position = -marker_size / 2.0
-	diamond.pivot_offset = marker_size / 2.0
-	diamond.rotation = PI / 4.0
-	diamond.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	marker_root.add_child(diamond)
-	return marker_root
-
-
-# Attack-marker shape: an UNROTATED square, so attack targets differ from
-# the selected tile in both shape and color.
 func _make_square(marker_name: String, marker_size: Vector2, color: Color) -> Control:
 	var marker_root := Control.new()
 	marker_root.name = marker_name

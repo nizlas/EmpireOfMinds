@@ -109,6 +109,7 @@ func _run() -> void:
 
 	_test_cliff_lines(scene, overlay)
 	_test_movement_area(scene, overlay)
+	_test_selection(overlay)
 	await _test_grid(scene, overlay, border)
 	print("test_world_ground_overlay: %s (%d checks)" % ["OK" if _fails == 0 else "FAILED", _total])
 	quit(1 if _fails > 0 else 0)
@@ -208,6 +209,19 @@ func _test_movement_area(scene, overlay) -> void:
 	_check(_hexes(layer.mesh) == _tiles(CAPITAL.slice(1)), "the line stays on the area's outer tiles")
 	overlay.set_movement_area([])
 	_check(layer.mesh == null, "the area goes away with the selection")
+
+
+func _test_selection(overlay) -> void:
+	var layer: MeshInstance3D = overlay.get_node("SelectionRing")
+	_check(layer.mesh == null, "no ring without a selection")
+	overlay.set_selected_tile(_tiles(CAPITAL)[0])
+	_check(_hexes(layer.mesh) == [_tiles(CAPITAL)[0]], "the ring lies on the selected tile's own ground")
+	overlay._process(1.0)
+	_check(layer.material_override.get_shader_parameter("ring_shown") == 1.0, "and lights up")
+	overlay.set_selected_tile(_tiles(CAPITAL)[1])
+	_check(layer.material_override.get_shader_parameter("ring_shown") == 0.0, "anew on another tile")
+	overlay.set_selected_tile(null)
+	_check(layer.mesh == null, "the ring goes away with the selection")
 
 
 func _test_grid(scene, overlay, border: MeshInstance3D) -> void:

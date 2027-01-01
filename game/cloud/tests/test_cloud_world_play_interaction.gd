@@ -46,6 +46,7 @@ class WorldStub:
 class OverlayStub:
 	extends Node
 	var route := []
+	var selected = null
 
 	func set_route(tiles: Array) -> void:
 		route = tiles
@@ -55,6 +56,9 @@ class OverlayStub:
 
 	func set_movement_area(_tiles) -> void:
 		pass
+
+	func set_selected_tile(tile) -> void:
+		selected = tile
 
 
 # Scripted session for the arrival-gate wiring: records every POST and
@@ -408,6 +412,7 @@ func _init() -> void:
 	_check(button2.disabled, "End Turn is disabled while gated")
 	_check(st2.destination_tiles().is_empty(), "destination markers are hidden while gated")
 	_check(st2.selected_unit_id == 1, "the moved unit stays selected while gated")
+	_check(overlay2.selected == null, "no ring where the unit has not come yet")
 
 	# Rapid repeated clicks (and every other pick kind) cannot double-POST.
 	for rapid_pick in [
@@ -433,6 +438,7 @@ func _init() -> void:
 	_check(not st2.destination_tiles().is_empty(), "markers return only from the fresh served rows")
 	scene2._refresh_interaction_ui()
 	_check(not button2.disabled, "End Turn re-enables from the fresh summary row")
+	_check(overlay2.selected == Vector2i(1, 0), "the ring is there when the unit has arrived")
 
 	# Rejection, transport failure, and accepted-without-snapshot never gate.
 	fake.mode = "reject"

@@ -26,6 +26,9 @@
 #   borders and of the rounded rims of cliffs and the map's edge.
 # - Route: a dashed line along the tiles a unit would pass, with a ring where it ends.
 #
+# - Selection: a gold ring on the tile of the selected unit or city. It lights up
+#   softly when it comes to a new tile.
+#
 # No collision, no input: clicks go to the terrain as before. The terrain is
 # read, never changed or rebuilt.
 extends Node3D
@@ -40,6 +43,8 @@ const KIND_BORDER := 1
 const KIND_CITY := 2
 const KIND_MOVEMENT := 3
 const KIND_ROUTE := 4
+const KIND_SELECTION := 5
+const RING_SECONDS := 0.25
 const MOST_ROUTE_POINTS := 32  # as in the shader
 # Triangles farther than this from the outline hold no border pixels.
 const BORDER_REACH := 0.25
@@ -62,12 +67,15 @@ var _city: MeshInstance3D = null
 var _grid: MeshInstance3D = null
 var _movement: MeshInstance3D = null
 var _route: MeshInstance3D = null
+var _selection: MeshInstance3D = null
 var _shown_territory := []
 var _viewer := -1
 var _seen := {}  # tiles whose owner the viewer knows; empty when all is known
 var _shown_city: Array = []
 var _shown_movement: Array = []
 var _shown_route: Array = []
+var _selected_tile = null  # Vector2i or null
+var _ring_shown := 0.0
 # "q,r|edge mask" -> [vertices, distances]; a new city rebuilds only its own hexes.
 var _border_cache := {}
 
@@ -80,6 +88,8 @@ func _init() -> void:
 	_grid.visible = false
 	_movement = _make_layer("MovementArea", KIND_MOVEMENT)
 	_route = _make_layer("Route", KIND_ROUTE)
+	_selection = _make_layer("SelectionRing", KIND_SELECTION)
+	set_process(false)
 
 
 # `world` is a built TerrainWorld. The lattice emits its triangles hex by hex in
@@ -180,6 +190,28 @@ func set_route(tiles: Array) -> void:
 	material.set_shader_parameter("route", points)
 	material.set_shader_parameter("route_points", mini(tiles.size(), MOST_ROUTE_POINTS))
 	_route.mesh = _mesh(vertices, distances)
+
+
+# The tile of the selected unit or city, or null.
+func set_selected_tile(tile) -> void:
+	if _geometry == null or tile == _selected_tile:
+		return
+	_selected_tile = tile
+	_selection.mesh = null
+	set_process(tile != null)
+	if tile == null:
+		return
+	var surface := _hex_surface(tile, [], INF)
+	_selection.mesh = _mesh(surface[0], surface[1])
+	_ring_shown = 0.0
+	_selection.material_override.set_shader_parameter("ring_centre", _center(tile))
+	_selection.material_override.set_shader_parameter("ring_shown", 0.0)
+
+
+func _process(delta: float) -> void:
+	_ring_shown = move_toward(_ring_shown, 1.0, delta / RING_SECONDS)
+	_selection.material_override.set_shader_parameter("ring_shown", smoothstep(0.0, 1.0, _ring_shown))
+	set_process(_ring_shown < 1.0)
 
 
 func shown_route() -> Array:
@@ -439,12 +471,12 @@ static func _mesh(
 	return mesh
 
 
-# Drawn in the order grid, city area, border, movement area, route.
+# Drawn in the order grid, city area, border, movement area, route, selection.
 func _make_layer(layer_name: String, kind: int) -> MeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = OVERLAY_SHADER
 	material.set_shader_parameter("kind", kind)
-	material.render_priority = [0, 2, 1, 3, 4][kind]
+	material.render_priority = [0, 2, 1, 3, 4, 5][kind]
 	var layer := MeshInstance3D.new()
 	layer.name = layer_name
 	layer.material_override = material

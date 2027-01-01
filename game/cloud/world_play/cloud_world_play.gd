@@ -1129,10 +1129,7 @@ func _refresh_interaction_ui() -> void:
 	if interaction == null:
 		return
 	if markers != null:
-		markers.set_markers(
-			interaction.selected_tile(),
-			interaction.attack_target_tiles(),
-		)
+		markers.set_markers(interaction.attack_target_tiles())
 	if units_view != null:
 		units_view.set_selected_unit(interaction.selected_unit_id)
 	if map_labels != null:
@@ -1143,6 +1140,9 @@ func _refresh_interaction_ui() -> void:
 	if ground_overlay != null:
 		ground_overlay.set_state(snapshot, interaction.selected_city_id)
 		ground_overlay.set_movement_area(interaction.movement_area())
+		# Not under a unit that is still walking there.
+		var walking: bool = units_view != null and units_view.is_unit_moving(interaction.selected_unit_id)
+		ground_overlay.set_selected_tile(null if walking else interaction.selected_tile())
 	if mist != null:
 		mist.follow(interaction.my_actor_id, snapshot)
 	if city_tiles_view != null:
