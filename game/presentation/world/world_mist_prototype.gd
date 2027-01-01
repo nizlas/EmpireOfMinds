@@ -6,7 +6,8 @@
 # player's units and cities see is added to what that player has seen. That is worked
 # out here, for the picture alone: no rule reads it and the server knows nothing of it.
 # It is kept in a file on this computer, one per match, so another computer does not
-# have it. Nothing is hidden for real: labels are drawn over the mist.
+# have it. A server that keeps what each player has seen (`knowledge` in the match)
+# decides instead: then nothing is worked out or kept here. Nothing is hidden for real: labels are drawn over the mist.
 #
 # Sight goes tile by tile, as many steps as the unit has movement points. It stops at a
 # cliff that rises above where the unit stands: from below the plateau is not seen,
@@ -227,18 +228,26 @@ func follow(player: int, snapshot: Dictionary) -> void:
 		return
 	if str(snapshot.get("match_id", "")) != _match_id:
 		_match_id = str(snapshot.get("match_id", ""))
-		_recall()
+		if not snapshot.has("knowledge"):
+			_recall()
+		else:
+			_seen = {}
+			_sums = {}
 	var new_player := player != _viewer
 	_viewer = player
 	var found := false
-	for group in ["units", "cities"]:
+	for row in snapshot.get("knowledge", []):
+		if int(row["player_id"]) == player:
+			for tile in row["seen"]:
+				found = _note(player, Vector2i(int(tile[0]), int(tile[1]))) or found
+	for group in [] if snapshot.has("knowledge") else ["units", "cities"]:
 		for thing in snapshot.get(group, []):
 			if int(thing["owner_id"]) != player:
 				continue
 			var sight := CITY_SIGHT if group == "cities" else UnitDefinitions.max_movement_for_type(str(thing["type_id"]))
 			for tile in tiles_in_sight(Vector2i(int(thing["position"][0]), int(thing["position"][1])), sight):
 				found = _note(player, tile) or found
-	if found:
+	if found and not snapshot.has("knowledge"):
 		_remember()
 	if new_player or found:
 		_turn_to(PLAYER_SECONDS if new_player else REVEAL_SECONDS)

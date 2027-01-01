@@ -94,6 +94,11 @@ func _run() -> void:
 	again.follow(0, {"match_id": id, "units": [_unit(1, 0, [3, 2])], "cities": []})
 	_check(Vector2i(0, 1) in again.seen_tiles(0) and again.seen_tiles(0).size() == mist.seen_tiles(0).size(), "a new window remembers what was seen")
 	_check(again.seen_tiles(1).size() == mist.seen_tiles(1).size() and not Vector2i(2, 13) in again.seen_tiles(0), "for each player apart")
+	# A server's own memory decides, and is not mixed with the one kept here.
+	again.follow(0, {"match_id": id + "c", "units": [_unit(1, 0, [3, 2])], "cities": [], "knowledge": [
+		{"player_id": 0, "seen": [[5, 5], [5, 6]], "last_seen": []}, {"player_id": 1, "seen": [[2, 9]], "last_seen": []}]})
+	_check(again.seen_tiles(0) == [Vector2i(5, 5), Vector2i(5, 6)], "what the server remembers is used as it is")
+	_check(not FileAccess.file_exists(MistScript.memory_path(id + "c")), "and not kept here")
 	again.follow(0, {"match_id": id + "b", "units": [_unit(1, 0, [3, 2])], "cities": []})
 	_check(not Vector2i(0, 1) in again.seen_tiles(0), "another match has its own")
 	for each in [id, id + "b"]:
