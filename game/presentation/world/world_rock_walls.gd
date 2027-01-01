@@ -81,7 +81,8 @@ func relief(p: Vector3, size: float) -> float:
 # Gives the built terrain world rocky cliffs and a natural edge line. `outline` has
 # the places on the map's outline, each with its neighbours along it. Returns what
 # was made: drawn positions per lattice node (for everything that hangs from them),
-# the foot points, the largest shift from a tile edge and the number of triangles.
+# the foot points, the wall pieces per tile pair (for lines drawn on them), the
+# largest shift from a tile edge and the number of triangles.
 func shape_cliffs(world, outline: Dictionary) -> Dictionary:
 	var g = world.geometry
 	var columns := {}  # place -> {hi, lo, out, pairs, near}
@@ -131,6 +132,7 @@ func shape_cliffs(world, outline: Dictionary) -> Dictionary:
 
 	var sheet := Sheet.new()
 	var feet := {}
+	var walls := {}  # [tile, tile] -> [{points, ends, left, backs}]
 	for face in g.wall_faces:
 		var ends := {}
 		for node in face.vertex_indices:
@@ -161,7 +163,16 @@ func shape_cliffs(world, outline: Dictionary) -> Dictionary:
 				widest = maxf(widest, Vector2(p.x, p.z).distance_to(column["home"]))
 				line_.append(p)
 			feet[line_[-1]] = true
+		var first := sheet.points().size()
 		sheet.add(left, right, _side_of(face, g))
+		var tiles := [face.tile_a, face.tile_b]
+		if not walls.has(tiles):
+			walls[tiles] = []
+		walls[tiles].append({
+			"points": sheet.points().slice(first), "left": left,
+			"ends": [columns[keys[0]]["home"], columns[keys[1]]["home"]],
+			"backs": [columns[keys[0]]["back"], columns[keys[1]]["back"]],
+		})
 	var view := MeshInstance3D.new()
 	view.name = "RockCliffs"
 	view.mesh = sheet.mesh()
@@ -170,7 +181,7 @@ func shape_cliffs(world, outline: Dictionary) -> Dictionary:
 	if flat != null:
 		flat.visible = false
 	_redraw_ground(world.get_node("TopSurface"), ground)
-	return {"drawn": drawn, "normals": ground["normals"], "feet": feet, "widest": widest, "triangles": sheet.triangle_count(), "columns": columns.size()}
+	return {"drawn": drawn, "normals": ground["normals"], "feet": feet, "walls": walls, "widest": widest, "triangles": sheet.triangle_count(), "columns": columns.size()}
 
 
 # A point of a cliff column, `up` from 0 at the foot to 1 at the rim. The wall leaves

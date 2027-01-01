@@ -128,7 +128,7 @@ def _place_adjacent_cliff(match_id: str) -> None:
 
 
 def _place_smooth_chain(match_id: str) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int]]:
-    """Find level tiles a-b-c with smooth a-b and b-c edges; put warrior 2 on a and
+    """Find level open tiles a-b-c with smooth a-b and b-c edges; put warrior 2 on a and
     enemy warrior 4 on c (move a->b then attack b->c)."""
     wm = load_world_map(REFERENCE_MAP_ID)
     blocked = _blocked_positions(match_id, {2, 4})
@@ -144,6 +144,7 @@ def _place_smooth_chain(match_id: str) -> tuple[tuple[int, int], tuple[int, int]
                 continue
             if (
                 wm.tile_elevation(*b) == wm.tile_elevation(*c)
+                and all(wm.tile_at(*t).ground_cover == "open" for t in (a, b, c))
                 and wm.has_edge_between(b, c)
                 and wm.edge_between(b, c).transition == EDGE_SMOOTH
             ):

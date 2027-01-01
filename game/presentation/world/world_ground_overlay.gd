@@ -6,7 +6,9 @@
 # Every overlay is made of COPIES of the terrain's own top-surface triangles
 # (Ts08SurfaceGeometry), so it follows height and curvature exactly. Each hex
 # has its own triangles, and across a cliff the two sides share no surface: a
-# line lies on each side's own ground and nothing spans the gap. The shader
+# line lies on each side's own ground and no ground triangle spans the gap. Where
+# an outline goes from one owned tile to a lower one, its line goes on down the
+# cliff between them, on copies of the shown rock's triangles. The shader
 # draws lines from each vertex's ground distance to the outline (UV.x).
 #
 # - Realm border: per player the outline of the UNION of its cities' tiles,
@@ -15,8 +17,9 @@
 # - Selected city: a pale tint over that city's own tiles, no line.
 # - Grid: each hex draws its half of the line along its six edges, so a shared
 #   edge is one line. Built on first use, then only shown and hidden.
-# - Map edge: a thin pale line along the
-#   outline of all tiles, on the playable side, while an own unit is selected.
+# - Movement area: one line around the tiles the server says the selected unit
+#   can reach this turn. It runs a little inside the outline, clear of realm
+#   borders and of the rounded rims of cliffs and the map's edge.
 #
 # No collision, no input: clicks go to the terrain as before. The terrain is
 # read, never changed or rebuilt.
@@ -30,10 +33,11 @@ const OVERLAY_SHADER = preload("res://presentation/ground_overlay.gdshader")
 const KIND_GRID := 0
 const KIND_BORDER := 1
 const KIND_CITY := 2
-const KIND_MAP_EDGE := 3
+const KIND_MOVEMENT := 3
 # Triangles farther than this from the outline hold no border pixels.
 const BORDER_REACH := 0.25
 const GRID_REACH := 0.05
+const MOST_ROCK := 0.06
 const TRIANGLES_PER_HEX := (
 	6 * Ts08TerrainMathScript.DEFAULT_SURFACE_SUBDIVISIONS
 	* Ts08TerrainMathScript.DEFAULT_SURFACE_SUBDIVISIONS
@@ -41,15 +45,18 @@ const TRIANGLES_PER_HEX := (
 
 var _geometry = null
 var _drawn := PackedVector3Array()  # where the ground is drawn, by lattice node
+var _walls := {}  # [tile, tile] -> pieces of the shown cliff between them
+var _elevations := {}
 var _hex_index := {}  # Vector2i -> position in the lattice's hex order
 var _tiles_by_owner := {}
 var _tiles_by_city := {}
 var _border: MeshInstance3D = null
 var _city: MeshInstance3D = null
 var _grid: MeshInstance3D = null
-var _map_edge: MeshInstance3D = null
+var _movement: MeshInstance3D = null
 var _shown_territory := {}
 var _shown_city: Array = []
+var _shown_movement: Array = []
 # "q,r|edge mask" -> [vertices, distances]; a new city rebuilds only its own hexes.
 var _border_cache := {}
 
@@ -60,8 +67,7 @@ func _init() -> void:
 	_city = _make_layer("SelectedCityArea", KIND_CITY)
 	_border = _make_layer("RealmBorders", KIND_BORDER)
 	_grid.visible = false
-	_map_edge = _make_layer("MapEdge", KIND_MAP_EDGE)
-	_map_edge.visible = false
+	_movement = _make_layer("MovementArea", KIND_MOVEMENT)
 
 
 # `world` is a built TerrainWorld. The lattice emits its triangles hex by hex in
@@ -78,9 +84,11 @@ func attach(world) -> void:
 	# Natural edges shift the drawn ground a little; lines follow it.
 	var scenery = world.get("surroundings")
 	_drawn = scenery.cliffs["drawn"] if scenery != null else world.geometry.top_positions
+	_walls = scenery.cliffs["walls"] if scenery != null else {}
 	_hex_index.clear()
 	for i in coords.size():
 		_hex_index[coords[i]] = i
+		_elevations[coords[i]] = world.world_map.tile_elevation(coords[i].x, coords[i].y)
 
 
 func set_state(snapshot: Dictionary, selected_city_id: int) -> void:
@@ -117,10 +125,11 @@ func set_grid_shown(shown: bool) -> void:
 	_grid.visible = shown
 
 
-func set_map_edge_shown(shown: bool) -> void:
-	if shown and _map_edge.mesh == null and _geometry != null:
-		_map_edge.mesh = _build_map_edge()
-	_map_edge.visible = shown
+func set_movement_area(tiles: Array) -> void:
+	if _geometry == null or tiles == _shown_movement:
+		return
+	_shown_movement = tiles.duplicate()
+	_movement.mesh = _build_movement_area(tiles)
 
 
 # --- outlines -----------------------------------------------------------------
@@ -143,6 +152,26 @@ static func outline_edges(tiles: Array) -> Dictionary:
 	return out
 
 
+# Where the outline of `tiles` passes from one of them to another across a cliff:
+# [[tile, tile, tile outside], ground-plane corner].
+static func outline_cliff_corners(tiles: Array, walls: Dictionary) -> Array:
+	var out := []
+	for pair in walls:
+		if not pair[0] in tiles or not pair[1] in tiles:
+			continue
+		var deltas := Ts08TerrainMathScript.NEIGHBOR_DELTAS
+		var direction := deltas.find(pair[1] - pair[0])
+		for side in [-1, 1]:
+			var outside: Vector2i = pair[0] + deltas[posmod(direction + side, 6)]
+			if outside in tiles:
+				continue
+			# The corner is the end of the shared edge nearest the tile outside.
+			var ends := edge_segment(pair[0], direction)
+			var at := _center(outside)
+			out.append([pair + [outside], ends[0] if ends[0].distance_to(at) < ends[1].distance_to(at) else ends[1]])
+	return out
+
+
 static func _center(tile: Vector2i) -> Vector2:
 	return HexWorldProjectionScript.axial_to_world_xz(tile.x, tile.y)
 
@@ -160,13 +189,15 @@ static func edge_segment(tile: Vector2i, direction: int) -> PackedVector2Array:
 
 # The hex's terrain triangles within `reach` of the given edges, as
 # [vertices, distances]. A border corner always has an edge of its own in every
-# owned hex that meets it, so the hex's own edges are enough.
-func _hex_surface(tile: Vector2i, directions: Array, reach: float) -> Array:
+# owned hex that meets it, so the hex's own edges are enough. `beside_rock`:
+# distances count from where the rock of a higher neighbour ends.
+func _hex_surface(tile: Vector2i, directions: Array, reach: float, beside_rock := false) -> Array:
 	var vertices := PackedVector3Array()
 	var distances := PackedVector2Array()
 	if not _hex_index.has(tile):
 		return [vertices, distances]
 	var segments: Array = directions.map(func(i): return edge_segment(tile, i))
+	var rocks: Array = directions.map(func(i): return _rock_over(tile, i) if beside_rock else [])
 	var first: int = _hex_index[tile] * TRIANGLES_PER_HEX * 3
 	var known := {}  # each vertex is shared by up to six triangles
 	for t in range(first, first + TRIANGLES_PER_HEX * 3, 3):
@@ -177,8 +208,12 @@ func _hex_surface(tile: Vector2i, directions: Array, reach: float) -> Array:
 				var p: Vector3 = _geometry.top_positions[node]
 				var at := Vector2(p.x, p.z)
 				var best := 10.0
-				for s in segments:
-					best = minf(best, at.distance_to(Geometry2D.get_closest_point_to_segment(at, s[0], s[1])))
+				for i in segments.size():
+					var foot := Geometry2D.get_closest_point_to_segment(at, segments[i][0], segments[i][1])
+					var away := at.distance_to(foot)
+					if away < reach + MOST_ROCK and not rocks[i].is_empty():
+						away -= _nearest_width(rocks[i], foot)
+					best = minf(best, away)
 				known[node] = best
 			nearest = minf(nearest, known[node])
 		if nearest >= reach:
@@ -190,35 +225,93 @@ func _hex_surface(tile: Vector2i, directions: Array, reach: float) -> Array:
 	return [vertices, distances]
 
 
+# The line down the cliffs at the outline's corners, as [vertices, distances].
+# `both_sides`: also on the cliff outside that meets there, so that a line on the
+# very corner is seen from everywhere.
+func _cliff_lines(tiles: Array, both_sides: bool) -> Array:
+	var vertices := PackedVector3Array()
+	var distances := PackedVector2Array()
+	for found in outline_cliff_corners(tiles, _walls):
+		var three: Array = found[0]
+		var pieces: Array = _wall_pieces(three[0], three[1])
+		var outer := [_wall_pieces(three[0], three[2]), _wall_pieces(three[1], three[2])]
+		# With cliffs on both outer sides the one between the tiles is seen anyway.
+		if both_sides and (outer[0].is_empty() or outer[1].is_empty()):
+			pieces = pieces + outer[0] + outer[1]
+		for piece in pieces:
+			var away: Array = piece["ends"].map(func(p): return p.distance_to(found[1]))
+			if minf(away[0], away[1]) >= BORDER_REACH:
+				continue
+			for p in piece["points"]:
+				vertices.append(p)
+				distances.append(Vector2(away[0] if piece["left"].has(p) else away[1], 0.0))
+	return [vertices, distances]
+
+
+static func _nearest_width(rock: Array, at: Vector2) -> float:
+	var nearest: Array = rock[0]
+	for each in rock:
+		if at.distance_squared_to(each[0]) < at.distance_squared_to(nearest[0]):
+			nearest = each
+	return nearest[1]
+
+
+func _wall_pieces(a: Vector2i, b: Vector2i) -> Array:
+	return _walls.get([a, b], _walls.get([b, a], []))
+
+
+# How far the rock stands out over the tile's own ground at a cliff above it, by
+# ground-plane places along that edge: [[place, width]]. Empty for other edges.
+func _rock_over(tile: Vector2i, direction: int) -> Array:
+	var other: Vector2i = tile + Ts08TerrainMathScript.NEIGHBOR_DELTAS[direction]
+	var out := []
+	if not _hex_index.has(other) or _elevations.get(other, 0) < _elevations.get(tile, 0):
+		return out
+	for piece in _wall_pieces(tile, other):
+		for k in 2:
+			out.append([piece["ends"][k], piece["backs"][k]])
+	return out
+
+
 func _build_borders() -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var distances := PackedVector2Array()
 	var colors := PackedColorArray()
+	var cliff := [PackedVector3Array(), PackedVector2Array()]
+	var cliff_colors := PackedColorArray()
 	for owner_id in _tiles_by_owner:
 		var color: Color = UnitNameplateViewScript.owner_nameplate_accent_color(owner_id).srgb_to_linear()
 		var outline := outline_edges(_tiles_by_owner[owner_id])
 		for tile in outline:
 			var key := "%s|%s" % [tile, outline[tile]]
 			if not _border_cache.has(key):
-				_border_cache[key] = _hex_surface(tile, outline[tile], BORDER_REACH)
+				_border_cache[key] = _hex_surface(tile, outline[tile], BORDER_REACH, true)
 			vertices.append_array(_border_cache[key][0])
 			distances.append_array(_border_cache[key][1])
 			var part := PackedColorArray()
 			part.resize(_border_cache[key][0].size())
 			part.fill(color)
 			colors.append_array(part)
-	return _mesh(vertices, distances, colors)
+		var down := _cliff_lines(_tiles_by_owner[owner_id], true)
+		cliff[0].append_array(down[0])
+		cliff[1].append_array(down[1])
+		var painted := PackedColorArray()
+		painted.resize(down[0].size())
+		painted.fill(color)
+		cliff_colors.append_array(painted)
+	return _mesh(cliff[0], cliff[1], cliff_colors, _mesh(vertices, distances, colors))
 
 
-func _build_map_edge() -> ArrayMesh:
+func _build_movement_area(tiles: Array) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var distances := PackedVector2Array()
-	var outline := outline_edges(_hex_index.keys())
+	var outline := outline_edges(tiles)
 	for tile in outline:
 		var part := _hex_surface(tile, outline[tile], BORDER_REACH)
 		vertices.append_array(part[0])
 		distances.append_array(part[1])
-	return _mesh(vertices, distances)
+	var down := _cliff_lines(tiles, false)
+	return _mesh(down[0], down[1], PackedColorArray(), _mesh(vertices, distances))
 
 
 func _build_city_area(tiles: Array) -> ArrayMesh:
@@ -254,28 +347,31 @@ func _build_grid() -> ArrayMesh:
 	return _mesh(vertices, distances)
 
 
+# One surface, added to `mesh` when given.
 static func _mesh(
-	vertices: PackedVector3Array, distances: PackedVector2Array, colors := PackedColorArray()
+	vertices: PackedVector3Array, distances: PackedVector2Array, colors := PackedColorArray(),
+	mesh: ArrayMesh = null
 ) -> ArrayMesh:
 	if vertices.is_empty():
-		return null
+		return mesh
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_TEX_UV] = distances
 	if not colors.is_empty():
 		arrays[Mesh.ARRAY_COLOR] = colors
-	var mesh := ArrayMesh.new()
+	if mesh == null:
+		mesh = ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
 
-# Drawn in the order grid, map edge, city area, border.
+# Drawn in the order grid, city area, border, movement area.
 func _make_layer(layer_name: String, kind: int) -> MeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = OVERLAY_SHADER
 	material.set_shader_parameter("kind", kind)
-	material.render_priority = [0, 2, 1, 0][kind]
+	material.render_priority = [0, 2, 1, 3][kind]
 	var layer := MeshInstance3D.new()
 	layer.name = layer_name
 	layer.material_override = material

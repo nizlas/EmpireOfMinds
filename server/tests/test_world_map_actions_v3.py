@@ -551,10 +551,10 @@ def test_move_destination_occupied(client: TestClient) -> None:
 
 def test_moves_stop_when_the_movement_points_are_spent(client: TestClient) -> None:
     match_id, tokens, _ = _start_world_match(client)
-    for from_c, to_c in [((2, 1), (3, 1)), ((3, 1), (3, 0))]:
+    for from_c, to_c in [((2, 1), (3, 1)), ((3, 1), (4, 0))]:
         r = _post(client, match_id, _move(0, 2, from_c, to_c), tokens[0])
         assert r.json()["accepted"] is True, r.text
-    r = _post(client, match_id, _move(0, 2, (3, 0), (2, 0)), tokens[0])
+    r = _post(client, match_id, _move(0, 2, (4, 0), (3, 1)), tokens[0])
     _assert_reject(r, "movement_exhausted")
 
 

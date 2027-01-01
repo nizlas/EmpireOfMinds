@@ -21,7 +21,8 @@ settlers stay non-attacking and a unit that has attacked or has no movement
 points left advertises neither attacks nor moves (enforced by the validators).
 The response also carries unit_combat, the unit's effective strength for display
 (null when it cannot fight), and attack_strengths, one row per attack_unit and
-attack_city target: the strengths an attack on that tile would use. The actor summary carries city_combat, the same for
+attack_city target: the strengths an attack on that tile would use. And
+reachable_tiles, where the unit can go this turn by steps alone, for display. The actor summary carries city_combat, the same for
 every city, foreign ones included: HP, base defence, garrison bonus and their sum.
 
 N8b: a selected own city returns submit-ready set_city_production rows in
@@ -399,6 +400,9 @@ def compute_world_legal_actions_payload(
             actions.extend(_set_escort_actions_for_unit(snap, actor_id, unit))
             actions.extend(_move_actions_for_unit(snap, world_map, actor_id, unit))
             out["unit_combat"] = _unit_combat_payload(unit)
+            out["reachable_tiles"] = [
+                list(t) for t in world_actions.reachable_tiles(world_map, snap, int(unit["id"]))
+            ]
             out["attack_strengths"] = _attack_strengths_payload(snap, world_map, unit, attacks)
 
     if selected_city_id is not None and selection_error is None:

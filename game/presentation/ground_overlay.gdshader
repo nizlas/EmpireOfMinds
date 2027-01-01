@@ -10,7 +10,7 @@ const float DEPTH_PULL = 0.0015;
 const vec3 RIM_COLOR = vec3(0.015, 0.012, 0.025);
 
 // 0 = hex grid, 1 = realm border (COLOR = owner), 2 = selected city,
-// 3 = the map's outer edge.
+// 3 = how far the selected unit can go.
 uniform int kind = 0;
 
 void vertex() {
@@ -32,9 +32,12 @@ void fragment() {
 		ALBEDO = mix(RIM_COLOR, COLOR.rgb, in_line);
 		ALPHA = mix(rim, 0.97, in_line);
 	} else if (kind == 3) {
-		float line = max(0.022, 1.1 * px);
-		ALBEDO = vec3(0.93, 0.88, 0.72);
-		ALPHA = 0.42 * (1.0 - smoothstep(line - 0.5 * px, line + 0.5 * px, d));
+		float from_line = abs(d - 0.16);
+		float half_line = clamp(1.4 * px, 0.014, 0.04);
+		float in_line = 1.0 - smoothstep(half_line - 0.5 * px, half_line + 0.5 * px, from_line);
+		float rim = 0.45 * (1.0 - smoothstep(half_line, half_line + 0.035, from_line));
+		ALBEDO = mix(RIM_COLOR, vec3(1.0, 0.62, 0.16), in_line);
+		ALPHA = mix(rim, 0.95, in_line);
 	} else {
 		ALBEDO = vec3(1.0, 0.97, 0.86);
 		ALPHA = 0.05 + 0.10 * (1.0 - smoothstep(0.0, 0.45, d));

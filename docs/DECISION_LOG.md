@@ -2774,3 +2774,9 @@ Decision (project owner): the 3D match shows the map as a region in a mountain v
 It is on by default and generated from the map alone, so every map gets one without work by hand. To make that hold, the terrain builder no longer fails on a cliff through x = 0, where the sign of zero made one place into two.
 
 Rules: MAP_MODEL.md, "Landscape around the map in the 3D match".
+
+## 2027-01-01 - Forest costs 2 movement points
+
+Decision (project owner): a step into forest costs 2 movement points by default, open ground still 1. With today's budget of 2 a unit enters forest only with its whole turn's movement. An attack into forest still needs 1 point, and a city's own tile costs 1. The value is provisional.
+
+Rules: MOVEMENT_RULES.md.

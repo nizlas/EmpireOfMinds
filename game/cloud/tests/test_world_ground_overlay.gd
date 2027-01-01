@@ -2,7 +2,8 @@
 #
 # Territory borders, selected-city area and hex grid in the real match scene on
 # the real reference terrain: the outline is the union per player, lies on the
-# owned side and on the terrain's own surface, never bridges a cliff; the grid
+# owned side and on the terrain's own surface, and goes down a cliff between two
+# owned tiles on the shown rock; the movement area is the served tiles; the grid
 # toggles by button and G without touching the map, the turn or the borders.
 #
 # The ground is drawn a little shifted near cliffs and the map's edge
@@ -82,6 +83,8 @@ func _run() -> void:
 	scene._refresh_interaction_ui()
 	_check(area.mesh == null and border.mesh == border_before, "deselecting clears the area, not the border")
 
+	_test_cliff_lines(scene, overlay)
+	_test_movement_area(scene, overlay)
 	await _test_grid(scene, overlay, border)
 	print("test_world_ground_overlay: %s (%d checks)" % ["OK" if _fails == 0 else "FAILED", _total])
 	quit(1 if _fails > 0 else 0)
@@ -119,6 +122,68 @@ func _test_border(world, mesh: ArrayMesh) -> void:
 	var outer_middle := (outer[0] + outer[1]) * 0.5
 	_check(_nearest_uv(vertices, uv, middle) > 0.2, "no border between two own cities")
 	_check(_nearest_uv(vertices, uv, outer_middle) < 0.001, "the line starts exactly on the outer hex edge")
+
+
+# A realm with a cliff inside it: at each place where the outline passes from the
+# upper to the lower tile the line runs from one ground to the other, on the rock.
+func _test_cliff_lines(scene, overlay) -> void:
+	var tiles := _tiles([[4, 6], [5, 6], [5, 5], [4, 5], [3, 6], [3, 7], [4, 7]])
+	var walls: Dictionary = scene.world.surroundings.cliffs["walls"]
+	var corners := OverlayScript.outline_cliff_corners(tiles, walls)
+	_check(corners.size() == 4, "the realm's outline crosses a cliff in four places (%d)" % corners.size())
+	var rock := {}
+	for p in scene.world.get_node("RockCliffs").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		rock[p] = true
+	for both_sides in [true, false]:
+		var down: Array = overlay._cliff_lines(tiles, both_sides)
+		_check(Array(down[0]).all(func(p): return rock.has(p)), "the line down a cliff lies on the shown rock")
+		for found in corners:
+			# Sides of drawn triangles that lie on the corner itself, as [low, high].
+			var sides := []
+			for t in range(0, down[0].size(), 3):
+				var at := PackedFloat32Array()
+				for i in range(t, t + 3):
+					if down[1][i].x < 0.001 and Vector2(down[0][i].x, down[0][i].z).distance_to(found[1]) < 0.3:
+						at.append(down[0][i].y)
+				if at.size() > 1:
+					at.sort()
+					sides.append([at[0], at[-1]])
+			sides.sort()
+			var heights := [found[0][0], found[0][1]].map(func(t): return _ground_near(scene.world, t, found[1]))
+			var reached: float = heights.min()
+			for side in sides:
+				if side[0] <= reached + 0.0001:
+					reached = maxf(reached, side[1])
+			_check(
+				reached >= heights.max() - 0.0001,
+				"the line runs unbroken from the upper ground to the lower at %s" % found[1]
+			)
+	_check(OverlayScript.outline_cliff_corners(scene.world.world_map.tile_coords(), walls).all(
+		func(found): return not scene.world.world_map.has_tile_coord(found[0][2])), "no line down a cliff inside the realm")
+
+
+# Height of the shown ground of `tile` at one of its corners.
+func _ground_near(world, tile: Vector2i, corner: Vector2) -> float:
+	var first: int = world.world_map.tile_coords().find(tile) * OverlayScript.TRIANGLES_PER_HEX * 3
+	var best := Vector3.INF
+	var height := 0.0
+	for i in range(first, first + OverlayScript.TRIANGLES_PER_HEX * 3):
+		var node: int = world.geometry.top_triangles[i]
+		var p: Vector3 = world.geometry.top_positions[node]
+		if Vector2(p.x, p.z).distance_to(corner) < Vector2(best.x, best.z).distance_to(corner):
+			best = p
+			height = world.surroundings.cliffs["drawn"][node].y
+	return height
+
+
+func _test_movement_area(scene, overlay) -> void:
+	_check(overlay.get_node_or_null("MapEdge") == null, "no line along the map's edge")
+	var layer: MeshInstance3D = overlay.get_node("MovementArea")
+	_check(layer.mesh == null, "no movement area without a selected unit")
+	overlay.set_movement_area(_tiles(CAPITAL))
+	_check(_hexes(layer.mesh) == _tiles(CAPITAL.slice(1)), "the line stays on the area's outer tiles")
+	overlay.set_movement_area([])
+	_check(layer.mesh == null, "the area goes away with the selection")
 
 
 func _test_grid(scene, overlay, border: MeshInstance3D) -> void:

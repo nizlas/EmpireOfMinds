@@ -49,18 +49,18 @@ def test_steps_are_paid_and_only_the_owners_next_turn_refills(client: TestClient
     match_id, tokens, data = _start_world_match(client)
     assert [_left(file_store.read_snapshot(match_id), i) for i in (1, 2, 3, 4)] == [2, 2, 2, 2]
     assert _left(_ok(client, match_id, _move(0, 2, (2, 1), (3, 1)), tokens), 2) == 1
-    snap = _ok(client, match_id, _move(0, 2, (3, 1), (3, 0)), tokens)
+    snap = _ok(client, match_id, _move(0, 2, (3, 1), (4, 0)), tokens)
     assert (_left(snap, 2), _left(snap, 1)) == (0, 2)  # each unit has its own
     assert _kinds(client, match_id, tokens, 2) == []
 
     before, events = file_store.read_snapshot(match_id), file_store.read_events(match_id)
-    _assert_reject(_post(client, match_id, _move(0, 2, (3, 0), (2, 0)), tokens[0]), "movement_exhausted")
+    _assert_reject(_post(client, match_id, _move(0, 2, (4, 0), (3, 1)), tokens[0]), "movement_exhausted")
     assert file_store.read_snapshot(match_id) == before
     assert file_store.read_events(match_id) == events
 
     snap = _ok(client, match_id, _end_turn(0), tokens)
     assert _left(snap, 2) == 0  # still spent during the opponent's turn
-    snap = _ok(client, match_id, _move(1, 4, (2, 13), (3, 13)), tokens)
+    snap = _ok(client, match_id, _move(1, 4, (2, 13), (2, 12)), tokens)
     assert _left(snap, 4) == 1
     snap = _ok(client, match_id, _end_turn(1), tokens)
     assert (_left(snap, 2), _left(snap, 4)) == (2, 1)
@@ -74,10 +74,10 @@ def test_reads_and_a_restarted_server_give_nothing_back(client: TestClient) -> N
         for _ in range(2):
             assert again.get(f"/v1/matches/{match_id}").json()["snapshot"] == snap
             _kinds(again, match_id, tokens, 2)
-        snap = _ok(again, match_id, _move(0, 2, (3, 1), (3, 0)), tokens)
+        snap = _ok(again, match_id, _move(0, 2, (3, 1), (4, 0)), tokens)
         assert _left(snap, 2) == 0
         _assert_reject(
-            _post(again, match_id, _move(0, 2, (3, 0), (2, 0)), tokens[0]), "movement_exhausted"
+            _post(again, match_id, _move(0, 2, (4, 0), (3, 1)), tokens[0]), "movement_exhausted"
         )
 
 
@@ -159,3 +159,103 @@ def test_budgets_come_from_definitions_shared_with_the_client() -> None:
         )
         assert int(row.group(1)) == movement_points.full(unit_type) == 2
         assert unit_definitions.max_movement_for_type(unit_type) == 2
+
+
+def _rows(client, match_id, tokens, unit_id: int) -> tuple[set, list]:
+    """Where the unit can step now, and how far it reaches this turn."""
+    body = _get_legal(client, match_id, 0, token=tokens[0], selected_unit_id=unit_id).json()
+    return {tuple(a["to"]) for a in body["actions"] if "to" in a}, body["reachable_tiles"]
+
+
+# Around (2, 1): (2, 0), (3, 0) and (1, 0) are forest, (1, 1), (3, 1), (4, 0) open.
+def test_a_step_into_forest_costs_two(client: TestClient) -> None:
+    assert (movement_points.step_cost(False), movement_points.step_cost(True)) == (1, 2)
+    match_id, tokens, _ = _start_world_match(client)
+    snap = _ok(client, match_id, _move(0, 2, (2, 1), (2, 0)), tokens)
+    assert _left(snap, 2) == 0
+
+    _edit_unit(match_id, 2, position=[2, 1], remaining_movement=1)
+    steps, _ = _rows(client, match_id, tokens, 2)
+    assert (2, 0) not in steps and (3, 1) in steps
+    before = file_store.read_snapshot(match_id)
+    _assert_reject(_post(client, match_id, _move(0, 2, (2, 1), (2, 0)), tokens[0]), "not_enough_movement")
+    assert file_store.read_snapshot(match_id) == before
+
+    # Leaving forest costs what the open tile costs.
+    _edit_unit(match_id, 2, position=[2, 0], remaining_movement=1)
+    assert _left(_ok(client, match_id, _move(0, 2, (2, 0), (2, 1)), tokens), 2) == 0
+
+
+def test_a_linked_pair_needs_two_points_each_for_forest(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    _edit_unit(match_id, 1, position=[2, 1], escorted_by=2, remaining_movement=1)
+    _assert_reject(
+        _post(client, match_id, _move(0, 2, (2, 1), (2, 0)), tokens[0]), "escort_movement_exhausted"
+    )
+    _edit_unit(match_id, 1, remaining_movement=2)
+    snap = _ok(client, match_id, _move(0, 2, (2, 1), (2, 0)), tokens)
+    assert (_left(snap, 1), _left(snap, 2)) == (0, 0)
+
+
+def test_an_own_city_in_forest_costs_one(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    _seed_city(match_id, {
+        "id": 10, "owner_id": 0, "position": [2, 0], "name": "S", "building_ids": [],
+        "owned_tiles": [[2, 0]],
+    })
+    assert _left(_ok(client, match_id, _move(0, 2, (2, 1), (2, 0)), tokens), 2) == 1
+
+
+def test_attacking_into_forest_still_needs_one_point(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    _edit_unit(match_id, 1, position=[2, 1], escorted_by=2, remaining_movement=1)
+    _edit_unit(match_id, 2, remaining_movement=1)
+    _edit_unit(match_id, 4, position=[2, 0], current_hp=1)
+    snap = _ok(client, match_id, _attack(0, 2, 4), tokens)
+    assert _unit(snap, 2)["position"] == _unit(snap, 1)["position"] == [2, 0]
+
+
+def test_reachable_tiles_follow_the_steps(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    _edit_unit(match_id, 1, position=[-3, 6])
+    _, reach = _rows(client, match_id, tokens, 2)
+    assert [2, 1] not in reach and reach == sorted(reach)
+    for near in ([2, 0], [3, 0], [3, 1], [4, 0], [1, 1], [0, 1]):
+        assert near in reach  # forest beside it, open ground two steps away
+    for far in ([1, 0], [3, 2], [4, 1]):
+        assert far not in reach  # forest as the second step, and a cliff
+    _edit_unit(match_id, 4, position=[3, 1])  # an enemy in the way
+    assert not {(3, 1), (4, 0)} & {tuple(t) for t in _rows(client, match_id, tokens, 2)[1]}
+
+    _edit_unit(match_id, 2, remaining_movement=1)
+    steps, reach = _rows(client, match_id, tokens, 2)
+    assert sorted(steps) == [tuple(t) for t in reach] and [2, 0] not in reach
+    _edit_unit(match_id, 2, remaining_movement=0)
+    before = file_store.read_snapshot(match_id)
+    assert _rows(client, match_id, tokens, 2) == (set(), [])
+    assert file_store.read_snapshot(match_id) == before  # asking changes nothing
+
+
+def test_every_tile_shown_as_reachable_can_be_reached(client: TestClient) -> None:
+    """Plays one legal step after another from all over the map."""
+    from app.domain import world_actions
+    from app.domain.map_content_loader import load_world_map
+
+    match_id, _, _ = _start_world_match(client)
+    wm = load_world_map(file_store.read_snapshot(match_id)["map"]["map_id"])
+    for start in wm.tile_coords()[::5]:
+        snap = file_store.read_snapshot(match_id)
+        snap["units"] = [{**_unit(snap, 2), "position": list(start), "remaining_movement": 2}]
+
+        def onward(at: dict, seen: set) -> set:
+            here = tuple(at["units"][0]["position"])
+            for to in wm.tile_coords():
+                act = _move(0, 2, here, to)
+                if world_actions.validate_move_unit_pre_map(at, act)["ok"] and (
+                    world_actions.validate_move_unit_destination(wm, at, act)["ok"]
+                ):
+                    seen.add(to)
+                    onward(world_actions.apply_move_unit(wm, at, act), seen)
+            return seen
+
+        assert set(world_actions.reachable_tiles(wm, snap, 2)) == onward(snap, set()) - {start}

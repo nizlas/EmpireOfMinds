@@ -12,11 +12,13 @@ World movement is implemented server-side in `server/app/domain/world_actions.py
 
 **Movement points (owner, 2026-12-31; `server/app/domain/movement_points.py`):**
 
-- A unit's budget is its type's `max_movement`, today **2** for Warrior, Settler and Bronze-Armed Warrior. Every legal step costs **1**, whatever the ground. Without points left a step rejects `movement_exhausted`.
+- A unit's budget is its type's `max_movement`, today **2** for Warrior, Settler and Bronze-Armed Warrior. A step costs **1** onto open ground and **2** into forest (owner, 2027-01-01; the default for every unit type). Without points left a step rejects `movement_exhausted`; with too few for that tile, `not_enough_movement`.
+- Only the entered tile counts: leaving forest costs what the next tile costs. A city's own tile costs 1 even where the map has forest, as no trees stand there.
 - The budget is filled when the owner's own turn begins, never during the opponent's turn. A newly produced unit starts full.
-- An attack needs at least **1** point and uses up all that is left. One attack per own turn, and no movement after it. Moving onto a defeated defender's tile is part of the attack, not a step.
+- An attack needs at least **1** point and uses up all that is left, in forest too. One attack per own turn, and no movement after it. Moving onto a defeated defender's tile is part of the attack, not a step.
 - Founding a city needs no point.
 - The points left are stored in the match (`remaining_movement`), so reopening a match gives none back. A unit saved before this reads as full, or as spent if it has attacked this turn.
+- **Reach:** for a selected unit the server lists every tile it can get to this turn by steps alone (`reachable_tiles`), found by taking the legal steps one after another. The client draws one line around them and works out nothing itself. Each step is still its own action.
 
 **Two units on a tile (owner, 2026-12-31; `server/app/domain/tile_occupancy.py`):**
 
@@ -26,7 +28,7 @@ World movement is implemented server-side in `server/app/domain/world_actions.py
 **Escort (owner, 2026-12-31):**
 
 - Own units sharing a tile can be linked with `set_escort`, and the link ended the same way. Sharing a tile is not a link in itself.
-- When either linked unit takes a step, both do. Both must have room and a point left, and both pay; otherwise neither moves (`escort_movement_exhausted`). Unlinked units move separately.
+- When either linked unit takes a step, both do. Both must have room and the points for the tile, and both pay; otherwise neither moves (`escort_movement_exhausted`). Unlinked units move separately.
 - Linking and unlinking are free and give no points or attack back. The link is saved with the match, as `escorted_by` on the civilian unit.
 - The link ends when the settler founds a city or when either unit dies or changes owner. Combat with an escort, and capture: [ACTIONS.md](ACTIONS.md), "Escort and capture".
 
