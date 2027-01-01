@@ -260,3 +260,66 @@ def test_every_tile_shown_as_reachable_can_be_reached(client: TestClient) -> Non
             return seen
 
         assert set(world_actions.reachable_tiles(wm, snap, 2)) == onward(snap, set()) - {start}
+
+
+def _way(path, unit_id=2, actor=0) -> dict:
+    return {**_move(actor, unit_id, path[0], path[-1]), "path": [list(t) for t in path[1:]]}
+
+
+def test_a_whole_way_is_one_action_with_the_steps_rules(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    body = _get_legal(client, match_id, 0, token=tokens[0], selected_unit_id=2).json()
+    rows = {tuple(a["to"]): a for a in body["actions"] if a["action_type"] == "move_unit"}
+    assert sorted(rows) == [tuple(t) for t in body["reachable_tiles"]]
+    assert "path" not in rows[(3, 1)] and len(rows[(4, 0)]["path"]) == 2
+
+    # Step by step in one match, all at once in another: the same outcome.
+    other, other_tokens, _ = _start_world_match(client)
+    row = rows[(4, 0)]
+    at = (2, 1)
+    for to in row["path"]:
+        slow = _ok(client, other, _move(0, 2, at, to), other_tokens)
+        at = tuple(to)
+    r = _post(client, match_id, row, tokens[0]).json()
+    assert r["accepted"] and r["snapshot"]["units"] == slow["units"]
+    assert r["snapshot"]["knowledge"] == slow["knowledge"]  # what was seen on the way too
+    assert r["snapshot"]["revision"] == 1 and r["event"]["path"] == row["path"]
+    assert (r["event"]["from"], r["event"]["to"]) == ([2, 1], [4, 0])
+
+
+def test_a_way_is_refused_whole(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    before = file_store.read_snapshot(match_id)
+    for action, reason in (
+        (_way([(2, 1), (3, 1), (4, 0), (5, 0)]), "movement_exhausted"),
+        (_way([(2, 1), (4, 0)]), "destination_not_adjacent"),
+        (_way([(2, 1), (3, 1), (2, 1), (3, 1)]), "movement_exhausted"),
+        ({**_way([(2, 1), (3, 1), (4, 0)]), "to": [3, 1]}, "malformed_action"),
+        ({**_move(0, 2, (2, 1), (3, 1)), "path": []}, "malformed_action"),
+        ({**_move(0, 2, (2, 1), (3, 1)), "path": [[3, True]]}, "malformed_action"),
+        ({**_move(0, 2, (2, 1), (3, 1)), "path": "x"}, "malformed_action"),
+    ):
+        _assert_reject(_post(client, match_id, action, tokens[0]), reason)
+    assert file_store.read_snapshot(match_id) == before
+
+
+def test_a_pair_walks_the_way_together(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    _edit_unit(match_id, 1, position=[2, 1], escorted_by=2)
+    r = _post(client, match_id, _way([(2, 1), (3, 1), (4, 0)]), tokens[0]).json()
+    snap = r["snapshot"]
+    assert _unit(snap, 1)["position"] == _unit(snap, 2)["position"] == [4, 0]
+    assert _left(snap, 1) == _left(snap, 2) == 0 and r["event"]["escort_partner_id"] == 1
+
+
+def test_something_unseen_in_the_way_stops_the_unit_before_it(client: TestClient, monkeypatch) -> None:
+    """The refusal of the whole way must not give away what is out of sight."""
+    from app.domain import player_knowledge
+
+    match_id, tokens, _ = _start_world_match(client)
+    _edit_unit(match_id, 4, position=[4, 0])
+    sight = player_knowledge.visible_to
+    monkeypatch.setattr(player_knowledge, "visible_to", lambda *a: sight(*a) - {(4, 0)})
+    r = _post(client, match_id, _way([(2, 1), (3, 1), (4, 0)]), tokens[0]).json()
+    assert r["accepted"] and (r["event"]["to"], r["event"]["path"]) == ([3, 1], [[3, 1]])
+    assert _unit(r["snapshot"], 2)["position"] == [3, 1] and _left(r["snapshot"], 2) == 1

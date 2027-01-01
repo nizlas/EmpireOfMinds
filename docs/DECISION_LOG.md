@@ -2808,3 +2808,11 @@ Rules: MOVEMENT_RULES.md, "Sight and memory".
 Decision (project owner): where a player has seen part of a foreign realm, its border is shown as it truly runs, a little way into the unseen land, so that the line disappears into the mist. An invented continuation is not enough. So the server tells whose those tiles are, and nothing else of them. Of a realm never seen nothing is told.
 
 Rules: MOVEMENT_RULES.md, "Sight and memory".
+
+## 2027-01-01 - Moving by press, hold and release
+
+Decision (project owner): a unit goes straight to any tile within its reach. While the button is held the way is shown; the unit goes only on release, and a release outside the reach or on its own tile does nothing. The green symbols are removed. Moves over several turns wait.
+
+The whole way is one action, so that the unit walks it without stops and the server alone chooses and judges the steps. The step rules are unchanged.
+
+Rules: MOVEMENT_RULES.md, "World movement v1".

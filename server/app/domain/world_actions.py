@@ -341,37 +341,69 @@ def step_cost_onto(world_map: WorldMap, snap: dict[str, Any], tile: tuple[int, i
     return movement_points.step_cost(forest and city_at(snap, tile) is None)
 
 
-def reachable_tiles(
+def walk(
+    world_map: WorldMap, snap: dict[str, Any], action: dict[str, Any]
+) -> tuple[list[dict[str, Any]], str]:
+    """Takes a move_unit action step by step, each by the rules of a single step.
+    Returns the snapshot after each step taken, and why it stopped before the end ("" if
+    it did not)."""
+    taken: list[dict[str, Any]] = []
+    at = action["from"]
+    for to in action.get("path", [action["to"]]):
+        step = {**action, "from": at, "to": to}
+        step.pop("path", None)
+        for check in (
+            lambda: validate_move_unit_pre_map(snap, step),
+            lambda: validate_move_unit_destination(world_map, snap, step),
+        ):
+            vr = check()
+            if not vr["ok"]:
+                return taken, str(vr["reason"])
+        snap = apply_move_unit(world_map, snap, step)
+        taken.append(snap)
+        at = to
+    return taken, ""
+
+
+def routes(
     world_map: WorldMap, snap: dict[str, Any], unit_id: int
-) -> list[tuple[int, int]]:
-    """Every tile the unit can stand on this turn by steps alone, its own excluded.
-    Found by taking the legal steps one after another, so the step rules decide."""
+) -> dict[tuple[int, int], list[tuple[int, int]]]:
+    """Every tile the unit can stand on this turn by steps alone, its own excluded, with
+    the way there: the one that leaves most movement points, then the one with fewest
+    steps. Found by taking the legal steps one after another, so the step rules decide."""
     start = _tile(_unit_by_id(snap, unit_id)["position"])
     best = {start: remaining_movement(_unit_by_id(snap, unit_id))}
-    queue = [snap]
+    ways: dict[tuple[int, int], list[tuple[int, int]]] = {start: []}
+    queue = [(snap, [])]
     while queue:
-        at = queue.pop(0)
+        at, way = queue.pop(0)
         unit = _unit_by_id(at, unit_id)
         q, r = _tile(unit["position"])
         for dq, dr in DIRECTIONS:
-            step = {
+            to = (q + dq, r + dr)
+            taken, _ = walk(world_map, at, {
                 "schema_version": SCHEMA_VERSION,
                 "action_type": MOVE_UNIT_ACTION_TYPE,
                 "actor_id": int(unit["owner_id"]),
                 "unit_id": unit_id,
                 "from": [q, r],
-                "to": [q + dq, r + dr],
-            }
-            if not validate_move_unit_pre_map(at, step)["ok"]:
-                break
-            if not validate_move_unit_destination(world_map, at, step)["ok"]:
+                "to": list(to),
+            })
+            if not taken:
                 continue
-            after = apply_move_unit(world_map, at, step)
-            left = remaining_movement(_unit_by_id(after, unit_id))
-            if left > best.get((q + dq, r + dr), -1):
-                best[(q + dq, r + dr)] = left
-                queue.append(after)
-    return sorted(t for t in best if t != start)
+            left = remaining_movement(_unit_by_id(taken[-1], unit_id))
+            if left > best.get(to, -1):
+                best[to] = left
+                ways[to] = [*way, to]
+                queue.append((taken[-1], ways[to]))
+    del ways[start]
+    return dict(sorted(ways.items()))
+
+
+def reachable_tiles(
+    world_map: WorldMap, snap: dict[str, Any], unit_id: int
+) -> list[tuple[int, int]]:
+    return list(routes(world_map, snap, unit_id))
 
 
 def _owned_city_count(snap: dict[str, Any], owner_id: int) -> int:
@@ -509,6 +541,13 @@ def validate_move_unit_pre_map(snap: dict[str, Any], action: dict[str, Any]) -> 
         return _fail("malformed_action")
     if not _is_coord_pair(action["from"]) or not _is_coord_pair(action["to"]):
         return _fail("malformed_action")
+    if "path" in action:
+        path = action["path"]
+        if (
+            not isinstance(path, list) or not path
+            or not all(_is_coord_pair(tile) for tile in path) or path[-1] != action["to"]
+        ):
+            return _fail("malformed_action")
 
     if int(action["actor_id"]) != _current_player_id(snap):
         return _fail("not_current_player")

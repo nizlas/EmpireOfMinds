@@ -42,6 +42,13 @@
 extends Node3D
 
 signal terrain_picked(pick: Dictionary)
+# A left press, before it is known what it becomes. Whoever wants the press for itself
+# answers with hold(); then the camera stays still, hold_moved tells every physics frame
+# what the pointer is over, and hold_ended what it was released over. {} = nothing that
+# counts: off the map, over a control, or called off (right button, window left).
+signal terrain_pressed(pick: Dictionary)
+signal hold_moved(pick: Dictionary)
+signal hold_ended(pick: Dictionary)
 
 const Ts08CutLattice = preload("res://domain/world/ts08_cut_lattice.gd")
 const Ts08HeightSolver = preload("res://domain/world/ts08_height_solver.gd")
@@ -85,6 +92,10 @@ var _pending_pick_screen_pos := Vector2.ZERO
 var _pick_requested := false
 var _click_candidate := false
 var _click_start_pos := Vector2.ZERO
+var _press_requested := false
+var _held := false
+var _hold_released := false
+var _pointer := Vector2.ZERO
 
 
 # Builds the full terrain world from an already constructed authoritative
@@ -232,16 +243,23 @@ func peek_at_screen_position(screen_pos: Vector2) -> Dictionary:
 func _unhandled_input(event: InputEvent) -> void:
 	var motion := event as InputEventMouseMotion
 	if motion != null:
+		_pointer = motion.position
 		if _click_candidate and motion.position.distance_to(_click_start_pos) > CLICK_MAX_DRAG_PX:
 			_click_candidate = false
 		return
 	var button := event as InputEventMouseButton
+	if button != null and button.button_index == MOUSE_BUTTON_RIGHT and button.pressed:
+		_call_off_hold()
 	if button == null or button.button_index != MOUSE_BUTTON_LEFT:
 		return
+	_pointer = button.position
 	if button.pressed:
 		_click_candidate = not button.shift_pressed
 		_click_start_pos = button.position
+		_press_requested = _click_candidate
+		_hold_released = false
 		return
+	_hold_released = true
 	if not _click_candidate:
 		return
 	_click_candidate = false
@@ -249,7 +267,37 @@ func _unhandled_input(event: InputEvent) -> void:
 	_pick_requested = true
 
 
+# Keeps the press that terrain_pressed just told of: no camera turn and no click from it.
+func hold() -> void:
+	_held = true
+	camera.end_gesture()
+
+
+func _call_off_hold() -> void:
+	_press_requested = false
+	if _held:
+		_held = false
+		hold_ended.emit({})
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_call_off_hold()
+
+
 func _physics_process(_delta: float) -> void:
+	if _press_requested:
+		_press_requested = false
+		terrain_pressed.emit(_resolve_screen_pick(_click_start_pos))
+	if _held:
+		_click_candidate = false
+		_pick_requested = false
+		var over := {} if get_viewport().gui_get_hovered_control() != null else _resolve_screen_pick(_pointer)
+		if _hold_released:
+			_held = false
+			hold_ended.emit(over)
+		else:
+			hold_moved.emit(over)
 	if not _pick_requested:
 		return
 	_pick_requested = false

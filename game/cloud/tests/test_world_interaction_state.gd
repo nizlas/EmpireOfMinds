@@ -195,7 +195,23 @@ func _init() -> void:
 		st.movement_area() == [Vector2i(1, 1), Vector2i(0, 1), Vector2i(3, 1)],
 		"the movement area is the unit's tile and the served ones, as served"
 	)
+	var long_row := _move_row(1, [1, 1], [3, 1])
+	long_row["path"] = [[2, 1], [3, 1]]
+	st.accept_selection_legal_actions(st.begin_selection_fetch(), _selection_response(0, 1, rows + [long_row]))
+	_check(
+		st.route_to(Vector2i(3, 1)) == [Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1)]
+			and st.route_to(Vector2i(0, 1)) == [Vector2i(1, 1), Vector2i(0, 1)]
+			and st.route_to(Vector2i(1, 1)).is_empty() and st.route_to(Vector2i(4, 1)).is_empty(),
+		"a route is the unit's tile and the served way"
+	)
+	_check(st.classify_pick(_tile_pick(3, 1)) == {"kind": "submit_move", "action": long_row}, "a tile further off submits its exact row")
+	_check(
+		st.walk_can_start(_tile_pick(1, 1)) and st.walk_can_start(_tile_pick(3, 1))
+			and not st.walk_can_start(_tile_pick(4, 1)) and not st.walk_can_start({}),
+		"a move starts on the unit's own tile or within its reach"
+	)
 	st.clear_selection()
+	_check(not st.walk_can_start(_tile_pick(1, 1)), "and never without a selected unit")
 	_check(st.movement_area().is_empty(), "no movement area without a selection")
 	st.select_unit(1)
 	st.accept_selection_legal_actions(st.begin_selection_fetch(), _selection_response(0, 1, rows))

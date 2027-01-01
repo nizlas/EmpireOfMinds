@@ -86,6 +86,7 @@ var map_labels = null
 var ground_overlay = null
 # Mist over unseen land, and dimmed land out of sight.
 var mist = null
+var _walk_left_start := false  # the pointer has been off the unit's own tile
 # Trees on logical forest, and the managed city's tiles with their workers.
 var forest_view = null
 var city_tiles_view = null
@@ -438,6 +439,9 @@ func _setup_interaction() -> void:
 	city_tiles_view.attach(world)
 	if not world.terrain_picked.is_connected(_on_terrain_picked):
 		world.terrain_picked.connect(_on_terrain_picked)
+		world.terrain_pressed.connect(_on_terrain_pressed)
+		world.hold_moved.connect(_on_hold_moved)
+		world.hold_ended.connect(_on_hold_ended)
 	CloudPlayerIdentityScript.apply_from_snapshot(snapshot)
 	var directives: Dictionary = interaction.apply_snapshot(snapshot)
 	_summary_refetch_needed = bool(directives.get("summary", false))
@@ -494,6 +498,31 @@ func _on_terrain_picked(pick: Dictionary) -> void:
 			_refresh_interaction_ui()
 		_:
 			pass
+
+
+# Moving a unit: press on a tile within its reach, or on its own, and the way there is
+# shown for as long as the button is held. Releasing within reach goes there. Releasing
+# outside it or back on the unit's own tile does nothing.
+func _on_terrain_pressed(pick: Dictionary) -> void:
+	if interaction == null or _request_busy or not interaction.walk_can_start(pick):
+		return
+	_walk_left_start = false
+	world.hold()
+
+
+func _on_hold_moved(pick: Dictionary) -> void:
+	var tile = pick.get("tile") if str(pick.get("kind", "")) == "tile" else null
+	_walk_left_start = _walk_left_start or tile != interaction.selected_tile()
+	ground_overlay.set_route(interaction.route_to(tile) if tile != null else [])
+
+
+func _on_hold_ended(pick: Dictionary) -> void:
+	_on_hold_moved(pick)
+	ground_overlay.set_route([])
+	var goes: bool = str(pick.get("kind", "")) == "tile" and not interaction.route_to(pick["tile"]).is_empty()
+	# A plain click on the unit's own tile is a selection as before.
+	if goes or not _walk_left_start:
+		await _on_terrain_picked(pick)
 
 
 # Pointing at an attack target shows the strengths of that attack on its label.
@@ -679,6 +708,11 @@ func _submit_action(action_row: Dictionary) -> void:
 	if interaction != null and str(action_row.get("action_type", "")) in ["move_unit", "capture_unit"] or bool(city_event.get("city_captured", false)):
 		gated_unit = int(action_row.get("unit_id", action_row.get("attacker_id", -1)))
 		interaction.enter_arrival_gate(gated_unit, int(resp.get("revision", -1)))
+	var moved = resp.get("event")
+	if str(action_row.get("action_type", "")) == "move_unit" and moved is Dictionary and moved.has("path") and units_view != null:
+		var way: Array = moved["path"].map(func(t): return world.tile_anchors[Vector2i(int(t[0]), int(t[1]))])
+		for id in [gated_unit, int(moved.get("escort_partner_id", gated_unit))]:
+			units_view.set_way(id, way)
 	_apply_authoritative_snapshot(snap as Dictionary)
 	if not city_event.is_empty() and gated_unit < 0 and units_view != null and world != null:
 		var at: Array = city_event["city_position"]
@@ -1097,7 +1131,6 @@ func _refresh_interaction_ui() -> void:
 	if markers != null:
 		markers.set_markers(
 			interaction.selected_tile(),
-			interaction.destination_tiles(),
 			interaction.attack_target_tiles(),
 		)
 	if units_view != null:

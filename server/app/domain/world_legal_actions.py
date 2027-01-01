@@ -15,8 +15,9 @@ Selected-unit ordering is deterministic: ALL legal attack_unit, capture_unit and
 attack_city rows first (canonical DIRECTIONS order of the target tile; a tile never
 gives more than one),
 then the found_city row when legal, then the set_escort row when another own unit
-is on the tile, then all legal move_unit rows (canonical DIRECTIONS order of
-the destination tile). Unit summaries count all of them;
+is on the tile, then all legal move_unit rows (the single steps in canonical
+DIRECTIONS order of the destination tile, then a row with its ``path`` for every tile
+further off that the unit can reach this turn). Unit summaries count all of them;
 settlers stay non-attacking and a unit that has attacked or has no movement
 points left advertises neither attacks nor moves (enforced by the validators).
 The response also carries unit_combat, the unit's effective strength for display
@@ -77,11 +78,13 @@ def _end_turn_action(actor_id: int) -> dict[str, Any]:
 
 def _move_actions_for_unit(
     snap: dict[str, Any],
+    known: dict[str, Any],
     world_map: WorldMap,
     actor_id: int,
     unit: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    """Submit-ready move_unit rows (exact N7a POST shape), DIRECTIONS order."""
+    """Submit-ready move_unit rows: the single steps in DIRECTIONS order, then one row
+    with its whole ``path`` for every tile further off, by tile."""
     from_q = int(unit["position"][0])
     from_r = int(unit["position"][1])
     out: list[dict[str, Any]] = []
@@ -99,6 +102,11 @@ def _move_actions_for_unit(
         if not world_actions.validate_move_unit_destination(world_map, snap, act)["ok"]:
             continue
         out.append(act)
+    if not out:
+        return out
+    for to, path in world_actions.routes(world_map, known, int(unit["id"])).items():
+        if len(path) > 1:
+            out.append({**out[0], "to": list(to), "path": [list(t) for t in path]})
     return out
 
 
@@ -340,6 +348,7 @@ def _set_current_research_actions(
 
 def _unit_action_count(
     snap: dict[str, Any],
+    known: dict[str, Any],
     world_map: WorldMap,
     actor_id: int,
     unit: dict[str, Any],
@@ -348,7 +357,7 @@ def _unit_action_count(
         len(_attack_actions_for_unit(snap, world_map, actor_id, unit))
         + len(_found_city_action_if_legal(snap, actor_id, unit))
         + len(_set_escort_actions_for_unit(snap, actor_id, unit))
-        + len(_move_actions_for_unit(snap, world_map, actor_id, unit))
+        + len(_move_actions_for_unit(snap, known, world_map, actor_id, unit))
     )
 
 
@@ -406,7 +415,7 @@ def compute_world_legal_actions_payload(
             actions.extend(attacks)
             actions.extend(_found_city_action_if_legal(snap, actor_id, unit))
             actions.extend(_set_escort_actions_for_unit(snap, actor_id, unit))
-            actions.extend(_move_actions_for_unit(snap, world_map, actor_id, unit))
+            actions.extend(_move_actions_for_unit(snap, known, world_map, actor_id, unit))
             out["unit_combat"] = _unit_combat_payload(unit)
             out["reachable_tiles"] = [
                 list(t) for t in world_actions.reachable_tiles(world_map, known, int(unit["id"]))
@@ -449,7 +458,7 @@ def compute_world_legal_actions_payload(
         unit_summaries.append(
             {
                 "unit_id": int(u["id"]),
-                "legal_action_count": _unit_action_count(snap, world_map, actor_id, u),
+                "legal_action_count": _unit_action_count(snap, known, world_map, actor_id, u),
             }
         )
     out["unit_summaries"] = unit_summaries

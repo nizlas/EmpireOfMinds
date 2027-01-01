@@ -160,6 +160,44 @@ func _run() -> void:
 	)
 	_check(_ui.focused_tile == _tile_a, "cliff click leaves the focus unchanged")
 
+	# 11. A press that someone holds: the pointer is followed, the camera stays still
+	# and no click comes of it.
+	var told := []
+	var hold := func(_pick): _world.hold()
+	_world.terrain_pressed.connect(hold)
+	_world.hold_moved.connect(func(pick): told.append(["moved", pick.get("tile")]))
+	_world.hold_ended.connect(func(pick): told.append(["ended", pick.get("tile")]))
+	var yaw_held: float = _camera.yaw_deg
+	_press(_tile_pos_a)
+	await _settle()
+	_move_line(_tile_pos_a, _tile_pos_b, 6)
+	await _settle()
+	_check(told.has(["moved", _tile_a]) and told[-1] == ["moved", _tile_b], "a held press tells what it is over")
+	_release(_tile_pos_b)
+	await _settle()
+	_check(told[-1] == ["ended", _tile_b], "and where it is released")
+	_check(_camera.yaw_deg == yaw_held and _ui.focused_tile == _tile_a, "without turning the camera or clicking")
+	told.clear()
+	_press(_tile_pos_b)
+	_release(_tile_pos_b)
+	await _settle()
+	_check(told == [["ended", _tile_b]], "a click quicker than a physics frame is held and released")
+	told.clear()
+	_press(_tile_pos_a)
+	await _settle()
+	var right := InputEventMouseButton.new()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	right.pressed = true
+	right.position = _tile_pos_a
+	_deliver(right)
+	_check(told[-1] == ["ended", null], "the right button calls it off")
+	right.pressed = false
+	_deliver(right)
+	_release(_tile_pos_a)
+	await _settle()
+	_check(told[-1] == ["ended", null], "and the release after it means nothing")
+	_world.terrain_pressed.disconnect(hold)
+
 	# Camera movement itself stayed functional under the new classification.
 	var yaw_before: float = _camera.yaw_deg
 	_orbit_drag(_tile_pos_a, _tile_pos_a + Vector2(DRAG_PX, 0.0))

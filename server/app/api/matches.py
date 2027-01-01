@@ -217,38 +217,42 @@ def _world_viewer(
 
 
 def _handle_world_move_unit(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    """One step, or with ``path`` every step to ``to`` in one action. What the player
+    knows decides whether the whole way may be tried; something out of sight in the way
+    stops the unit before it, and the steps taken stand."""
     vr = world_actions.validate_move_unit_pre_map(snap, action)
     if not vr["ok"]:
         return _reject(str(vr["reason"]))
 
     world_map = _resolve_world_map_or_500(snap)
 
-    vr = world_actions.validate_move_unit_destination(world_map, snap, action)
-    if not vr["ok"]:
-        return _reject(str(vr["reason"]))
+    if len(action.get("path", [])) > 1:
+        _, reason = world_actions.walk(world_map, _known_to_actor(snap, action), action)
+        if reason:
+            return _reject(reason)
+    taken, reason = world_actions.walk(world_map, snap, action)
+    if not taken:
+        return _reject(reason)
 
-    new_snap = world_actions.apply_move_unit(world_map, snap, action)
-    new_revision = int(new_snap["revision"])
-    log_index = len(file_store.read_events(match_id))
-    accepted_at = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    # Every tile passed shows the player what is seen from there.
+    before = snap
+    for passed in taken[:-1]:
+        before = player_knowledge.after_action(before, passed, world_map)
+    new_snap = {**taken[-1], "revision": int(snap["revision"]) + 1}
+    end = world_actions.unit_by_id(new_snap, int(action["unit_id"]))["position"]
     event = {
-        "index": log_index,
-        "revision": new_revision,
-        "schema_version": int(action["schema_version"]),
-        "action_type": world_actions.MOVE_UNIT_ACTION_TYPE,
-        "actor_id": int(action["actor_id"]),
+        **_world_event_head(match_id, new_snap, action),
         "unit_id": int(action["unit_id"]),
         "from": [int(action["from"][0]), int(action["from"][1])],
-        "to": [int(action["to"][0]), int(action["to"][1])],
-        "result": "accepted",
-        "accepted_at": accepted_at,
+        "to": [int(end[0]), int(end[1])],
+        "path": [list(t) for t in action.get("path", [action["to"]])[: len(taken)]],
     }
     partner = world_actions.escort_partner(
         snap, world_actions.unit_by_id(snap, int(action["unit_id"]))
     )
     if partner is not None:
         event["escort_partner_id"] = int(partner["id"])
-    return _store_world_action(match_id, snap, new_snap, event)
+    return _store_world_action(match_id, before, new_snap, event)
 
 
 def _write_world_snapshot(

@@ -24,6 +24,7 @@
 # - Movement area: one line around the tiles the server says the selected unit
 #   can reach this turn. It runs a little inside the outline, clear of realm
 #   borders and of the rounded rims of cliffs and the map's edge.
+# - Route: a dashed line along the tiles a unit would pass, with a ring where it ends.
 #
 # No collision, no input: clicks go to the terrain as before. The terrain is
 # read, never changed or rebuilt.
@@ -38,6 +39,8 @@ const KIND_GRID := 0
 const KIND_BORDER := 1
 const KIND_CITY := 2
 const KIND_MOVEMENT := 3
+const KIND_ROUTE := 4
+const MOST_ROUTE_POINTS := 32  # as in the shader
 # Triangles farther than this from the outline hold no border pixels.
 const BORDER_REACH := 0.25
 const GRID_REACH := 0.05
@@ -58,11 +61,13 @@ var _border: MeshInstance3D = null
 var _city: MeshInstance3D = null
 var _grid: MeshInstance3D = null
 var _movement: MeshInstance3D = null
+var _route: MeshInstance3D = null
 var _shown_territory := []
 var _viewer := -1
 var _seen := {}  # tiles whose owner the viewer knows; empty when all is known
 var _shown_city: Array = []
 var _shown_movement: Array = []
+var _shown_route: Array = []
 # "q,r|edge mask" -> [vertices, distances]; a new city rebuilds only its own hexes.
 var _border_cache := {}
 
@@ -74,6 +79,7 @@ func _init() -> void:
 	_border = _make_layer("RealmBorders", KIND_BORDER)
 	_grid.visible = false
 	_movement = _make_layer("MovementArea", KIND_MOVEMENT)
+	_route = _make_layer("Route", KIND_ROUTE)
 
 
 # `world` is a built TerrainWorld. The lattice emits its triangles hex by hex in
@@ -154,6 +160,30 @@ func set_movement_area(tiles: Array) -> void:
 		return
 	_shown_movement = tiles.duplicate()
 	_movement.mesh = _build_movement_area(tiles)
+
+
+# The tiles from where the unit stands to where it would go; [] for none.
+func set_route(tiles: Array) -> void:
+	if _geometry == null or tiles == _shown_route:
+		return
+	_shown_route = tiles.duplicate()
+	var points := PackedVector2Array()
+	points.resize(MOST_ROUTE_POINTS)
+	var vertices := PackedVector3Array()
+	var distances := PackedVector2Array()
+	for i in mini(tiles.size(), MOST_ROUTE_POINTS):
+		points[i] = _center(tiles[i])
+		var part := _hex_surface(tiles[i], [], INF)
+		vertices.append_array(part[0])
+		distances.append_array(part[1])
+	var material := _route.material_override as ShaderMaterial
+	material.set_shader_parameter("route", points)
+	material.set_shader_parameter("route_points", mini(tiles.size(), MOST_ROUTE_POINTS))
+	_route.mesh = _mesh(vertices, distances)
+
+
+func shown_route() -> Array:
+	return _shown_route
 
 
 # --- outlines -----------------------------------------------------------------
@@ -409,12 +439,12 @@ static func _mesh(
 	return mesh
 
 
-# Drawn in the order grid, city area, border, movement area.
+# Drawn in the order grid, city area, border, movement area, route.
 func _make_layer(layer_name: String, kind: int) -> MeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = OVERLAY_SHADER
 	material.set_shader_parameter("kind", kind)
-	material.render_priority = [0, 2, 1, 3][kind]
+	material.render_priority = [0, 2, 1, 3, 4][kind]
 	var layer := MeshInstance3D.new()
 	layer.name = layer_name
 	layer.material_override = material
