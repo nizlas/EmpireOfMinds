@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from pathlib import Path
 
 import pytest
@@ -163,3 +164,115 @@ def test_the_other_player_can_win(client: TestClient) -> None:
     _ok(client, match_id, _research(1, EXPEDITION), tokens)
     won = _ok(client, match_id, _end_turn(1), tokens)
     assert won["match_result"]["winner_id"] == 1
+
+
+# ---------------------------------------------------------------- giving up
+
+
+def _give_up(actor: int, **extra) -> dict:
+    return {"schema_version": 1, "action_type": "give_up", "actor_id": actor, **extra}
+
+
+def _host_token(match_id: str) -> str:
+    return file_store.read_meta(match_id)["host_token"]
+
+
+@pytest.mark.parametrize("own_turn", [True, False])
+@pytest.mark.parametrize("quitter", [0, 1])
+def test_giving_up_hands_the_match_to_the_opponent(
+    client: TestClient, quitter: int, own_turn: bool
+) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    before = _found_capital(client, match_id, tokens[0])
+    before = file_store.read_snapshot(match_id)
+    if own_turn != (quitter == 0):
+        before = _ok(client, match_id, _end_turn(0), tokens)
+    count = len(file_store.read_events(match_id))
+
+    ended = _ok(client, match_id, _give_up(quitter), tokens)
+    revision = before["revision"] + 1
+    result = {"winner_id": 1 - quitter, "reason": "gave_up", "revision": revision}
+    # Nothing but the result: cities, units and the turn are as they were.
+    assert ended == {**before, "revision": revision, "match_result": result}
+    events = file_store.read_events(match_id)[count:]
+    assert [e["action_type"] for e in events] == ["give_up", "match_finished"]
+    assert events[0]["actor_id"] == quitter and events[1]["winner_id"] == 1 - quitter
+    assert [e["index"] for e in events] == [count, count + 1]
+    assert {e["revision"] for e in events} == {revision}
+
+    # Repeated, by the other player, by the host, and ordinary play: all refused.
+    for action, token in [
+        (_give_up(quitter), tokens[quitter]), (_give_up(1 - quitter), tokens[1 - quitter]),
+        (_give_up(1 - quitter), _host_token(match_id)),
+        (_end_turn(0), tokens[0]), (_end_turn(1), tokens[1]),
+    ]:
+        _assert_reject(_post(client, match_id, action, token), "match_finished")
+    with TestClient(app) as again:
+        assert again.get(f"/v1/matches/{match_id}").json()["snapshot"] == ended
+        listed = again.get("/v1/matches?status=finished").json()["matches"]
+        assert [(m["match_id"], m["match_result"]) for m in listed] == [(match_id, result)]
+        assert again.get("/v1/matches?status=ongoing").json()["matches"] == []
+
+
+def test_only_ones_own_player_can_give_up(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    before = file_store.read_snapshot(match_id)
+    for action, token, reason in [
+        (_give_up(0), tokens[1], "seat_not_allowed"),
+        (_give_up(1), tokens[0], "seat_not_allowed"),
+        (_give_up(0), None, "missing_seat_token"),
+        (_give_up(0), "st_wrong", "invalid_seat_token"),
+        (_give_up(7), _host_token(match_id), "seat_not_allowed"),
+        (_give_up(True), tokens[1], "malformed_action"),
+        (_give_up(0, schema_version=2), tokens[0], "unsupported_schema_version"),
+        # Other actions still belong to the player whose turn it is.
+        (_end_turn(1), tokens[1], "not_current_player"),
+    ]:
+        _assert_reject(_post(client, match_id, action, token), reason)
+    assert file_store.read_snapshot(match_id) == before
+
+
+@pytest.mark.parametrize("actor", [0, 1])
+def test_the_host_credential_gives_up_for_the_named_player(client: TestClient, actor: int) -> None:
+    """One-PC debug plays both sides with the host credential."""
+    match_id, _, _ = _start_world_match(client)
+    body = _post(client, match_id, _give_up(actor), _host_token(match_id)).json()
+    assert body["snapshot"]["match_result"]["winner_id"] == 1 - actor
+
+
+def test_giving_up_needs_a_running_match_of_two(client: TestClient) -> None:
+    staging = client.post("/v1/matches", json={"match_kind": "world_map"}).json()
+    _assert_reject(
+        _post(client, staging["match_id"], _give_up(0), staging["host_token"]), "match_not_ongoing"
+    )
+    match_id, tokens, _ = _start_world_match(client)
+    snap = file_store.read_snapshot(match_id)
+    snap["turn_state"]["players"] = [0, 1, 2]
+    file_store.write_snapshot(match_id, snap)
+    _assert_reject(_post(client, match_id, _give_up(0), tokens[0]), "not_a_two_player_match")
+
+
+def test_simultaneous_actions_leave_one_result(client: TestClient) -> None:
+    """Both give up while the current player also ends the turn."""
+    match_id, tokens, _ = _start_world_match(client)
+    replies: list[dict] = []
+    start = threading.Barrier(6)
+
+    def send(action: dict) -> None:
+        start.wait()
+        replies.append(_post(client, match_id, action, tokens[action["actor_id"]]).json())
+
+    threads = [
+        threading.Thread(target=send, args=(a,))
+        for a in [_give_up(0), _give_up(1), _end_turn(0)] * 2
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    won = [r for r in replies if r["accepted"] and r["event"]["action_type"] == "give_up"]
+    assert len(replies) == 6 and len(won) == 1
+    assert file_store.read_snapshot(match_id) == won[0]["snapshot"]
+    events = file_store.read_events(match_id)
+    assert [e["index"] for e in events] == list(range(len(events)))
+    assert [e["action_type"] for e in events].count("match_finished") == 1
