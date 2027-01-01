@@ -120,6 +120,8 @@ func set_state(snapshot: Dictionary, selected_city_id: int) -> void:
 			if not _tiles_by_city.has(int(fact["city_id"])):
 				var owner_id := int(fact["owner_id"])
 				_tiles_by_owner[owner_id] = _tiles_by_owner.get(owner_id, []) + [Vector2i(int(fact["tile"][0]), int(fact["tile"][1]))]
+		for tile in knowledge[0].get("glimpsed", []):
+			_seen[Vector2i(int(tile[0]), int(tile[1]))] = true
 		for fact in knowledge[0].get("border_beyond", []):
 			var tile := Vector2i(int(fact["tile"][0]), int(fact["tile"][1]))
 			_seen[tile] = true

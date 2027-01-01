@@ -89,14 +89,16 @@ def tiles_in_sight(world_map: WorldMap, viewer: TileCoord, steps: int) -> set[Ti
 
 
 def visible_tiles(
-    world_map: WorldMap, units: Iterable[TileCoord], city_lands: Iterable[Iterable[TileCoord]]
+    world_map: WorldMap, units: Iterable[TileCoord], city_lands: Iterable[Iterable[TileCoord]],
+    further: int = 0,
 ) -> set[TileCoord]:
     """What a player sees now: two steps from every unit, and every city's own land
-    with one step beyond it."""
+    with one step beyond it. `further` steps more by the same rule: with one, the edge
+    of the mist, where things are glimpsed, is added."""
     out: set[TileCoord] = set()
     for at in units:
-        out |= tiles_in_sight(world_map, at, UNIT_SIGHT)
+        out |= tiles_in_sight(world_map, at, UNIT_SIGHT + further)
     for land in city_lands:
         for tile in land:
-            out |= tiles_in_sight(world_map, tile, CITY_SIGHT_BEYOND_LAND)
+            out |= tiles_in_sight(world_map, tile, CITY_SIGHT_BEYOND_LAND + further)
     return out
