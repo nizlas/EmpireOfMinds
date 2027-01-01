@@ -36,14 +36,18 @@ const PAN_SPEED_PER_PX := 0.0015
 const ZOOM_STEP_FACTOR := 1.12
 const GLIDE_SECONDS := 0.45
 
-# With a landscape the farthest zoom is the overview: all of it in view at the
-# strategic tilt or steeper, from every direction, with this part of the half window free.
-const OVERVIEW_MARGIN := 0.05
-const OVERVIEW_YAW_STEP_DEG := 5
-# Panning is free up to this part of the farthest zoom. From there to the overview its
-# room shrinks evenly to the least part, so that the map stays in the picture.
-const PAN_FREE_TO := 0.6
-const LEAST_PAN_ROOM := 0.1
+# With a landscape the farthest zoom is where the whole map just fits the window, seen
+# straight down from the direction that suits it best. Maps that need more than
+# FULL_FIT get only this part of the rest, and small maps never less than LEAST_FIT.
+# (owner, 2027-01-01; provisional for larger maps than today's)
+const FULL_FIT := 12.5
+const LARGER_MAP_PART := 0.25
+const LEAST_FIT := 9.0
+const FIT_YAW_STEP_DEG := 5
+# How far the camera backs out past the map's edge, and the height above which the
+# focus is held inside the edge, as parts of the farthest zoom.
+const BACK_OUT := 0.42
+const FREE_HEIGHT := 0.65
 
 var target := Vector3.ZERO
 var yaw_deg := STRATEGIC_YAW_DEG
@@ -60,10 +64,16 @@ var _pan_bounds := AABB()
 # returning the farthest allowed distance for the current view; it only stops
 # zooming OUT and never moves the camera by itself.
 var _zoom_out_limit := Callable()
-# Limits from the landscape (world_surroundings.gd): {} or overview (points that the
-# farthest zoom shows), far, lowest_height (Callable camera position, target -> lowest
+# Limits from the landscape (world_surroundings.gd): {} or outline (the map's convex
+# hull, Vector2 x/z), far, lowest_height (Callable camera position, target -> lowest
 # allowed height).
 var _landscape := {}
+var _sides: Array = []  # [direction out, place along it] for each side of the outline
+# The focus the player chose. `target` is held inside the limits of the view; turning
+# or zooming back gives the chosen focus again.
+var _chosen := Vector3.ZERO
+var _held := Vector3.INF
+var _overview_yaw := STRATEGIC_YAW_DEG  # the direction that suits the map best
 var _aabb := AABB()
 # {} when still, else from_target/to_target/from_distance/to_distance/time.
 var _glide := {}
@@ -84,45 +94,50 @@ func configure_from_aabb(aabb: AABB) -> void:
 
 
 # Zoom and pan that follow the map's own outline, and a camera lifted over the ground
-# it would be in or behind. Ends in the strategic view, which is then the farthest.
+# it would be in or behind. Ends in the strategic view.
 func set_landscape_limits(limits: Dictionary) -> void:
 	_landscape = limits
-	_pan_bounds = _aabb
+	_sides.clear()
+	var outline: PackedVector2Array = limits["outline"]
+	var middle := Vector2(_map_center.x, _map_center.z)
+	for i in outline.size():
+		var out := (outline[i] - outline[i - 1]).orthogonal().normalized()
+		if out.dot(outline[i] - middle) < 0.0:
+			out = -out
+		_sides.append([out, out.dot(outline[i])])
 	far = limits["far"]
-	_fit_overview()
+	_fit_zoom()
 	if is_inside_tree() and not get_viewport().size_changed.is_connected(_on_window_resized):
 		get_viewport().size_changed.connect(_on_window_resized)
 	preset_strategic()
 
 
-func _fit_overview() -> void:
+func _fit_zoom() -> void:
 	var size := get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(5.0, 3.0)
-	_max_distance = maxf(overview_distance(_landscape["overview"], size.x / maxf(size.y, 1.0)), _min_distance)
+	_max_distance = maxf(farthest_zoom(_landscape["outline"], size.x / maxf(size.y, 1.0)), _min_distance)
 
 
-# The distance at which a camera turning around the map's centre at the strategic tilt
-# or steeper has all of `points` in a window `aspect` times as wide as high. One
-# distance for all directions, so that turning never zooms.
-func overview_distance(points: PackedVector3Array, aspect: float) -> float:
-	var half := tan(deg_to_rad(fov) * 0.5) * (1.0 - OVERVIEW_MARGIN)  # vertical
-	var needed := 0.0
-	for pitch in [STRATEGIC_PITCH_DEG, 0.5 * (STRATEGIC_PITCH_DEG + MAX_PITCH_DEG), MAX_PITCH_DEG]:
-		var tilt := deg_to_rad(pitch)
-		for yaw in range(0, 360, OVERVIEW_YAW_STEP_DEG):
-			var turn := deg_to_rad(yaw)
-			var back := Vector3(sin(turn) * cos(tilt), sin(tilt), cos(turn) * cos(tilt))
-			var right := Vector3(cos(turn), 0.0, -sin(turn))
-			var up := back.cross(right)
-			for p in points:
-				var v := p - _map_center
-				needed = maxf(needed, v.dot(back) + maxf(absf(v.dot(right)) / aspect, absf(v.dot(up))) / half)
-	return needed
+# The farthest zoom over a map with this outline in a window `aspect` times as wide as
+# high. One distance for all directions and tilts, so that turning never zooms.
+func farthest_zoom(outline: PackedVector2Array, aspect: float) -> float:
+	var half := tan(deg_to_rad(fov) * 0.5)
+	var fit := INF
+	for yaw in range(0, 180, FIT_YAW_STEP_DEG):
+		var right := Vector2(cos(deg_to_rad(yaw)), -sin(deg_to_rad(yaw)))
+		var needed := 0.0
+		for p in outline:
+			var v := p - Vector2(_map_center.x, _map_center.z)
+			needed = maxf(needed, maxf(absf(v.dot(right)) / aspect, absf(v.dot(right.orthogonal()))) / half)
+		if needed < fit - 1e-3:
+			fit = needed
+			_overview_yaw = yaw
+	return maxf(LEAST_FIT, fit if fit <= FULL_FIT else FULL_FIT + LARGER_MAP_PART * (fit - FULL_FIT))
 
 
 # A view at the farthest zoom stays there; others move only if they are beyond it.
 func _on_window_resized() -> void:
 	var farthest := distance >= _max_distance - 1e-3
-	_fit_overview()
+	_fit_zoom()
 	if farthest and not _zoom_out_limit.is_valid():
 		distance = _max_distance
 	_apply_clamps()
@@ -132,7 +147,8 @@ func _on_window_resized() -> void:
 func preset_strategic() -> void:
 	_glide = {}
 	target = _map_center
-	yaw_deg = STRATEGIC_YAW_DEG
+	_held = Vector3.INF  # a new choice, also if it is where the view is held
+	yaw_deg = STRATEGIC_YAW_DEG if _landscape.is_empty() else _overview_yaw
 	pitch_deg = STRATEGIC_PITCH_DEG
 	distance = _zoomed_out_to(STRATEGIC_ZOOM_FACTOR * _map_extent if _landscape.is_empty() else _max_distance, 0.0)
 	_apply_clamps()
@@ -142,6 +158,7 @@ func preset_strategic() -> void:
 func preset_low_angle() -> void:
 	_glide = {}
 	target = _map_center
+	_held = Vector3.INF  # a new choice, also if it is where the view is held
 	yaw_deg = LOW_ANGLE_YAW_DEG
 	pitch_deg = LOW_ANGLE_PITCH_DEG
 	distance = _zoomed_out_to(LOW_ANGLE_ZOOM_FACTOR * _map_extent, 0.0)
@@ -242,19 +259,59 @@ func _apply_clamps() -> void:
 	yaw_deg = fposmod(yaw_deg, 360.0)
 	pitch_deg = clampf(pitch_deg, MIN_PITCH_DEG, MAX_PITCH_DEG)
 	distance = clampf(distance, _min_distance, _max_distance)
-	if _pan_bounds.size != Vector3.ZERO:
-		var room := _pan_bounds.size * 0.5 * _pan_room()
-		var middle := _pan_bounds.get_center()
-		target.x = clampf(target.x, middle.x - room.x, middle.x + room.x)
-		target.z = clampf(target.z, middle.z - room.z, middle.z + room.z)
+	if not _landscape.is_empty():
+		if target != _held:
+			_chosen = target
+		target = _focus_within_limits(_chosen)
+	elif _pan_bounds.size != Vector3.ZERO:
+		target.x = clampf(target.x, _pan_bounds.position.x, _pan_bounds.end.x)
+		target.z = clampf(target.z, _pan_bounds.position.z, _pan_bounds.end.z)
 	target.y = _map_center.y
+	_held = target
 
 
-# The part of the pan bounds that is open at this zoom.
-func _pan_room() -> float:
-	if _landscape.is_empty():
-		return 1.0
-	return clampf(remap(distance / _max_distance, PAN_FREE_TO, 1.0, 1.0, LEAST_PAN_ROOM), LEAST_PAN_ROOM, 1.0)
+# The focus nearest to `at` that is on the map, keeps the camera from backing out too
+# far past the edge, and high up keeps the edge away from the middle of the view. The
+# map's own centre is always allowed.
+func _focus_within_limits(at: Vector3) -> Vector3:
+	var back := Vector2(sin(deg_to_rad(yaw_deg)), cos(deg_to_rad(yaw_deg))) * cos(deg_to_rad(pitch_deg)) * distance
+	var inset := maxf(0.0, distance * sin(deg_to_rad(pitch_deg)) - FREE_HEIGHT * _max_distance)
+	var middle := Vector2(_map_center.x, _map_center.z)
+	var focus := Vector2(at.x, at.z)
+	var limits := PackedFloat32Array()
+	var inside := true
+	for side in _sides:
+		var limit := maxf(minf(side[1] - inset, side[1] + BACK_OUT * _max_distance - back.dot(side[0])), middle.dot(side[0]))
+		limits.append(limit)
+		inside = inside and focus.dot(side[0]) <= limit
+	if inside:
+		return at
+	# The nearest place on the border: on each side's line, the part the others allow.
+	var nearest := middle
+	var least := INF
+	for i in _sides.size():
+		var out: Vector2 = _sides[i][0]
+		var along := out.orthogonal()
+		var low := -INF
+		var high := INF
+		for k in _sides.size():
+			var slope := along.dot(_sides[k][0])
+			var room := limits[k] - limits[i] * out.dot(_sides[k][0])
+			if absf(slope) < 1e-5:
+				if room < -1e-4:
+					high = -INF
+			elif slope > 0.0:
+				high = minf(high, room / slope)
+			else:
+				low = maxf(low, room / slope)
+		if low > high + 1e-4:
+			continue
+		var place := out * limits[i] + along * clampf(focus.dot(along), low, maxf(low, high))
+		if place.distance_squared_to(focus) < least:
+			least = place.distance_squared_to(focus)
+			nearest = place
+	focus = nearest
+	return Vector3(focus.x, at.y, focus.y)
 
 
 func _apply_transform() -> void:

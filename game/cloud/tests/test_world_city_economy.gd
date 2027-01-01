@@ -161,7 +161,9 @@ func _test_close_up(scene, start: Dictionary) -> void:
 func _check_unlimited(camera, after: String) -> void:
 	var before: Dictionary = camera.camera_state()
 	camera.zoom_by(3.0)
-	_check(is_equal_approx(camera.distance, before["distance"] * 3.0), "%s lifts the zoom limit" % after)
+	# The map's own farthest zoom may come first.
+	var wanted: float = minf(before["distance"] * 3.0, camera._max_distance)
+	_check(wanted > before["distance"] and is_equal_approx(camera.distance, wanted), "%s lifts the zoom limit" % after)
 	camera.zoom_by(1.0 / 3.0)
 
 

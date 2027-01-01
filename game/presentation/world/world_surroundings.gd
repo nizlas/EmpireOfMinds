@@ -76,14 +76,13 @@ const FAR_RANGE_RADIUS := 235.0
 const FAR_RANGE_DEPTH := 62.0
 const FAR_RANGE_HEIGHT := 46.0
 
-# The overview shows the ravine's far side too, this far outside the map.
-const RAVINE_REACH := 3.6
 const CAMERA_CLEARANCE := 0.8
 const SIGHT_CLEARANCE := 0.3
 const OVER_REACH := 2  # grid squares
 const INSIDE_DEPTH := 6.0
 const SIGHT_STEPS := 50
 const SIGHT_TURNS_DEG := [-6.0, -4.0, -2.0, 0.0, 2.0, 4.0, 6.0]
+const SIGHT_TURNS_FROM := 14.0  # wider turns nearer than this
 const CAMERA_FAR := 900.0
 # Distant rock without the sheen of smooth stone.
 const FAR_STONE_ROUGHNESS := 1.7
@@ -185,7 +184,7 @@ func attach(world) -> void:
 	_build_near_heights()
 	build_msec = Time.get_ticks_msec() - t0
 	world.camera.set_landscape_limits({
-		"overview": _overview_points(),
+		"outline": _hull,
 		"far": CAMERA_FAR * _scale, "lowest_height": lowest_camera_height,
 	})
 	# Below the horizon the sky goes on in the horizon's colour, behind the last ridge.
@@ -194,33 +193,18 @@ func attach(world) -> void:
 	print("world_surroundings: %d triangles, %d ms" % [triangle_count, build_msec])
 
 
-# The hull's corners at the map's highest level, and the ravine's far side outside them.
-func _overview_points() -> PackedVector3Array:
-	var top := -INF
-	for v in _map_ground:
-		top = maxf(top, v.y)
-	var points := PackedVector3Array()
-	for i in _hull.size():
-		var p := _hull[i]
-		var before := (p - _hull[i - 1]).normalized()
-		var after := (_hull[(i + 1) % _hull.size()] - p).normalized()
-		var out := (before - after).normalized()
-		points.append(Vector3(p.x, top, p.y))
-		points.append(Vector3(p.x + out.x * RAVINE_REACH, _floor_y + 1.0, p.y + out.y * RAVINE_REACH))
-	return points
-
-
 # --- heights ------------------------------------------------------------------
 
 
 # The lowest height at which a camera at `at` stands above the ground and sees
 # `target` over the hills between. Averaged over nearby directions, so that the
-# camera rises and sinks gently as it turns past a hill.
+# camera rises and sinks gently as it turns past a hill; close up over more of the turn.
 func lowest_camera_height(at: Vector3, target: Vector3) -> float:
 	var sight := 0.0
 	var ground := 0.0
+	var spread := clampf(SIGHT_TURNS_FROM / maxf(at.distance_to(target), 0.1), 1.0, 4.0)
 	for turn in SIGHT_TURNS_DEG:
-		var near := target + (at - target).rotated(Vector3.UP, deg_to_rad(turn))
+		var near := target + (at - target).rotated(Vector3.UP, deg_to_rad(turn * spread))
 		sight += maxf(at.y, _sight_height(near, target))
 		ground += maxf(at.y, maxf(_ground_height(near.x, near.z), _on_grid(_near_over, near.x, near.z)) + CAMERA_CLEARANCE)
 	var here := Vector2(at.x, at.z)

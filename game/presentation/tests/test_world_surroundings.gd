@@ -164,51 +164,83 @@ func _check_map(map_name: String, world_map) -> void:
 	world.free()
 
 
-# The farthest zoom is an overview of the map and its ravine, in any window and from
-# any direction, and the foothills leave the camera room.
+# The farthest zoom just shows the whole map from straight above, the camera backs out
+# only a little past the edge, and the foothills leave it room.
 func _check_camera(world, scenery) -> void:
 	var camera = world.camera
-	_check(camera.distance == camera._max_distance and camera.target == camera._map_center, "the strategic view is the farthest")
-	var shown: PackedVector3Array = scenery._overview_points()
-	for p in scenery._edge:
-		shown.append(p)
-	for aspect in [0.6, 1.0, 4.0 / 3.0, 5.0 / 3.0, 21.0 / 9.0]:
-		camera.distance = camera.overview_distance(scenery._overview_points(), aspect)
-		var least := INF
-		var most := 0.0
-		for pitch in [camera.STRATEGIC_PITCH_DEG, 65.0, camera.MAX_PITCH_DEG]:
-			for yaw in range(0, 360, 3):
-				camera.yaw_deg = yaw
-				camera.pitch_deg = pitch
-				camera.position = camera.target + Basis.from_euler(Vector3(-deg_to_rad(pitch), deg_to_rad(yaw), 0.0)).z * camera.distance
-				camera.transform.basis = Basis.looking_at(camera.target - camera.position, Vector3.UP)
-				var farthest := 0.0  # 1 is the window's side
-				for p in shown:
-					var v: Vector3 = camera.transform.affine_inverse() * p
-					farthest = maxf(farthest, maxf(absf(v.x) / aspect, absf(v.y)) / (-v.z * tan(deg_to_rad(camera.fov) * 0.5)))
-				least = minf(least, farthest)
-				most = maxf(most, farthest)
-		_check(most <= 0.97 and most > 0.9, "all of the map and the ravine is in view, with a small margin, in a window %.2f wide (%.2f to %.2f)" % [aspect, least, most])
+	var outline: PackedVector2Array = scenery._hull
+	var most: float = camera._max_distance
+	_check(camera.distance == most and camera.target.is_equal_approx(camera._map_center), "the strategic view is the farthest")
+	for aspect in [1.0, 4.0 / 3.0, 5.0 / 3.0, 21.0 / 9.0]:
+		camera.distance = camera.farthest_zoom(outline, aspect)
+		var fills := INF  # 1 is the window's side
+		for yaw in range(0, 360, 5):
+			var turn := deg_to_rad(yaw)
+			var farthest := 0.0
+			for p in outline:
+				var v := (p - Vector2(camera._map_center.x, camera._map_center.z)).rotated(turn)
+				farthest = maxf(farthest, maxf(absf(v.x) / aspect, absf(v.y)) / (camera.distance * tan(deg_to_rad(camera.fov) * 0.5)))
+			fills = minf(fills, farthest)
+		if camera.distance > camera.FULL_FIT:
+			_check(fills > 1.0, "too large for a window %.2f wide at the full fit, and seen from little higher (%.1f)" % [aspect, camera.distance])
+		else:
+			var small: bool = camera.distance == camera.LEAST_FIT
+			_check(fills <= 1.001 and (small or fills > 0.99), "the whole map just fits a window %.2f wide, seen from above (%.2f)" % [aspect, fills])
+	var larger := PackedVector2Array()
+	for p in outline:
+		larger.append(Vector2(camera._map_center.x, camera._map_center.z) + (p - Vector2(camera._map_center.x, camera._map_center.z)) * 40.0)
+	var fit: float = camera.farthest_zoom(larger, 5.0 / 3.0)
+	_check(fit > camera.FULL_FIT, "a much larger map is seen from higher up (%.1f)" % fit)
+	camera.farthest_zoom(outline, 5.0 / 3.0)
 
-	# Zooming out from a corner leads evenly to the overview, and panning there cannot leave it.
-	camera.preset_strategic()
-	camera.pitch_deg = camera.STRATEGIC_PITCH_DEG
-	camera.distance = camera._min_distance
-	camera.target = camera._pan_bounds.end
-	camera._apply_clamps()
-	var corner: Vector3 = camera.target
-	_check(is_equal_approx(corner.x, camera._pan_bounds.end.x) and is_equal_approx(corner.z, camera._pan_bounds.end.z), "close up the camera reaches the map's corner")
-	var jump := 0.0
-	while camera.distance < camera._max_distance:
-		var before: Vector3 = camera.target
-		var from: float = camera.distance
-		camera.zoom_by(1.01)
-		if camera.distance > from:
-			jump = maxf(jump, before.distance_to(camera.target) / (camera.distance - from))
-	_check(jump < 3.0, "zooming out moves the focus evenly (%.2f)" % jump)
-	camera.pan_screen(1e5, 1e5)
-	var off: Vector3 = camera.target - camera._map_center
-	_check(absf(off.x) <= 0.051 * camera._pan_bounds.size.x and absf(off.z) <= 0.051 * camera._pan_bounds.size.z, "panning cannot carry the overview away from the map")
+	# Dragged as far as it goes in every direction, at every tilt and zoom.
+	var middle := Vector2(camera._map_center.x, camera._map_center.z)
+	var beyond := 0.0
+	var off_map := 0.0
+	for part in [0.3, 0.7, 1.0]:
+		for pitch in [camera.MIN_PITCH_DEG, 20.0, 51.0, camera.MAX_PITCH_DEG]:
+			for yaw in range(0, 360, 45):
+				for way in 8:
+					camera.distance = part * most
+					camera.pitch_deg = pitch
+					camera.yaw_deg = yaw
+					camera.target = camera._map_center
+					for step in 6:
+						camera.pan_screen(cos(TAU * way / 8.0) * 600.0, sin(TAU * way / 8.0) * 600.0)
+					var focus := Vector2(camera.target.x, camera.target.z)
+					var at := Vector2(camera.position.x, camera.position.z)
+					for side in camera._sides:
+						off_map = maxf(off_map, focus.dot(side[0]) - side[1])
+						# Where the map is too narrow the focus stays at its centre line.
+						var free: float = maxf(side[1] + camera.BACK_OUT * most, middle.dot(side[0]) + (at - focus).dot(side[0]))
+						beyond = maxf(beyond, at.dot(side[0]) - free)
+	_check(off_map < 0.05, "the focus stays on the map (%.3f outside)" % off_map)
+	_check(beyond < 0.05, "the camera backs out no farther than it may (%.3f too far)" % beyond)
+
+	# Turning and zooming move the focus evenly and give the chosen place back.
+	var slide := 0.0
+	var lost := 0.0
+	for corner in outline:
+		for pitch in [15.0, 51.0, 80.0]:
+			camera.distance = camera._min_distance
+			camera.pitch_deg = pitch
+			camera.yaw_deg = 0.0
+			camera.target = Vector3(corner.x, camera._map_center.y, corner.y)
+			camera._apply_clamps()
+			var chosen: Vector3 = camera.target
+			while camera.distance < most:
+				var before: Vector3 = camera.target
+				var from: float = camera.distance
+				camera.zoom_by(1.02)
+				slide = maxf(slide, before.distance_to(camera.target) / (camera.distance - from) * 0.3 if camera.distance - from > 1e-3 else 0.0)
+			for yaw in 180:
+				var before: Vector3 = camera.target
+				camera.orbit(2.0, 0.0)
+				slide = maxf(slide, before.distance_to(camera.target) / most * 10.0)
+			camera.zoom_by(0.001)
+			lost = maxf(lost, chosen.distance_to(camera.target))
+	_check(slide < 1.0, "turning and zooming move the focus evenly (%.2f)" % slide)
+	_check(lost < 0.02, "the chosen focus comes back (%.3f away)" % lost)
 
 	# All round, from the middle and the corners, at low and ordinary tilts.
 	var under := 0
@@ -219,7 +251,7 @@ func _check_camera(world, scenery) -> void:
 			for pitch in [camera.MIN_PITCH_DEG, 8.0, 15.0, 30.0]:
 				var last := INF
 				for yaw in range(0, 361, 2):
-					camera.distance = part * camera._max_distance
+					camera.distance = maxf(part * camera._max_distance, 3.6)  # the match map's closest zoom
 					camera.target = camera._map_center + Vector3(corner_at.x, 0.0, corner_at.y) * 1e3
 					camera.pitch_deg = pitch
 					camera.yaw_deg = yaw
@@ -228,16 +260,15 @@ func _check_camera(world, scenery) -> void:
 					var at := Vector2(camera.position.x, camera.position.z)
 					if not scenery._on_map(at) and camera.position.y <= scenery._height(at):
 						under += 1
-					if pitch == 30.0:
+					# Close up on a few tiles the ravine's own far side is right under the camera.
+					if pitch == 30.0 and (part >= 0.6 or world.tile_anchors.size() > 50):
 						most_lift = maxf(most_lift, camera.position.y - camera.target.y - camera.distance * 0.5)
 					if last < INF:
 						jerk = maxf(jerk, absf(camera.position.y - last) / 2.0 / camera.distance)
 					last = camera.position.y
 	_check(under == 0, "the camera is above the ground all the way round (%d below)" % under)
-	# A single tile is smaller than its ravine, whose far side is then under the camera.
-	var tiny: bool = world.tile_anchors.size() == 1
-	_check(tiny or most_lift < 0.01, "the foothills do not touch the ordinary views (%.2f)" % most_lift)
-	_check(tiny or jerk < 0.025, "the camera turns past the hills evenly (%.3f of its distance per degree)" % jerk)
+	_check(most_lift < 0.01, "the foothills do not touch the ordinary views (%.2f)" % most_lift)
+	_check(jerk < 0.025, "the camera turns past the hills evenly (%.3f of its distance per degree)" % jerk)
 
 	# Every tile at the edge can be seen over the scenery, from every direction.
 	var hidden := 0
