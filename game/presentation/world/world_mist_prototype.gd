@@ -12,8 +12,9 @@
 # cliff that rises above where the unit stands: from below the plateau is not seen,
 # from above the low land is. Forest does not limit it.
 #
-# One box drawn with unexplored_mist.gdshader. It reads the finished ground once, has
-# no collision, catches no clicks and changes neither light, sky, camera nor terrain.
+# Drawn by world_mist_effect.gd, which this hangs on the match camera. It reads the
+# finished ground once, has no collision, catches no clicks and changes neither light,
+# sky, view nor terrain.
 # While it is hidden the picture is the ordinary one.
 #
 # The mist in the ravine, and a little of it on the land behind, is part of the place:
@@ -24,13 +25,14 @@ const WorldMap = preload("res://domain/world/world_map.gd")
 const Ts08TerrainMath = preload("res://domain/world/ts08_terrain_math.gd")
 const HexWorldProjection = preload("res://domain/world/hex_world_projection.gd")
 const UnitDefinitions = preload("res://domain/content/unit_definitions.gd")
-const MIST_SHADER = preload("res://presentation/unexplored_mist.gdshader")
+const MistEffect = preload("res://presentation/world/world_mist_effect.gd")
 const TerrainLighting = preload("res://presentation/world/terrain_lighting.gd")
 
 const SWITCH := "EOM_MIST_PROTOTYPE"
 const TOGGLE_KEY := KEY_F6
 const REVEAL_KEY := KEY_F7
 const RESET_KEY := KEY_F8
+const DETAIL_KEY := KEY_F5
 
 const CITY_SIGHT := 2
 const MEMORY_FOLDER := "user://mist_prototype"
@@ -59,8 +61,7 @@ const BEHIND := 0.82
 const BEHIND_TO := [5.0, 8.0]  # edge distances are known up to 8
 const RAVINE_FILL := 1.35  # highest above the bottom
 
-var _material := ShaderMaterial.new()
-var _box := MeshInstance3D.new()
+var _effect := MistEffect.new()
 var _buttons: Array[Button] = []
 var _on := true
 var _amount := 1.0
@@ -87,12 +88,6 @@ static func wanted() -> bool:
 
 func _init() -> void:
 	name = "MistPrototype"
-	_material.shader = MIST_SHADER
-	_material.render_priority = 100  # over the lines on the ground
-	_box.name = "Mist"
-	_box.material_override = _material
-	_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_box)
 
 
 func attach(world) -> void:
@@ -154,21 +149,22 @@ func attach(world) -> void:
 	var span := Vector2(size) * CELL
 	var low := Vector3(from.x, lowest - 0.5, from.y)
 	var high := Vector3(from.x + span.x, highest + 2.0, from.y + span.y)
-	var shape := BoxMesh.new()
-	shape.size = high - low
-	_box.mesh = shape
-	_box.position = (low + high) * 0.5
 	var noise := ImageTexture3D.new()
 	var slices := _noise_slices()
 	noise.create(slices[0].get_format(), NOISE_SIZE, NOISE_SIZE, NOISE_SIZE, false, slices)
 	var sun: Node3D = world.get_node("%s/%s" % [TerrainLighting.RIG_NAME, TerrainLighting.SUN_NAME])
-	for pair in [
-		["ground_map", ImageTexture.create_from_image(ground_map)], ["ravine_map", ImageTexture.create_from_image(ravine_map)],
-		["seen_map", _seen_map],
-		["noise_map", noise], ["map_from", from], ["map_size", span], ["box_from", low], ["box_to", high],
-		["to_sun", sun.global_basis.z.normalized()],
-	]:
-		_material.set_shader_parameter(pair[0], pair[1])
+	_effect.map_from = from
+	_effect.map_size = span
+	_effect.box_from = low
+	_effect.box_to = high
+	_effect.to_sun = sun.global_basis.z.normalized()
+	_effect.maps = {
+		"ground_map": ImageTexture.create_from_image(ground_map), "ravine_map": ImageTexture.create_from_image(ravine_map),
+		"seen_map": _seen_map, "noise_map": noise,
+	}
+	var compositor := Compositor.new()
+	compositor.compositor_effects = [_effect]
+	world.camera.compositor = compositor
 	_build_buttons()
 	_show()
 	print("world_mist_prototype: %d x %d, %d ms" % [size.x, size.y, Time.get_ticks_msec() - t0])
@@ -192,6 +188,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			show_all()
 		RESET_KEY:
 			show_seen()
+		DETAIL_KEY:
+			set_half(not _effect.half)
 		_:
 			return
 	get_viewport().set_input_as_handled()
@@ -199,6 +197,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func toggle() -> void:
 	_on = not _on
+
+
+func shows() -> bool:
+	return _effect.enabled
+
+
+# For comparing the two; half costs less.
+func set_half(half: bool) -> void:
+	_effect.half = half
 
 
 # The whole map without mist, to look at the ravine alone; and back.
@@ -370,19 +377,20 @@ func _seen_image() -> Image:
 
 
 func _show() -> void:
-	_box.visible = _amount > 0.0
-	_material.set_shader_parameter("amount", smoothstep(0.0, 1.0, _amount))
-	_material.set_shader_parameter("change", smoothstep(0.0, 1.0, _change))
-	_material.set_shader_parameter("clock", _clock)
+	_effect.enabled = _amount > 0.0
+	_effect.amount = smoothstep(0.0, 1.0, _amount)
+	_effect.change = smoothstep(0.0, 1.0, _change)
+	_effect.clock = _clock
 	if not _buttons.is_empty():
 		_buttons[0].text = "Mist: %s (F6)" % ("on" if _on else "off")
+		_buttons[3].text = "Detail: %s (F5)" % ("half" if _effect.half else "full")
 
 
 func _build_buttons() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)
-	for row in [["", toggle], ["Show all (F7)", show_all], ["Show seen (F8)", show_seen]]:
+	for row in [["", toggle], ["Show all (F7)", show_all], ["Show seen (F8)", show_seen], ["", func(): set_half(not _effect.half)]]:
 		var button := Button.new()
 		button.text = row[0]
 		button.focus_mode = Control.FOCUS_NONE

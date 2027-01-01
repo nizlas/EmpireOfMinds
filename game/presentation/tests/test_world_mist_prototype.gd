@@ -44,16 +44,18 @@ func _run() -> void:
 	mist.attach(scene.world)
 	_check(_state(scene) == before, "light, sky, camera, terrain and snapshot are as before")
 	_check(mist.find_children("*", "CollisionObject3D", true, false).is_empty(), "nothing can catch a map click")
-	var box: MeshInstance3D = mist.get_node("Mist")
-	_check(box.visible, "the mist shows")
+	_check(mist.shows(), "the mist shows")
 
 	await _key(MistScript.TOGGLE_KEY)
 	mist._process(10.0)
-	_check(not box.visible, "off hides it")
+	_check(not mist.shows(), "off hides it")
 	await _key(MistScript.TOGGLE_KEY)
 	mist._process(10.0)
-	_check(box.visible, "on shows it again")
+	_check(mist.shows(), "on shows it again")
 
+	_check(mist._effect.half, "half resolution is the start")
+	await _key(MistScript.DETAIL_KEY)
+	_check(not mist._effect.half, "and can be compared with full")
 	# Each player has what its own units and cities have seen.
 	var start := [_unit(1, 0, [1, 1]), _unit(2, 0, [2, 1]), _unit(3, 1, [2, 13])]
 	mist.follow(0, {"units": start, "cities": []})
