@@ -17,7 +17,7 @@
 #   drawn on the owned side only. Edges between the player's own cities, also
 #   cliff edges, get none. Toward land the viewer has never seen a foreign realm is
 #   left open: nobody knows yet whether it goes on there. The line then
-#   goes straight on for a bit, to run into the mist.
+#   goes straight on, almost across the next tile, to run into the mist.
 # - Selected city: a pale tint over that city's own tiles, no line.
 # - Grid: each hex draws its half of the line along its six edges, so a shared
 #   edge is one line. Built on first use, then only shown and hidden.
@@ -41,7 +41,8 @@ const KIND_MOVEMENT := 3
 # Triangles farther than this from the outline hold no border pixels.
 const BORDER_REACH := 0.25
 const GRID_REACH := 0.05
-const GOES_ON := 1.2
+const GOES_ON := 1.75  # almost across a tile: to where the mist is dense
+const GOES_ON_WHOLE := 1.45  # at full strength this far
 const WHOLE := 1.0  # the second distance of an ordinary border point
 const MOST_ROCK := 0.06
 const TRIANGLES_PER_HEX := (
@@ -348,7 +349,7 @@ func _go_on_over(
 		for k in 3:
 			vertices.append(_drawn[_geometry.top_triangles[t + k]])
 			distances.append(Vector2(absf(places[k].y), places[k].y))
-			strength.append(1.0 - smoothstep(0.55 * GOES_ON, GOES_ON, places[k].x))
+			strength.append(1.0 - smoothstep(GOES_ON_WHOLE, GOES_ON, places[k].x))
 
 
 func _build_borders() -> ArrayMesh:
