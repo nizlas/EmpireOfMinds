@@ -103,6 +103,13 @@ func _init() -> void:
 	# Inside the walls every side has two triangles; the free ones are the rim, the
 	# foot and the upright lines where cliffs meet or end.
 	var rock: PackedVector3Array = world.get_node("RockCliffs").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var overhang := 0
+	for t in range(0, rock.size(), 3):
+		# Front faces run clockwise, so this points out of the rock.
+		var face := (rock[t + 2] - rock[t]).cross(rock[t + 1] - rock[t]).normalized()
+		if (rims.has(rock[t]) or rims.has(rock[t + 1]) or rims.has(rock[t + 2])) and face.y < -0.1:
+			overhang += 1
+	_check(overhang == 0, "no cliff hangs out over its own wall at the rim (%d)" % overhang)
 	var uses := {}
 	for t in range(0, rock.size(), 3):
 		for k in 3:

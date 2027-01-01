@@ -47,7 +47,7 @@ const FAR_RUN := [0.45, 1.3]
 const DEPTH := [1.45, 2.9]
 const BANK_HEIGHT := 1.5
 const WALL_ROWS := 24
-const WALL_TURN_PASSES := 5
+const WALL_TURN_PASSES := 10
 # Scenery near the map that is steeper than this (up part of the normal) is drawn
 # as rock.
 const CLIFF_UP := 0.74
@@ -432,7 +432,10 @@ func _near_wall(g, edges: Array) -> RockWalls.Sheet:
 			if not columns.has(n):
 				var top: Vector3 = g.top_positions[n]
 				var key := RockWalls.place(top)
+				sheet.meet(cliffs["drawn"][n], cliffs["normals"][n])
 				columns[n] = _wall_column(cliffs["drawn"][n], out_at[key].normalized(), double.has(key))
+				for p in columns[n]:
+					sheet.round_off(p, smoothstep(0.1, 0.9, cliffs["drawn"][n].y - p.y))
 			lines.append(columns[n])
 		var key_a := RockWalls.place(g.top_positions[e[0]])
 		var key_b := RockWalls.place(g.top_positions[e[1]])
@@ -446,12 +449,14 @@ func _wall_column(top: Vector3, out: Vector2, straight: bool) -> PackedVector3Ar
 	var lean := _vary(WALL_LEAN, at, 40.0)
 	var line := PackedVector3Array()
 	for row in WALL_ROWS + 1:
-		var down := float(row) / WALL_ROWS
+		var down := pow(float(row) / WALL_ROWS, 1.6)  # closer together in the curve at the rim
 		var p := Vector3(top.x, lerpf(top.y, foot, down), top.z)
 		if row > 0 and not straight:
-			# Free of the edge at once, so the rim is no even lip.
-			var free := smoothstep(0.0, 0.12, down)
-			var push := lean * pow(down, 0.8) + free * (0.2 * _walls.relief(p, 1.3) + 0.1 * _walls.relief(p, 0.5) + 0.16)
+			# First the curve that goes on from the bent ground, then free rock.
+			var fall := top.y - p.y
+			var free := smoothstep(0.04, 0.4, fall)
+			var curve := _vary([0.08, 0.24], at * 3.0, 300.0) * (1.0 - pow(1.0 - minf(fall / 0.4, 1.0), 2.0))
+			var push := curve + lean * pow(down, 0.8) * free + free * (0.2 * _walls.relief(p, 1.3) + 0.1 * _walls.relief(p, 0.5) + 0.1)
 			# Out past the tile edge before the floor, which starts there.
 			p += Vector3(out.x, 0.0, out.y) * clampf(push, 0.3 * down, 0.95)
 		line.append(p)
