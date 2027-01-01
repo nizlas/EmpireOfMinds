@@ -15,9 +15,9 @@
 #
 # - Realm border: per player the outline of the UNION of its cities' tiles,
 #   drawn on the owned side only. Edges between the player's own cities, also
-#   cliff edges, get none. Toward land the viewer has never seen a foreign realm is
-#   left open: nobody knows yet whether it goes on there. The line then
-#   goes straight on, almost across the next tile, to run into the mist.
+#   cliff edges, get none. A foreign realm is drawn where the viewer knows whose
+#   the land is on both sides. That goes a little beyond the seen land
+#   (`border_beyond`), so that the true border runs on into the mist.
 # - Selected city: a pale tint over that city's own tiles, no line.
 # - Grid: each hex draws its half of the line along its six edges, so a shared
 #   edge is one line. Built on first use, then only shown and hidden.
@@ -41,9 +41,6 @@ const KIND_MOVEMENT := 3
 # Triangles farther than this from the outline hold no border pixels.
 const BORDER_REACH := 0.25
 const GRID_REACH := 0.05
-const GOES_ON := 1.75  # almost across a tile: to where the mist is dense
-const GOES_ON_WHOLE := 1.45  # at full strength this far
-const WHOLE := 1.0  # the second distance of an ordinary border point
 const MOST_ROCK := 0.06
 const TRIANGLES_PER_HEX := (
 	6 * Ts08TerrainMathScript.DEFAULT_SURFACE_SUBDIVISIONS
@@ -63,7 +60,7 @@ var _grid: MeshInstance3D = null
 var _movement: MeshInstance3D = null
 var _shown_territory := []
 var _viewer := -1
-var _seen := {}  # tiles the viewer has seen; empty when all is known
+var _seen := {}  # tiles whose owner the viewer knows; empty when all is known
 var _shown_city: Array = []
 var _shown_movement: Array = []
 # "q,r|edge mask" -> [vertices, distances]; a new city rebuilds only its own hexes.
@@ -123,6 +120,12 @@ func set_state(snapshot: Dictionary, selected_city_id: int) -> void:
 			if not _tiles_by_city.has(int(fact["city_id"])):
 				var owner_id := int(fact["owner_id"])
 				_tiles_by_owner[owner_id] = _tiles_by_owner.get(owner_id, []) + [Vector2i(int(fact["tile"][0]), int(fact["tile"][1]))]
+		for fact in knowledge[0].get("border_beyond", []):
+			var tile := Vector2i(int(fact["tile"][0]), int(fact["tile"][1]))
+			_seen[tile] = true
+			if fact["owner_id"] != null:
+				var owner_id := int(fact["owner_id"])
+				_tiles_by_owner[owner_id] = _tiles_by_owner.get(owner_id, []) + [tile]
 	if _geometry == null:
 		return
 	if [_tiles_by_owner, _seen] != _shown_territory:
@@ -240,7 +243,7 @@ func _hex_surface(tile: Vector2i, directions: Array, reach: float, beside_rock :
 		for k in 3:
 			var node: int = _geometry.top_triangles[t + k]
 			vertices.append(_drawn[node])
-			distances.append(Vector2(known[node], WHOLE))
+			distances.append(Vector2(known[node], 0.0))
 	return [vertices, distances]
 
 
@@ -265,7 +268,7 @@ func _cliff_lines(tiles: Array, both_sides: bool, foreign := false) -> Array:
 				continue
 			for p in piece["points"]:
 				vertices.append(p)
-				distances.append(Vector2(away[0] if piece["left"].has(p) else away[1], WHOLE))
+				distances.append(Vector2(away[0] if piece["left"].has(p) else away[1], 0.0))
 	return [vertices, distances]
 
 
@@ -294,7 +297,7 @@ func _rock_over(tile: Vector2i, direction: int) -> Array:
 	return out
 
 
-# A tile of the map that the viewer has never seen.
+# A tile of the map whose owner the viewer does not know.
 func _unseen(tile: Vector2i) -> bool:
 	return not _seen.is_empty() and _hex_index.has(tile) and not _seen.has(tile)
 
@@ -309,49 +312,6 @@ func _without_unseen(outline: Dictionary) -> Dictionary:
 	return out
 
 
-# Where a known border stops at the corner of a tile never seen, the line goes straight
-# on over that tile's ground, so that it runs into the mist instead of ending before it.
-# Straight on says nothing of where the border really turns. As [vertices, distances,
-# strength]; the second distance is negative on the side where no line belongs.
-func _going_on(known: Dictionary) -> Array:
-	var vertices := PackedVector3Array()
-	var distances := PackedVector2Array()
-	var strength := PackedFloat32Array()
-	for tile in known:
-		for i in known[tile]:
-			var edge := edge_segment(tile, i)
-			for k in 2:
-				# The third tile at this corner lies one step round from the edge.
-				var beyond: Vector2i = tile + Ts08TerrainMathScript.NEIGHBOR_DELTAS[posmod(i + (1 if k == 0 else -1), 6)]
-				if _center(beyond).distance_to(edge[k]) > 1.01:
-					beyond = tile + Ts08TerrainMathScript.NEIGHBOR_DELTAS[posmod(i - (1 if k == 0 else -1), 6)]
-				if _unseen(beyond) and not _tiles_by_owner.values().any(func(tiles): return beyond in tiles):
-					_go_on_over(beyond, edge[1 - k], edge[k], _center(tile), vertices, distances, strength)
-	return [vertices, distances, strength]
-
-
-func _go_on_over(
-	tile: Vector2i, from: Vector2, corner: Vector2, inside: Vector2,
-	vertices: PackedVector3Array, distances: PackedVector2Array, strength: PackedFloat32Array
-) -> void:
-	var on := (corner - from).normalized()
-	var inward := on.orthogonal()
-	if inward.dot(inside - corner) < 0.0:
-		inward = -inward
-	var first: int = _hex_index[tile] * TRIANGLES_PER_HEX * 3
-	for t in range(first, first + TRIANGLES_PER_HEX * 3, 3):
-		var places: Array = range(3).map(func(k):
-			var p: Vector3 = _geometry.top_positions[_geometry.top_triangles[t + k]]
-			var at := Vector2(p.x, p.z) - corner
-			return Vector2(at.dot(on), at.dot(inward)))
-		if places.all(func(at): return at.y < 0.0 or at.y > BORDER_REACH or at.x > GOES_ON):
-			continue
-		for k in 3:
-			vertices.append(_drawn[_geometry.top_triangles[t + k]])
-			distances.append(Vector2(absf(places[k].y), places[k].y))
-			strength.append(1.0 - smoothstep(GOES_ON_WHOLE, GOES_ON, places[k].x))
-
-
 func _build_borders() -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var distances := PackedVector2Array()
@@ -363,11 +323,6 @@ func _build_borders() -> ArrayMesh:
 		var outline := outline_edges(_tiles_by_owner[owner_id])
 		if owner_id != _viewer:
 			outline = _without_unseen(outline)
-			var further := _going_on(outline)
-			vertices.append_array(further[0])
-			distances.append_array(further[1])
-			for share in further[2]:
-				colors.append(Color(color, share))
 		for tile in outline:
 			var key := "%s|%s" % [tile, outline[tile]]
 			if not _border_cache.has(key):

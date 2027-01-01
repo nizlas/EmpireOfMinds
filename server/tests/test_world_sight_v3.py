@@ -158,6 +158,36 @@ def test_out_of_sight_a_city_stays_as_it_was_last_seen(client: TestClient) -> No
     assert last[(4, 2)]["city"]["building_ids"] == ["hearth"] and (3, 3) not in last
 
 
+def _border(snap: dict, player: int) -> dict:
+    row = next(r for r in snap["knowledge"] if r["player_id"] == player)
+    return {tuple(b["tile"]): b["owner_id"] for b in row["border_beyond"]}
+
+
+def test_the_true_border_runs_on_into_unseen_land(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    _seed_city(match_id, _city(5, 1, (2, 14)))
+    _edit_unit(match_id, 2, position=[1, 10])
+    far = _ok(client, match_id, _move(0, 2, (1, 10), (1, 11)), tokens)
+    realm = {tuple(t) for t in far["cities"][0]["owned_tiles"]}
+    assert not realm & _known(far, 0)[0] and _border(far, 0) == {}  # nothing of it seen: no word of it
+
+    near = _ok(client, match_id, _move(0, 2, (1, 11), (2, 11)), tokens)
+    seen, last = _known(near, 0)
+    border = _border(near, 0)
+    assert realm & seen == {(2, 13)} == set(last)  # one tile of the city's land
+    assert not set(border) & seen
+    assert all(owner == (1 if tile in realm else None) for tile, owner in border.items())
+    # Along the line from the seen tile, whose the land is on both sides is known.
+    for tile, neighbour in (((2, 14), (1, 14)), ((2, 14), (3, 13)), ((3, 13), (4, 12))):
+        assert tile in border and (neighbour in border or neighbour in seen)
+    assert _border(near, 1) == {}  # the own border needs no such word
+
+    # Out of sight it stays as it was, also when the land changes hands.
+    _edit_unit(match_id, 2, position=[1, 8], remaining_movement=2)
+    _edit_city(match_id, owned_tiles=[[2, 14]])
+    assert _border(_ok(client, match_id, _move(0, 2, (1, 8), (1, 7)), tokens), 0) == border
+
+
 def test_any_changeable_fact_is_remembered_the_same_way(monkeypatch) -> None:
     """Felled forest and the like need only a line in tile_facts."""
     facts = {(3, 1): {"ground_cover": "open"}}
