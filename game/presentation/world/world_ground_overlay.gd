@@ -16,7 +16,8 @@
 # - Realm border: per player the outline of the UNION of its cities' tiles,
 #   drawn on the owned side only. Edges between the player's own cities, also
 #   cliff edges, get none. Toward land the viewer has never seen a foreign realm is
-#   left open: nobody knows yet whether it goes on there.
+#   left open: nobody knows yet whether it goes on there. The line fades out toward
+#   such an end.
 # - Selected city: a pale tint over that city's own tiles, no line.
 # - Grid: each hex draws its half of the line along its six edges, so a shared
 #   edge is one line. Built on first use, then only shown and hidden.
@@ -40,6 +41,7 @@ const KIND_MOVEMENT := 3
 # Triangles farther than this from the outline hold no border pixels.
 const BORDER_REACH := 0.25
 const GRID_REACH := 0.05
+const NO_OPEN_END := 10.0
 const MOST_ROCK := 0.06
 const TRIANGLES_PER_HEX := (
 	6 * Ts08TerrainMathScript.DEFAULT_SURFACE_SUBDIVISIONS
@@ -261,7 +263,7 @@ func _cliff_lines(tiles: Array, both_sides: bool, foreign := false) -> Array:
 				continue
 			for p in piece["points"]:
 				vertices.append(p)
-				distances.append(Vector2(away[0] if piece["left"].has(p) else away[1], 0.0))
+				distances.append(Vector2(away[0] if piece["left"].has(p) else away[1], NO_OPEN_END))
 	return [vertices, distances]
 
 
@@ -305,6 +307,33 @@ func _without_unseen(outline: Dictionary) -> Dictionary:
 	return out
 
 
+# Corners where the known part of an outline stops and an unknown part would go on.
+static func _open_ends(outline: Dictionary, known: Dictionary) -> Array:
+	var out := []
+	for tile in outline:
+		for i in outline[tile]:
+			if known.get(tile, []).has(i):
+				continue
+			for corner in edge_segment(tile, i):
+				for other in known:
+					for j in known[other]:
+						var near: bool = Array(edge_segment(other, j)).any(func(p): return p.distance_to(corner) < 0.01)
+						if near and not out.any(func(p): return p.distance_to(corner) < 0.01):
+							out.append(corner)
+	return out
+
+
+# The second number of every point: how far it is to the nearest open end.
+func _fading(surface: Array, ends: Array) -> Array:
+	var distances: PackedVector2Array = surface[1]
+	for i in distances.size():
+		var left := NO_OPEN_END
+		for end in ends:
+			left = minf(left, Vector2(surface[0][i].x, surface[0][i].z).distance_to(end))
+		distances[i].y = left
+	return [surface[0], distances]
+
+
 func _build_borders() -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var distances := PackedVector2Array()
@@ -314,12 +343,16 @@ func _build_borders() -> ArrayMesh:
 	for owner_id in _tiles_by_owner:
 		var color: Color = UnitNameplateViewScript.owner_nameplate_accent_color(owner_id).srgb_to_linear()
 		var outline := outline_edges(_tiles_by_owner[owner_id])
+		var ends: Array = []
 		if owner_id != _viewer:
-			outline = _without_unseen(outline)
+			var known := _without_unseen(outline)
+			ends = _open_ends(outline, known)
+			outline = known
 		for tile in outline:
-			var key := "%s|%s" % [tile, outline[tile]]
+			var own: Array = ends.filter(func(end): return end.distance_to(_center(tile)) < 1.01)
+			var key := "%s|%s|%s" % [tile, outline[tile], own]
 			if not _border_cache.has(key):
-				_border_cache[key] = _hex_surface(tile, outline[tile], BORDER_REACH, true)
+				_border_cache[key] = _fading(_hex_surface(tile, outline[tile], BORDER_REACH, true), own)
 			vertices.append_array(_border_cache[key][0])
 			distances.append_array(_border_cache[key][1])
 			var part := PackedColorArray()
