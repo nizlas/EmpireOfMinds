@@ -2780,3 +2780,19 @@ Rules: MAP_MODEL.md, "Landscape around the map in the 3D match".
 Decision (project owner): a step into forest costs 2 movement points by default, open ground still 1. With today's budget of 2 a unit enters forest only with its whole turn's movement. An attack into forest still needs 1 point, and a city's own tile costs 1. The value is provisional.
 
 Rules: MOVEMENT_RULES.md.
+
+## 2027-01-01 - Sight, memory and real mist in the 3D match
+
+Decision (project owner), seven points:
+
+1. One sight rule, for exploring and for shooting: the straight line already decided, and land on a cliff above the viewer is not seen from below.
+2. One can attack and shoot only what one sees, by any own unit or city. This changes the earlier rule that sight is the same in both directions.
+3. Land seen earlier is slightly dimmed, without mist.
+4. Forest does not block sight.
+5. When a match is over both players see all of the map.
+6. A match in progress goes on; its memory starts with what the players see then.
+7. Everything changeable is known as last seen, except in a player's own land, which is always up to date. It applies to all that can change, also things added later. Units are not remembered.
+
+The server decides and stores it, because today it sends the whole match to everyone. Built in three steps: sight and memory, hiding, mist as standard.
+
+Rules: MOVEMENT_RULES.md, "Sight and memory".

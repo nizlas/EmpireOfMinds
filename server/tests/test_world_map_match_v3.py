@@ -40,6 +40,7 @@ SNAPSHOT_V3_KEYS = {
     "next_city_id",  # N8a: authoritative city-id allocation counter
     "progress_state",  # research and unlocks per player
     "next_unit_id",  # N8c: authoritative unit-id allocation counter
+    "knowledge",  # what each player has seen, as last seen
 }
 
 

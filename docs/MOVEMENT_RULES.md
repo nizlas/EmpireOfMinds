@@ -34,6 +34,27 @@ World movement is implemented server-side in `server/app/domain/world_actions.py
 
 There are no moved flags, water/terrain-category passability, pathfinding, or multi-step moves per action on the world path. **No mesh, collision, sampled height, or presentation anchor ever decides legality.** The full first-failure rejection order and wire contract live in [CLOUD_API_V0.md](CLOUD_API_V0.md); the action inventory lives in [ACTIONS.md](ACTIONS.md). Clients never compute world legality (N7b, implemented, serves it via `legal-actions`). **N7g.1 (implemented 2026-08-07; contract locked 2026-08-06):** a unit that has attacked this turn can neither move nor attack again until its owner's next turn (per-unit `has_attacked` flag, rejected as `unit_already_attacked`, cleared for all units on every accepted world `end_turn` — see [CLOUD_API_V0.md](CLOUD_API_V0.md)); movement itself stays budget-free, including moving before an attack.
 
+### Sight and memory
+
+Approved by the owner, 2027-01-01, for the 3D match. **Implemented:** the sight rule and each player's memory, on the server (step 1). **Not implemented:** nothing is hidden from a player yet (step 2), and the client does not show any of it (step 3).
+
+**Sight** (`server/app/domain/world_sight.py`, the one rule; forest and units never block):
+
+- A unit sees two steps. A city sees its own land and one step beyond it. A player sees what any of their units and cities sees.
+- Sight is the straight line between tile centres decided for ranged combat ([ACTIONS.md](ACTIONS.md), "Ranged combat", point 6).
+- In addition, land on a cliff that rises above the viewer is not seen from below. From above one sees down. A long way up without a cliff hides nothing.
+
+**Memory** (`server/app/domain/player_knowledge.py`, stored in the match):
+
+- What a player has seen is never forgotten.
+- **Out of sight, everything changeable is known as the player last saw it:** borders and cities today, and by the same rule later felled or grown forest, improvements and whatever else can change. `tile_facts` is the one list of such things.
+- A change out of sight is learned of only by seeing the tile again. Until then nothing tells the player that the memory is old.
+- A player's own land is always in sight, so it is always up to date, whoever caused the change.
+- Units are never remembered. They are known only while they are seen.
+- What a player could see just before or just after an action counts, so a unit that falls still saw the fight.
+
+**Decided for the later steps:** one can attack and shoot only what one sees, by any own unit or city; remembered land is shown slightly dimmed, without mist; the movement area counts with what the player knows, while a step costs what is true; when a match is over both players see all of the map; a match in progress starts its memory with what the players see then.
+
 Everything below this section is the **frozen legacy path** (retired in N9).
 
 ## Where rules live
