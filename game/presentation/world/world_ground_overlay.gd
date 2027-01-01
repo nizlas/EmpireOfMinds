@@ -75,9 +75,9 @@ func attach(world) -> void:
 		push_error("world_ground_overlay: unexpected terrain triangle layout")
 		return
 	_geometry = world.geometry
-	# PROTOTYPE: rocky cliffs move the drawn rim a little; lines follow it.
+	# PROTOTYPE: natural edges shift the drawn ground a little; lines follow it.
 	var scenery = world.get("surroundings")
-	_drawn = scenery.cliffs["rim"] if scenery != null else world.geometry.top_positions
+	_drawn = scenery.cliffs["drawn"] if scenery != null else world.geometry.top_positions
 	_hex_index.clear()
 	for i in coords.size():
 		_hex_index[coords[i]] = i

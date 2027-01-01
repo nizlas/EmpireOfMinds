@@ -4,23 +4,41 @@
 # Presentation only. Terrain geometry, collision, anchors, edges and clicks stay as
 # they are; the cliffs get another picture.
 #
+# The drawn edge is no hex line: corners are rounded and the line wanders. Ground
+# near it is drawn a little shifted, at its true height, so nothing tears; the last
+# bit bends down into the rock at the rim and rises against it at the foot. Nothing
+# is drawn more than ZONE from the tile edge it belongs to, and less in narrow
+# passages between cliffs.
+#
 # A wall is a sheet hung between neighbouring columns. Each column stands on one
 # point of the terrain lattice and is pushed sideways by noise in space, so that
-# walls sharing a column always meet and no pattern repeats along them. Along the
-# map's cliffs the rim steps back into the upper tile and the foot comes out over
-# the lower one, both by at most ZONE. Close to where cliffs meet, end or reach the
-# map's outline, and on low steps, the push fades out, so joints stay closed.
+# walls sharing a column always meet and no pattern repeats along them. Close to
+# where cliffs meet, end or reach the map's outline, and on low steps, the push
+# fades out, so joints stay closed.
 extends RefCounted
 
+const Ts08TerrainMath = preload("res://domain/world/ts08_terrain_math.gd")
+const TerrainSurfaceMaterial = preload("res://presentation/terrain_surface_material.gd")
+const WorldGroundOverlay = preload("res://presentation/world/world_ground_overlay.gd")
 const TerrainCliffWallMaterial = preload("res://presentation/terrain_cliff_wall_material.gd")
 const ROCK_SHADER = preload("res://presentation/rock_face.gdshader")
 
-# The distance between opposite sides of a hex is sqrt(3); 3 % of that.
-const ZONE := 0.03 * 1.7320508
+# The distance between opposite sides of a hex is sqrt(3); 8 % of that.
+const ZONE := 0.08 * 1.7320508
+const LINE_REACH := 0.105  # how far the edge line itself may leave the hex line
+const PUSH_REACH := 0.055  # how far the rock may stand out from that line
+const ROUNDING_PASSES := 14
+const SPACING_PASSES := 4
+const PASSAGE_SHARE := 0.35  # of the shift, at the ends of a narrow passage
+const END_REACH := 0.5
+const SHIFT_BAND := 0.4  # ground this near the edge is drawn shifted
+const BEND_BAND := 0.15  # ground this near bends into the rock
+const UNFOLD_PASSES := 20
+const RIM_BEND := 0.07
+const FOOT_RISE := 0.06
 const ROW_HEIGHT := 0.085
 const FADE_POINTS := 4  # lattice points from a joint to full shape
 const LOW_STEP := 0.25  # cliffs lower than this are shaped less
-const RIM_CHIP := 0.02  # how far the rim may sink at most
 
 var _blocks := FastNoiseLite.new()
 var _cracks := FastNoiseLite.new()
@@ -56,9 +74,10 @@ func relief(p: Vector3, size: float) -> float:
 # --- the map's own cliffs -------------------------------------------------------
 
 
-# Gives the built terrain world rocky cliffs. Returns what was made of them:
-# rim positions per lattice node (for lines drawn along the rim), the foot points,
-# the largest sideways push and the number of triangles.
+# Gives the built terrain world rocky cliffs and a natural edge line. `outline` has
+# the places on the map's outline, each with its neighbours along it. Returns what
+# was made: drawn positions per lattice node (for everything that hangs from them),
+# the foot points, the largest shift from a tile edge and the number of triangles.
 func shape_cliffs(world, outline: Dictionary) -> Dictionary:
 	var g = world.geometry
 	var columns := {}  # place -> {hi, lo, out, pairs, near}
@@ -88,20 +107,25 @@ func shape_cliffs(world, outline: Dictionary) -> Dictionary:
 				if other != key:
 					column["near"][other] = true
 	var steps := _steps_from_joints(columns, outline)
-	var rim: PackedVector3Array = g.top_positions.duplicate()
-	var widest := 0.0
 	for key in columns:
 		var column: Dictionary = columns[key]
 		var out: Vector2 = column["out"] / column["walls"]
 		column["fade"] = smoothstep(0.0, 1.0, float(mini(steps[key], FADE_POINTS)) / FADE_POINTS) * out.length()
 		column["out"] = out.normalized()
-		if column["fade"] <= 0.0:
-			continue
-		var pair: Vector2i = column["pairs"].keys()[0]
-		var top: Vector3 = g.top_positions[pair.x]
-		var moved := _cliff_point(column, top, g.top_positions[pair.y], 1.0)
-		rim[pair.x] = moved
-		widest = maxf(widest, Vector2(moved.x - top.x, moved.z - top.z).length())
+	var line := _edge_line(world, columns, outline)
+	var ground := _shift_ground(g, columns, line)
+	var drawn: PackedVector3Array = ground["positions"]
+	var widest := 0.0
+	for key in columns:
+		var column: Dictionary = columns[key]
+		column["home"] = line[key]["home"]
+		column["bend"] = _bend_share(line[key]["drop"])
+		if column["fade"] > 0.0:
+			var pair: Vector2i = column["pairs"].keys()[0]
+			drawn[pair.x] = _cliff_point(column, drawn[pair.x], drawn[pair.y], 1.0)
+	for key in line:
+		widest = maxf(widest, line[key]["shift"].length())
+	_unfold(g, drawn, line)
 
 	var sheet := Sheet.new()
 	var feet := {}
@@ -116,19 +140,19 @@ func shape_cliffs(world, outline: Dictionary) -> Dictionary:
 		var right := PackedVector3Array()
 		for k in 2:
 			var column: Dictionary = columns[keys[k]]
-			var top: Vector3 = g.top_positions[span[k].x]
-			var low: Vector3 = g.top_positions[span[k].y]
-			var line := left if k == 0 else right
+			var top := drawn[span[k].x]
+			var low := drawn[span[k].y]
+			var line_ := left if k == 0 else right
 			# By the column alone, so the walls on both its sides share every point.
 			var rows := maxi(1, ceili((top.y - low.y) / ROW_HEIGHT))
 			for row in rows + 1:
 				var t := float(row) / rows
-				var p := _cliff_point(column, top, low, 1.0 - t)
+				var p := top if row == 0 else _cliff_point(column, top, low, 1.0 - t)
 				if t >= 1.0 and column["fade"] > 0.0:
-					p.y = _ground_at(g, span[k].y, p) - 0.01
-				widest = maxf(widest, Vector2(p.x - top.x, p.z - top.z).length())
-				line.append(p)
-			feet[line[-1]] = true
+					p.y = minf(_ground_at(g, span[k].y, p) + _foot_rise(column, p, low), low.y + 0.05) - 0.015
+				widest = maxf(widest, Vector2(p.x, p.z).distance_to(column["home"]))
+				line_.append(p)
+			feet[line_[-1]] = true
 		var facing := Vector2.ZERO
 		for key in keys:
 			facing += columns[key]["out"]
@@ -140,26 +164,179 @@ func shape_cliffs(world, outline: Dictionary) -> Dictionary:
 	var flat: Node3D = world.get_node_or_null("CliffWalls")
 	if flat != null:
 		flat.visible = false
-	_move_rim(world.get_node("TopSurface"), rim)
-	return {"rim": rim, "feet": feet, "widest": widest, "triangles": sheet.triangle_count(), "columns": columns.size()}
+	_redraw_ground(world.get_node("TopSurface"), ground)
+	return {"drawn": drawn, "feet": feet, "widest": widest, "triangles": sheet.triangle_count(), "columns": columns.size()}
 
 
 # A point of a cliff column, `up` from 0 at the foot to 1 at the rim.
 func _cliff_point(column: Dictionary, top: Vector3, low: Vector3, up: float) -> Vector3:
 	var p := low.lerp(top, up)
-	var reach: float = column["fade"] * ZONE * clampf((top.y - low.y) / LOW_STEP, 0.0, 1.0)
+	var reach: float = column["fade"] * PUSH_REACH * clampf((top.y - low.y) / LOW_STEP, 0.0, 1.0)
 	if reach <= 0.0:
 		return p
 	# Out at the foot, back at the rim, and free between them.
 	var lean := 0.65 * (1.0 - smoothstep(0.0, 0.3, up)) - 0.6 * smoothstep(0.72, 1.0, up)
 	var push := clampf(lean + 0.95 * relief(p, 0.55), -1.0, 1.0)
 	if up >= 1.0:
-		push = minf(push, 0.0)
-		p.y -= RIM_CHIP * column["fade"] * clampf(-push, 0.0, 1.0)
+		push = clampf(push, -0.25, 0.0)
 	elif up <= 0.0:
 		push = maxf(push, 0.0)
 	var out: Vector2 = column["out"]
-	return p + Vector3(out.x, 0.0, out.y) * push * reach
+	var home: Vector2 = column["home"]
+	var at := home + (Vector2(p.x, p.z) + out * push * reach - home).limit_length(ZONE)
+	return Vector3(at.x, p.y, at.y)
+
+
+# How much the ground has risen against the rock where the foot stands.
+func _foot_rise(column: Dictionary, p: Vector3, low: Vector3) -> float:
+	var away := Vector2(p.x - low.x, p.z - low.z).length()
+	return column["bend"] * _bend_at(p) * FOOT_RISE * pow(maxf(0.0, 1.0 - away / BEND_BAND), 2.0)
+
+
+# Low steps bend the ground less.
+static func _bend_share(drop: float) -> float:
+	return clampf(drop / 0.5, 0.0, 1.0)
+
+
+# 0.3..1: the bend is stronger in some places than in others.
+func _bend_at(p: Vector3) -> float:
+	return clampf(0.65 + 0.6 * _grain.get_noise_2d(p.x * 2.5, p.z * 2.5), 0.3, 1.0)
+
+
+# --- the edge line ----------------------------------------------------------------
+
+
+# Where the edge is drawn: place -> {home, shift, out, drop, rim}. The line is the
+# hex line rounded by averaging along it, with a slow and a quick wander on top.
+func _edge_line(world, columns: Dictionary, outline: Dictionary) -> Dictionary:
+	var g = world.geometry
+	var line := {}
+	for key in columns:
+		var pair: Vector2i = columns[key]["pairs"].keys()[0]
+		var p: Vector3 = g.top_positions[pair.x]
+		var drop := 0.0
+		for each in columns[key]["pairs"]:
+			drop = maxf(drop, g.top_positions[each.x].y - g.top_positions[each.y].y)
+		line[key] = {"home": Vector2(p.x, p.z), "near": columns[key]["near"].keys(), "out": columns[key]["out"], "drop": drop, "rim": false}
+	for key in outline:
+		if not line.has(key):
+			line[key] = {"home": outline[key]["home"], "near": [], "out": outline[key]["out"], "drop": 1.0, "rim": true}
+		line[key]["near"] += outline[key]["near"]
+	var at := {}
+	for key in line:
+		at[key] = line[key]["home"]
+	for pass_ in ROUNDING_PASSES:
+		at = _averaged(line, at)
+	var passages := _passage_ends(world, line)
+	var ends: Array = line.values().filter(func(each): return each["near"].size() < 2).map(func(each): return each["home"])
+	for key in line:
+		var home: Vector2 = line[key]["home"]
+		var wander := Vector2(_grain.get_noise_2d(home.x * 2.2, home.y * 2.2), _grain.get_noise_2d(home.x * 2.2 + 90.0, home.y * 2.2)) * 0.13
+		wander += Vector2(_grain.get_noise_2d(home.x * 7.0 + 30.0, home.y * 7.0), _grain.get_noise_2d(home.x * 7.0, home.y * 7.0 + 60.0)) * 0.016
+		var shift: Vector2 = at[key] - home + wander * clampf(line[key]["drop"] / LOW_STEP, 0.0, 1.0)
+		var share := 1.0
+		for p in ends:  # the end itself stays, and the line leaves it gently
+			share = minf(share, smoothstep(0.0, END_REACH, home.distance_to(p)))
+		for p in passages:
+			share = minf(share, lerpf(PASSAGE_SHARE, 1.0, smoothstep(0.15, 0.6, home.distance_to(p))))
+		at[key] = home + shift.limit_length(LINE_REACH) * share
+	# The limit can crowd points together in sharp corners: space them out again.
+	for pass_ in SPACING_PASSES:
+		at = _averaged(line, at)
+	for key in line:
+		line[key]["shift"] = (at[key] - line[key]["home"]).limit_length(LINE_REACH)
+	return line
+
+
+# Each point moved to the middle of itself and its neighbours along the line; a
+# cliff's end stays.
+static func _averaged(line: Dictionary, at: Dictionary) -> Dictionary:
+	var even := {}
+	for key in line:
+		var near: Array = line[key]["near"]
+		var sum: Vector2 = at[key]
+		if near.size() > 1:
+			for other in near:
+				sum += at[other]
+			sum /= near.size() + 1
+		even[key] = sum
+	return even
+
+
+# Corners at the ends of walkable tile edges that have a cliff or the outline at
+# both ends: the way through there is one tile edge wide.
+static func _passage_ends(world, line: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var map = world.world_map
+	for tile in map.tile_coords():
+		for i in 6:
+			var other: Vector2i = tile + Ts08TerrainMath.NEIGHBOR_DELTAS[i]
+			if not map.has_tile_coord(other) or not map.has_edge_between(tile, other) or str(map.edge_between(tile, other).transition) != "smooth":
+				continue
+			var ends := WorldGroundOverlay.edge_segment(tile, i)
+			if line.has(place(Vector3(ends[0].x, 0.0, ends[0].y))) and line.has(place(Vector3(ends[1].x, 0.0, ends[1].y))):
+				out.append_array(ends)
+	return out
+
+
+# Ground near the edge line moves with it, less farther in. A shifted point takes
+# the ground's true height at its new place, then bends down at a rim or up at a
+# foot. Returns positions and normals per node.
+func _shift_ground(g, columns: Dictionary, line: Dictionary) -> Dictionary:
+	var cells := {}  # square of SHIFT_BAND -> line points in it and around it
+	for key in line:
+		var cell := Vector2i((line[key]["home"] / SHIFT_BAND).floor())
+		for j in range(-1, 2):
+			for i in range(-1, 2):
+				var near_cell := cell + Vector2i(i, j)
+				if not cells.has(near_cell):
+					cells[near_cell] = []
+				cells[near_cell].append(line[key])
+	var positions: PackedVector3Array = g.top_positions.duplicate()
+	var normals: PackedVector3Array = g.top_normals.duplicate()
+	for node in positions.size():
+		var p := positions[node]
+		var at := Vector2(p.x, p.z)
+		var close = cells.get(Vector2i((at / SHIFT_BAND).floor()))
+		if close == null:
+			continue
+		var nearest := SHIFT_BAND * SHIFT_BAND
+		var best = null
+		var sum := Vector2.ZERO
+		var weight := 0.0
+		for point in close:
+			var d2: float = at.distance_squared_to(point["home"])
+			if d2 >= SHIFT_BAND * SHIFT_BAND:
+				continue
+			var w := 1.0 / maxf(d2 * d2, 1e-10)
+			sum += point["shift"] * w
+			weight += w
+			if d2 < nearest:
+				nearest = d2
+				best = point
+		if best == null:
+			continue
+		var away := sqrt(nearest)
+		var shift := sum / weight * (1.0 - smoothstep(0.0, SHIFT_BAND, away))
+		var n := normals[node]
+		p = Vector3(p.x + shift.x, p.y - (n.x * shift.x + n.z * shift.y) / maxf(n.y, 0.3), p.z + shift.y)
+		if away < BEND_BAND:
+			var size := pow(1.0 - away / BEND_BAND, 2.0) * _bend_at(p) * _bend_share(best["drop"])
+			var out: Vector2 = best["out"]
+			# On the line itself the node's own place in its column tells the side.
+			var low: bool = (at - best["home"]).dot(out) > 0.0
+			if nearest < 1e-8:
+				low = false
+				var key := place(g.top_positions[node])
+				if columns.has(key):
+					for pair in columns[key]["pairs"]:
+						low = low or (pair.y == node and pair.x != node)
+			p.y += FOOT_RISE * size if low else -RIM_BEND * size
+			# Both lean toward the lower side, which also gives them the stony ground.
+			n = (n + Vector3(out.x, 0.0, out.y) * 0.6 * size).normalized()
+		positions[node] = p
+		normals[node] = n
+	return {"positions": positions, "normals": normals}
 
 
 # The lower tile's surface, taken as flat around the node, at the place of `p`.
@@ -207,11 +384,56 @@ static func _steps_from_joints(columns: Dictionary, outline: Dictionary) -> Dict
 	return steps
 
 
-# The drawn ground follows the rim. Its texture, normals and material are kept.
-static func _move_rim(top: MeshInstance3D, rim: PackedVector3Array) -> void:
+# In tight corners the shift can fold a ground triangle over. The free points of
+# such a triangle move to the middle of their neighbours, and if that is not enough
+# the points around them too, until none is folded.
+static func _unfold(g, drawn: PackedVector3Array, line: Dictionary) -> void:
+	var was: PackedVector3Array = g.top_positions
+	var tris: PackedInt32Array = g.top_triangles
+	var near := PackedInt32Array()
+	for t in range(0, tris.size(), 3):
+		if drawn[tris[t]] != was[tris[t]] or drawn[tris[t + 1]] != was[tris[t + 1]] or drawn[tris[t + 2]] != was[tris[t + 2]]:
+			near.append(t)
+	var loose := {}  # node -> its neighbours
+	for pass_ in UNFOLD_PASSES:
+		var folded := false
+		for t in near:
+			var a := tris[t]
+			var b := tris[t + 1]
+			var c := tris[t + 2]
+			var area := (drawn[b].z - drawn[a].z) * (drawn[c].x - drawn[a].x) - (drawn[b].x - drawn[a].x) * (drawn[c].z - drawn[a].z)
+			var before := (was[b].z - was[a].z) * (was[c].x - was[a].x) - (was[b].x - was[a].x) * (was[c].z - was[a].z)
+			if area * signf(before) < 0.1 * absf(before):
+				folded = true
+				for node in [a, b, c]:
+					if not loose.has(node) and not line.has(place(was[node])):
+						loose[node] = {}
+		if not folded:
+			return
+		if pass_ % 4 == 3:
+			for node in loose.keys():
+				for other in loose[node]:
+					if not loose.has(other) and not line.has(place(was[other])):
+						loose[other] = {}
+		for t in near:
+			for k in 3:
+				if loose.has(tris[t + k]):
+					loose[tris[t + k]][tris[t + (k + 1) % 3]] = true
+					loose[tris[t + k]][tris[t + (k + 2) % 3]] = true
+		for node in loose:
+			var sum := Vector3.ZERO
+			for other in loose[node]:
+				sum += drawn[other]
+			drawn[node] = sum / loose[node].size()
+
+
+static func _redraw_ground(top: MeshInstance3D, ground: Dictionary) -> void:
 	var arrays := top.mesh.surface_get_arrays(0)
 	var material := top.mesh.surface_get_material(0)
-	arrays[Mesh.ARRAY_VERTEX] = rim
+	arrays[Mesh.ARRAY_VERTEX] = ground["positions"]
+	arrays[Mesh.ARRAY_NORMAL] = ground["normals"]
+	arrays[Mesh.ARRAY_TEX_UV] = TerrainSurfaceMaterial.build_world_uv_array(ground["positions"])
+	arrays[Mesh.ARRAY_TANGENT] = TerrainSurfaceMaterial.build_top_surface_tangents(ground["normals"])
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, material)

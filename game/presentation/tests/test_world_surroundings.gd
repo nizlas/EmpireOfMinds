@@ -37,6 +37,7 @@ func _init() -> void:
 	var ground: Array = mesh.surface_get_arrays(0)
 	for i in ground[Mesh.ARRAY_INDEX]:
 		v.append(ground[Mesh.ARRAY_VERTEX][i])
+	var level := v.size()
 	v.append_array(mesh.surface_get_arrays(2)[Mesh.ARRAY_VERTEX])
 	var sides := {}
 	var over := 0
@@ -47,12 +48,12 @@ func _init() -> void:
 			sides[[tri[(k + 1) % 3], tri[k]]] = true
 		var middle: Vector3 = (tri[0] + tri[1] + tri[2]) / 3.0
 		var area := absf(Vector2(tri[1].x - tri[0].x, tri[1].z - tri[0].z).cross(Vector2(tri[2].x - tri[0].x, tri[2].z - tri[0].z)))
-		if area > 1e-4 and scenery._on_map(Vector2(middle.x, middle.z)):
+		if t < level and area > 1e-4 and scenery._on_map(Vector2(middle.x, middle.z)):
 			over += 1
 	var open := 0
 	var outline: Array = SurroundingsScript._outer_edges(world.geometry)
 	for e in outline:
-		if not sides.has([before[e[0]], before[e[1]]]):
+		if not sides.has([scenery.cliffs["drawn"][e[0]], scenery.cliffs["drawn"][e[1]]]):
 			open += 1
 	_check(outline.size() > 1000 and open == 0, "every piece of the map's outline is joined (%d of %d open)" % [open, outline.size()])
 	_check(over == 0, "no scenery lies over the map")
@@ -75,20 +76,30 @@ func _init() -> void:
 		least = minf(least, fall)
 	_check(least > 0.75, "no level way out of the map: the least fall is %.2f" % least)
 
-	_check(scenery.cliffs["widest"] <= 0.03 * sqrt(3.0) + 1e-5, "the cliffs keep within 3 %% of the hex width (%.4f)" % scenery.cliffs["widest"])
+	_check(scenery.cliffs["widest"] <= 0.08 * sqrt(3.0) + 1e-5, "the drawn edges keep within 8 %% of the hex width (%.4f)" % scenery.cliffs["widest"])
 	_check(world.get_node("TerrainCollision").get_child(0).shape.get_faces() == ground_shape, "the ground that units and clicks meet is unchanged")
-	var cliff_nodes := {}
-	for face in world.geometry.wall_faces:
-		for n in face.vertex_indices:
-			cliff_nodes[n] = true
 	var rims := {}
 	var strays := 0
 	for i in before.size():
-		if scenery.cliffs["rim"][i] != before[i] and not cliff_nodes.has(i):
+		var to: Vector3 = scenery.cliffs["drawn"][i]
+		rims[to] = true
+		if Vector2(to.x - before[i].x, to.z - before[i].z).length() > 0.08 * sqrt(3.0) + 1e-5:
 			strays += 1
-		if cliff_nodes.has(i):
-			rims[scenery.cliffs["rim"][i]] = true
-	_check(strays == 0, "only points on a cliff are drawn elsewhere")
+	_check(strays == 0, "no ground is drawn farther away than that")
+	var centres := 0
+	for tile in world.tile_anchors:
+		var node: int = before.find(world.tile_anchors[tile])
+		if node >= 0 and scenery.cliffs["drawn"][node] == before[node]:
+			centres += 1
+	_check(centres == world.tile_anchors.size(), "every tile's centre is drawn where it was")
+	# A shifted triangle must not turn over.
+	var turned := 0
+	var tris: PackedInt32Array = world.geometry.top_triangles
+	var drawn: PackedVector3Array = scenery.cliffs["drawn"]
+	for t in range(0, tris.size(), 3):
+		if (drawn[tris[t + 1]] - drawn[tris[t]]).cross(drawn[tris[t + 2]] - drawn[tris[t]]).y * (before[tris[t + 1]] - before[tris[t]]).cross(before[tris[t + 2]] - before[tris[t]]).y <= 0.0:
+			turned += 1
+	_check(turned == 0, "no ground triangle turns over (%d)" % turned)
 	# Inside the walls every side has two triangles; the free ones are the rim, the
 	# foot and the upright lines where cliffs meet or end.
 	var rock: PackedVector3Array = world.get_node("RockCliffs").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]

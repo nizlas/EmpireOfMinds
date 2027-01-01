@@ -142,10 +142,17 @@ func attach(world) -> void:
 	_shape.frequency = 0.16
 	_shape.fractal_octaves = 2
 	_map_ground = world.tile_anchors.values()
-	var outline := {}
+	var outline := {}  # place -> {home, near, out}
 	for e in _outer_edges(world.geometry):
-		for n in e:
-			outline[RockWalls.place(world.geometry.top_positions[n])] = true
+		var a: Vector3 = world.geometry.top_positions[e[0]]
+		var b: Vector3 = world.geometry.top_positions[e[1]]
+		var side := _side_out(a, b)
+		for pair in [[a, b], [b, a]]:
+			var key := RockWalls.place(pair[0])
+			if not outline.has(key):
+				outline[key] = {"home": Vector2(pair[0].x, pair[0].z), "near": [], "out": Vector2.ZERO}
+			outline[key]["near"].append(RockWalls.place(pair[1]))
+			outline[key]["out"] += side * 0.5
 	cliffs = _walls.shape_cliffs(world, outline)
 	_build()
 	_build_near_heights()
@@ -384,8 +391,14 @@ func _build() -> void:
 	_add_body(vertices, indices, wall.points())
 
 
+# The direction away from the map at the outline piece a-b.
+func _side_out(a: Vector3, b: Vector3) -> Vector2:
+	var side := Vector2(b.z - a.z, a.x - b.x).normalized()
+	return -side if _on_map(Vector2((a.x + b.x) * 0.5, (a.z + b.z) * 0.5) + side * 0.02) else side
+
+
 # The near side of the ravine: a wall from the map's edge down below the floor. It
-# hangs from the exact edge points and leans out irregularly as it goes down.
+# hangs from the drawn edge points and leans out irregularly as it goes down.
 func _near_wall(g, edges: Array) -> RockWalls.Sheet:
 	var out_at := {}  # place -> direction away from the map
 	var near := {}
@@ -394,9 +407,7 @@ func _near_wall(g, edges: Array) -> RockWalls.Sheet:
 	for e in edges:
 		var a: Vector3 = g.top_positions[e[0]]
 		var b: Vector3 = g.top_positions[e[1]]
-		var side := Vector2(b.z - a.z, a.x - b.x).normalized()
-		if _on_map(Vector2((a.x + b.x) * 0.5, (a.z + b.z) * 0.5) + side * 0.02):
-			side = -side
+		var side := _side_out(a, b)
 		for pair in [[a, b], [b, a]]:
 			var key := RockWalls.place(pair[0])
 			out_at[key] = out_at.get(key, Vector2.ZERO) + side
@@ -421,7 +432,7 @@ func _near_wall(g, edges: Array) -> RockWalls.Sheet:
 			if not columns.has(n):
 				var top: Vector3 = g.top_positions[n]
 				var key := RockWalls.place(top)
-				columns[n] = _wall_column(top, out_at[key].normalized(), double.has(key))
+				columns[n] = _wall_column(cliffs["drawn"][n], out_at[key].normalized(), double.has(key))
 			lines.append(columns[n])
 		var key_a := RockWalls.place(g.top_positions[e[0]])
 		var key_b := RockWalls.place(g.top_positions[e[1]])
@@ -441,7 +452,8 @@ func _wall_column(top: Vector3, out: Vector2, straight: bool) -> PackedVector3Ar
 			# Free of the edge at once, so the rim is no even lip.
 			var free := smoothstep(0.0, 0.12, down)
 			var push := lean * pow(down, 0.8) + free * (0.2 * _walls.relief(p, 1.3) + 0.1 * _walls.relief(p, 0.5) + 0.16)
-			p += Vector3(out.x, 0.0, out.y) * clampf(push, 0.0, 0.95)
+			# Out past the tile edge before the floor, which starts there.
+			p += Vector3(out.x, 0.0, out.y) * clampf(push, 0.3 * down, 0.95)
 		line.append(p)
 	return line
 
