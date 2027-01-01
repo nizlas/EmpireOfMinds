@@ -1093,6 +1093,9 @@ func _refresh_interaction_ui() -> void:
 		)
 	if ground_overlay != null:
 		ground_overlay.set_state(snapshot, interaction.selected_city_id)
+		ground_overlay.set_map_edge_shown(
+			world != null and world.get("surroundings") != null and interaction.selected_unit_id >= 0
+		)
 	if city_tiles_view != null:
 		var managing: bool = interaction.managing_citizens
 		city_tiles_view.set_tiles(interaction.city_economy().get("tiles", []) if managing else [])

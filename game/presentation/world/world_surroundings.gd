@@ -6,6 +6,11 @@
 # is fixed in the world and generated from constants plus the finished terrain
 # geometry, so the same map always gets the same scenery.
 #
+# Right outside the edge the ground breaks off into a ravine with an unbroken steep
+# side, so that the end of the playable land can be seen. Its rim, depth, width and
+# far bank vary; in places the far bank rises into a rock wall. The far side runs
+# into the valley floor.
+#
 # One mesh: an irregular part that shares the edge's exact points, heights and
 # normals, then rings that grow coarser outwards. It uses the map's own ground
 # material; a second pass lays haze over it by distance from the map, so there is
@@ -19,6 +24,8 @@ extends Node3D
 
 const HexWorldProjection = preload("res://domain/world/hex_world_projection.gd")
 const TerrainSurfaceMaterial = preload("res://presentation/terrain_surface_material.gd")
+const TerrainCliffWallMaterial = preload("res://presentation/terrain_cliff_wall_material.gd")
+const Ts08SurfaceGeometry = preload("res://domain/world/ts08_surface_geometry.gd")
 const TerrainLighting = preload("res://presentation/world/terrain_lighting.gd")
 
 const ENABLE_ENV := "EOM_SURROUNDINGS_PROTOTYPE"
@@ -32,8 +39,21 @@ const COLLISION_MARGIN := 14.0
 # Edge heights blend into the valley floor over this distance from the map.
 const EDGE_BLEND := 8.0
 const OUTLINE_STEP := 1.0 / 12.0  # the terrain lattice's point spacing
-# A cliff that runs out through the edge goes on as a rock spur of this size.
-const SPUR_REACH := 1.5
+# [point spacing, from, to] by distance from the map.
+const SCATTER_BANDS := [[0.15, 0.08, 1.0], [0.22, 1.0, 4.4], [0.42, 4.4, 6.0], [0.9, 6.0, INF]]
+# The ravine, each as [least, most]: where the near side starts, how wide each of
+# its two drops is, the ledge between them, the distance to the far side, that
+# side's width, the depth below the valley floor.
+const RIM := [0.02, 0.1]
+const DROP := [0.14, 0.3]
+const LEDGE := [0.02, 0.34]
+const FAR_SIDE := [1.15, 3.0]
+const FAR_RUN := [0.45, 1.3]
+const DEPTH := [1.45, 2.9]
+const BANK_HEIGHT := 1.5
+# Scenery near the map that is steeper than this (up part of the normal) is drawn
+# with the map's own cliff material.
+const CLIFF_UP := 0.74
 
 # Massifs: compass angle, distance from the map centre, half length along the
 # ring, half depth, height. The gaps between them are the passes.
@@ -88,12 +108,13 @@ var _centre := Vector2.ZERO
 var _floor_y := 0.0
 var _ring_start := 0.0
 var _edge := PackedVector3Array()  # the map's outer edge points
-var _cliff_ends := {}  # edge points with two heights: key -> the higher one
+var _edge_cells := {}  # the same points by unit square
 var _edge_coarse := PackedVector3Array()
 var _map_ground: Array = []  # tile anchors
 var _hills := FastNoiseLite.new()
 var _ridges := FastNoiseLite.new()
 var _crags := FastNoiseLite.new()
+var _shape := FastNoiseLite.new()  # how the ravine varies along the edge
 var _body: StaticBody3D = null
 var _near_heights := PackedFloat32Array()  # 1-unit grid around the map, for the camera
 var _near_half := 0
@@ -118,6 +139,9 @@ func attach(world) -> void:
 	_crags.frequency = 0.075
 	_crags.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	_crags.fractal_octaves = 3
+	_shape.seed = 33
+	_shape.frequency = 0.16
+	_shape.fractal_octaves = 2
 	_map_ground = world.tile_anchors.values()
 	_build()
 	_build_near_heights()
@@ -218,20 +242,38 @@ func _height(at: Vector2) -> float:
 	var open := _open_height(at)
 	if at.distance_to(_centre) > _ring_start + EDGE_BLEND:
 		return open
-	var blend := _blend_of(_edge_coarse, at)
+	var close := _edge_distance(at, 1.5) < 1.5
+	var blend := _blend_of(_edge_near(at, 2) if close else _edge_coarse, at)
 	var away: float = blend[1]
 	if away >= EDGE_BLEND:
 		return open
-	if away < 1.5:
-		blend = _blend_of(_edge, at)
-		away = blend[1]
 	var rough := _hills.get_noise_2d(at.x * 5.0, at.y * 5.0) * 0.5 * smoothstep(0.2, 2.5, away) * (1.0 - smoothstep(4.0, EDGE_BLEND, away))
 	var height := lerpf(blend[0], open, smoothstep(0.0, EDGE_BLEND, away)) + rough
-	for end in _cliff_ends.values():
-		var d := Vector2(end.x, end.z).distance_to(at) / SPUR_REACH
-		if d < 3.0 and end.y > height:
-			height = lerpf(height, end.y, 0.85 * exp(-d * d) * smoothstep(0.0, 0.35, away))
-	return height
+	return _with_ravine(at, away, blend[0], height)
+
+
+# A value between the two ends of `span`, varying slowly over the ground.
+func _vary(span: Array, at: Vector2, shift: float) -> float:
+	return lerpf(span[0], span[1], clampf(0.5 + 1.1 * _shape.get_noise_2d(at.x + shift, at.y - shift), 0.0, 1.0))
+
+
+# Cuts the ravine into the scenery height `ground`, `away` from an edge at height
+# `edge`. The near side falls in two drops with a narrow ledge between.
+func _with_ravine(at: Vector2, away: float, edge: float, ground: float) -> float:
+	var broken := 0.16 * _crags.get_noise_2d(at.x * 9.0, at.y * 9.0) * smoothstep(0.05, 0.5, away)
+	var d := away + broken
+	var first := _vary(RIM, at, 0.0)
+	var drop := _vary(DROP, at, 40.0)
+	var second := first + drop + _vary(LEDGE, at, 80.0)
+	var share := 0.6 + 0.3 * _shape.get_noise_2d(at.x + 120.0, at.y)
+	var down := share * smoothstep(first, first + drop, d) + (1.0 - share) * smoothstep(second, second + drop, d)
+	var far := _vary(FAR_SIDE, at, 160.0)
+	var run := _vary(FAR_RUN, at, 200.0)
+	var up := smoothstep(far, far + run, d)
+	var bottom := minf(edge, _floor_y + 0.4) - _vary(DEPTH, at, 240.0) + 0.35 * _hills.get_noise_2d(at.x * 9.0, at.y * 9.0)
+	var wall := smoothstep(0.12, 0.45, _shape.get_noise_2d(at.x * 0.7 - 280.0, at.y * 0.7))
+	var bank := BANK_HEIGHT * wall * (0.55 + 0.45 * _crags.get_noise_2d(at.x * 4.0, at.y * 4.0)) * (1.0 - smoothstep(far + run + 0.5, far + run + 4.0, d))
+	return lerpf(ground + bank * up, bottom, down * (1.0 - up))
 
 
 # Valley floor, massifs and far ranges, without regard to the map.
@@ -280,12 +322,16 @@ func _build() -> void:
 				vertices.append(v)
 				edge_normals.append(g.top_normals[n])
 			elif absf(v.y - vertices[index_at[key]].y) > 1e-4:
-				_cliff_ends[key] = v if v.y > vertices[index_at[key]].y else vertices[index_at[key]]
 				if v.y < vertices[index_at[key]].y:
 					vertices[index_at[key]] = v
 					edge_normals[index_at[key]] = g.top_normals[n]
 	_edge = vertices.duplicate()
-	for i in range(0, _edge.size(), 3):
+	for v in _edge:
+		var cell := Vector2i(Vector2(v.x, v.z).floor())
+		if not _edge_cells.has(cell):
+			_edge_cells[cell] = PackedVector3Array()
+		_edge_cells[cell].append(v)
+	for i in range(0, _edge.size(), 6):
 		_edge_coarse.append(_edge[i])
 	var box := Rect2(points[0], Vector2.ZERO)
 	_floor_y = INF
@@ -384,25 +430,48 @@ static func _outer_edges(g) -> Array:
 	return seen.values().filter(func(e): return not e.is_empty())
 
 
-# Loose points between the edge and the first ring, sparser farther out.
+# Loose points between the edge and the first ring, sparser farther out; close
+# together over the ravine, whose sides are steep.
 func _scatter(points: PackedVector2Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	for band in [[0.34, 0.3, 1.6], [0.62, 1.6, 4.2], [1.0, 4.2, INF]]:
+	for band in SCATTER_BANDS:
 		var step: float = band[0]
 		var n := int(ceil(_ring_start / step))
+		var reached := {}  # unit squares that can hold points of this band
+		if band[2] < INF:
+			var reach := ceili(band[2])
+			for cell in _edge_cells:
+				for y in range(-reach, reach + 1):
+					for x in range(-reach, reach + 1):
+						reached[cell + Vector2i(x, y)] = true
 		for j in range(-n, n + 1):
 			for i in range(-n, n + 1):
 				var at := _centre + Vector2(i + 0.5 * (j & 1), j * 0.866) * step
 				at += Vector2(rng.randf() - 0.5, rng.randf() - 0.5) * step * 0.45
-				if at.distance_to(_centre) > _ring_start - 0.6 * step or _on_map(at):
+				if at.distance_to(_centre) > _ring_start - 0.6 * step or not (reached.is_empty() or reached.has(Vector2i(at.floor()))):
 					continue
-				var away := INF
-				for e in _edge:
-					away = minf(away, (e.x - at.x) * (e.x - at.x) + (e.z - at.y) * (e.z - at.y))
-				away = sqrt(away)
-				if away >= float(band[1]) and away < float(band[2]):
+				var away := _edge_distance(at, band[2])
+				if away >= float(band[1]) and away < float(band[2]) and not _on_map(at):
 					points.append(at)
+
+
+# Distance to the nearest edge point, or `limit` if none is nearer.
+func _edge_distance(at: Vector2, limit: float) -> float:
+	var nearest := limit * limit
+	for p in _edge_coarse if limit > 6.0 else _edge_near(at, ceili(limit)):
+		nearest = minf(nearest, (p.x - at.x) * (p.x - at.x) + (p.z - at.y) * (p.z - at.y))
+	return sqrt(nearest)
+
+
+# The edge points in the unit squares up to `reach` squares from the point's own.
+func _edge_near(at: Vector2, reach: int) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var cell := Vector2i(at.floor())
+	for j in range(-reach, reach + 1):
+		for i in range(-reach, reach + 1):
+			out.append_array(_edge_cells.get(cell + Vector2i(i, j), PackedVector3Array()))
+	return out
 
 
 # Adds the triangle, split where a side skips points of the outline (the
@@ -448,7 +517,18 @@ func _add_mesh(vertices: PackedVector3Array, indices: PackedInt32Array, near_cou
 	arrays[Mesh.ARRAY_TEX_UV] = TerrainSurfaceMaterial.build_world_uv_array(vertices)
 	arrays[Mesh.ARRAY_TANGENT] = TerrainSurfaceMaterial.build_top_surface_tangents(normals)
 	var mesh := ArrayMesh.new()
-	arrays[Mesh.ARRAY_INDEX] = indices.slice(0, near_count)
+	var gentle := PackedInt32Array()
+	var steep: Array = []
+	for i in range(0, near_count, 3):
+		var a := vertices[indices[i]]
+		var n := (vertices[indices[i + 2]] - a).cross(vertices[indices[i + 1]] - a)
+		if n.y < CLIFF_UP * n.length():
+			var face := Ts08SurfaceGeometry.WallFace.new()
+			face.vertex_indices = PackedInt32Array([indices[i], indices[i + 2], indices[i + 1]])
+			steep.append(face)
+		else:
+			gentle.append_array([indices[i], indices[i + 1], indices[i + 2]])
+	arrays[Mesh.ARRAY_INDEX] = gentle
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, TerrainSurfaceMaterial.create_material())
 	arrays[Mesh.ARRAY_INDEX] = indices.slice(near_count)
@@ -464,6 +544,15 @@ func _add_mesh(vertices: PackedVector3Array, indices: PackedInt32Array, near_cou
 	haze.set_shader_parameter("start", _ring_start + HAZE_START)
 	material.next_pass = haze
 	mesh.surface_set_material(1, material)
+	var wall := TerrainCliffWallMaterial.build_wall_mesh_arrays(vertices, steep)
+	var wall_arrays := []
+	wall_arrays.resize(Mesh.ARRAY_MAX)
+	wall_arrays[Mesh.ARRAY_VERTEX] = wall["vertices"]
+	wall_arrays[Mesh.ARRAY_NORMAL] = wall["normals"]
+	wall_arrays[Mesh.ARRAY_TEX_UV] = wall["uvs"]
+	wall_arrays[Mesh.ARRAY_TANGENT] = wall["tangents"]
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, wall_arrays)
+	mesh.surface_set_material(2, TerrainCliffWallMaterial.create_material())
 	var view := MeshInstance3D.new()
 	view.name = "Landscape"
 	view.mesh = mesh

@@ -30,13 +30,17 @@ func _init() -> void:
 	scenery.attach(world)
 	_check(world.geometry.top_positions == before, "the map's own surface is untouched")
 
-	var arrays: Array = scenery.get_node("Landscape").mesh.surface_get_arrays(0)
-	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var ix: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	# Near ground (0) and cliffs (2); the far rings (1) never meet the map.
+	var mesh: ArrayMesh = scenery.get_node("Landscape").mesh
+	var v := PackedVector3Array()
+	var ground: Array = mesh.surface_get_arrays(0)
+	for i in ground[Mesh.ARRAY_INDEX]:
+		v.append(ground[Mesh.ARRAY_VERTEX][i])
+	v.append_array(mesh.surface_get_arrays(2)[Mesh.ARRAY_VERTEX])
 	var sides := {}
 	var over := 0
-	for t in range(0, ix.size(), 3):
-		var tri := [v[ix[t]], v[ix[t + 1]], v[ix[t + 2]]]
+	for t in range(0, v.size(), 3):
+		var tri := [v[t], v[t + 1], v[t + 2]]
 		for k in 3:
 			sides[[tri[k], tri[(k + 1) % 3]]] = true
 			sides[[tri[(k + 1) % 3], tri[k]]] = true
@@ -51,6 +55,24 @@ func _init() -> void:
 			open += 1
 	_check(outline.size() > 1000 and open == 0, "every piece of the map's outline is joined (%d of %d open)" % [open, outline.size()])
 	_check(over == 0, "no scenery lies over the map")
+
+	# Straight out from the edge the ground falls steeply at once, all the way round.
+	var least := INF
+	for p in scenery._edge:
+		var at := Vector2(p.x, p.z)
+		var out := Vector2.ZERO
+		for k in 24:
+			var way := Vector2.from_angle(TAU * k / 24.0)
+			if not scenery._on_map(at + way * 0.1):
+				out += way
+		var fall := 0.0
+		for k in range(1, 23):
+			var q := at + out.normalized() * 0.05 * k
+			if scenery._on_map(q):
+				break  # across a notch in the outline
+			fall = maxf(fall, p.y - scenery._height(q))
+		least = minf(least, fall)
+	_check(least > 0.75, "no level way out of the map: the least fall is %.2f" % least)
 
 	_check(camera._max_distance < limits[0], "the camera stays nearer with the scenery")
 	var low := true
