@@ -23,7 +23,8 @@ points left advertises neither attacks nor moves (enforced by the validators).
 The response also carries unit_combat, the unit's effective strength for display
 (null when it cannot fight), and attack_strengths, one row per attack_unit and
 attack_city target: the strengths an attack on that tile would use. And
-reachable_tiles, where the unit can go this turn by steps alone, for display. The actor summary carries city_combat for
+reachable_tiles, how far the unit's movement points last this turn whoever stands
+there, for display. The actor summary carries city_combat for
 every city the player sees, foreign ones included: HP, base defence, garrison bonus and their sum.
 
 N8b: a selected own city returns submit-ready set_city_production rows in

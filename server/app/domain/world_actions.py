@@ -403,7 +403,17 @@ def routes(
 def reachable_tiles(
     world_map: WorldMap, snap: dict[str, Any], unit_id: int
 ) -> list[tuple[int, int]]:
-    return list(routes(world_map, snap, unit_id))
+    """How far the unit's movement points last this turn, its own tile excluded: by the
+    step rules, as if no other unit and no enemy city were there. An escort partner
+    still has to have the points to follow."""
+    unit = _unit_by_id(snap, unit_id)
+    partner = escort_partner(snap, unit)
+    owner = int(unit["owner_id"])
+    return list(routes(world_map, {
+        **snap,
+        "units": [u for u in (unit, partner) if u is not None],
+        "cities": [{**c, "owner_id": owner} for c in snap.get("cities", [])],
+    }, unit_id))
 
 
 def _owned_city_count(snap: dict[str, Any], owner_id: int) -> int:
