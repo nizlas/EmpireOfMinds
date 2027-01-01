@@ -25,6 +25,7 @@ func _init() -> void:
 	var camera = world.camera
 	var limits := [camera._max_distance, camera._pan_bounds, camera.far]
 	var before: PackedVector3Array = world.geometry.top_positions.duplicate()
+	var ground_shape: PackedVector3Array = world.get_node("TerrainCollision").get_child(0).shape.get_faces()
 	var scenery = SurroundingsScript.new()
 	world.add_child(scenery)
 	scenery.attach(world)
@@ -73,6 +74,38 @@ func _init() -> void:
 			fall = maxf(fall, p.y - scenery._height(q))
 		least = minf(least, fall)
 	_check(least > 0.75, "no level way out of the map: the least fall is %.2f" % least)
+
+	_check(scenery.cliffs["widest"] <= 0.03 * sqrt(3.0) + 1e-5, "the cliffs keep within 3 %% of the hex width (%.4f)" % scenery.cliffs["widest"])
+	_check(world.get_node("TerrainCollision").get_child(0).shape.get_faces() == ground_shape, "the ground that units and clicks meet is unchanged")
+	var cliff_nodes := {}
+	for face in world.geometry.wall_faces:
+		for n in face.vertex_indices:
+			cliff_nodes[n] = true
+	var rims := {}
+	var strays := 0
+	for i in before.size():
+		if scenery.cliffs["rim"][i] != before[i] and not cliff_nodes.has(i):
+			strays += 1
+		if cliff_nodes.has(i):
+			rims[scenery.cliffs["rim"][i]] = true
+	_check(strays == 0, "only points on a cliff are drawn elsewhere")
+	# Inside the walls every side has two triangles; the free ones are the rim, the
+	# foot and the upright lines where cliffs meet or end.
+	var rock: PackedVector3Array = world.get_node("RockCliffs").mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var uses := {}
+	for t in range(0, rock.size(), 3):
+		for k in 3:
+			var a := rock[t + k]
+			var b := rock[t + (k + 1) % 3]
+			var side := [a, b] if a < b else [b, a]
+			uses[side] = uses.get(side, 0) + 1
+	var gaps := 0
+	for side in uses:
+		var feet: Dictionary = scenery.cliffs["feet"]
+		var upright: bool = Vector2(side[0].x - side[1].x, side[0].z - side[1].z).length() < 1e-3
+		if uses[side] == 1 and not upright and not (rims.has(side[0]) and rims.has(side[1])) and not (feet.has(side[0]) and feet.has(side[1])):
+			gaps += 1
+	_check(gaps == 0, "the cliffs have no gaps (%d of %d sides open)" % [gaps, uses.size()])
 
 	_check(camera._max_distance < limits[0], "the camera stays nearer with the scenery")
 	var low := true

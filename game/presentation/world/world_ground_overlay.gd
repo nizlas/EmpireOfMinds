@@ -40,6 +40,7 @@ const TRIANGLES_PER_HEX := (
 )
 
 var _geometry = null
+var _drawn := PackedVector3Array()  # where the ground is drawn, by lattice node
 var _hex_index := {}  # Vector2i -> position in the lattice's hex order
 var _tiles_by_owner := {}
 var _tiles_by_city := {}
@@ -74,6 +75,9 @@ func attach(world) -> void:
 		push_error("world_ground_overlay: unexpected terrain triangle layout")
 		return
 	_geometry = world.geometry
+	# PROTOTYPE: rocky cliffs move the drawn rim a little; lines follow it.
+	var scenery = world.get("surroundings")
+	_drawn = scenery.cliffs["rim"] if scenery != null else world.geometry.top_positions
 	_hex_index.clear()
 	for i in coords.size():
 		_hex_index[coords[i]] = i
@@ -181,7 +185,7 @@ func _hex_surface(tile: Vector2i, directions: Array, reach: float) -> Array:
 			continue
 		for k in 3:
 			var node: int = _geometry.top_triangles[t + k]
-			vertices.append(_geometry.top_positions[node])
+			vertices.append(_drawn[node])
 			distances.append(Vector2(known[node], 0.0))
 	return [vertices, distances]
 
@@ -245,7 +249,7 @@ func _build_grid() -> ArrayMesh:
 	for tile in _hex_index:
 		var first: int = _hex_index[tile] * TRIANGLES_PER_HEX * 3
 		for c in corners:
-			vertices.append(_geometry.top_positions[_geometry.top_triangles[first + c]])
+			vertices.append(_drawn[_geometry.top_triangles[first + c]])
 		distances.append_array(corner_distances)
 	return _mesh(vertices, distances)
 
