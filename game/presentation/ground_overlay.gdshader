@@ -11,7 +11,7 @@ const vec3 RIM_COLOR = vec3(0.015, 0.012, 0.025);
 
 // 0 = hex grid, 1 = realm border (COLOR = owner), 2 = selected city,
 // 3 = how far the selected unit can go, 4 = the way it would take,
-// 5 = the ring around what is selected.
+// 5 = the ring around what is selected, 6 = the one around what would be attacked.
 uniform int kind = 0;
 // Ground-plane tile centres from where the unit stands to where it would go.
 uniform vec2 route[32];
@@ -77,9 +77,10 @@ void fragment() {
 		float inside = 0.14 * (1.0 - smoothstep(RING - gpx, RING, from_end));
 		ALBEDO = mix(mix(RIM_COLOR, vec3(1.0, 0.62, 0.16), step(rim, inside)), vec3(1.0, 0.8, 0.42), in_line);
 		ALPHA = mix(max(rim, inside), 0.97, in_line);
-	} else if (kind == 5) {
+	} else if (kind == 5 || kind == 6) {
 		// A thin gold ring that glows outward, with two fine woven threads inside it.
-		// A light wanders slowly around both.
+		// A light wanders slowly around both. Around a target: red, with points that
+		// close in on it in place of the threads.
 		vec2 out_from = ground - ring_centre;
 		float gpx = max(length(fwidth(ground)) * 0.7, 1e-5);
 		float r = length(out_from);
@@ -92,8 +93,18 @@ void fragment() {
 		float thread = min(abs(r - 0.47 - weave), abs(r - 0.47 + weave));
 		float fine = clamp(0.8 * gpx, 0.008, 0.02);
 		float in_thread = (1.0 - smoothstep(fine - 0.5 * gpx, fine + 0.5 * gpx, thread)) * (1.0 - smoothstep(0.012, 0.03, gpx));
+		if (kind == 6) {
+			const float POINTS = 8.0;
+			float step_ = 2.0 * PI / POINTS;
+			float aside = abs(mod(turn, step_) - 0.5 * step_) * r;
+			float tooth = aside - 0.36 * (r - 0.4);
+			in_thread = (1.0 - smoothstep(-0.5 * gpx, 0.5 * gpx, tooth)) * step(0.4, r) * step(r, SELECTION_RING);
+		}
 		float light = pow(0.5 + 0.5 * cos(turn - 0.7 * TIME), 3.0);
 		vec3 gold = mix(vec3(1.0, 0.7, 0.26), vec3(1.0, 0.95, 0.78), light);
+		if (kind == 6) {
+			gold = mix(vec3(0.72, 0.07, 0.035), vec3(1.0, 0.3, 0.14), light);
+		}
 		float shade = 0.22 * (1.0 - smoothstep(0.3, SELECTION_RING, r));
 		float soft = glow * mix(0.4, 0.75, light);
 		ALBEDO = mix(mix(RIM_COLOR, gold, clamp(soft * 3.0, 0.0, 1.0)), gold, max(in_ring, in_thread));

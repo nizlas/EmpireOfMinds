@@ -198,6 +198,12 @@ func _run() -> void:
 	_check(told[-1] == ["ended", null], "and the release after it means nothing")
 	_world.terrain_pressed.disconnect(hold)
 
+	# 12. A figure that is pointed at comes before the ground behind it.
+	_world.figure_at = func(at): return Vector2i(7, 7) if at.distance_to(_tile_pos_a) < 5.0 else null
+	_check(_world.pick_at_screen_position(_tile_pos_a) == {"kind": "tile", "tile": Vector2i(7, 7)}, "a click on a figure means its tile")
+	_check(_world.pick_at_screen_position(_tile_pos_b)["tile"] == _tile_b, "beside it the ground as before")
+	_world.figure_at = Callable()
+
 	# Camera movement itself stayed functional under the new classification.
 	var yaw_before: float = _camera.yaw_deg
 	_orbit_drag(_tile_pos_a, _tile_pos_a + Vector2(DRAG_PX, 0.0))

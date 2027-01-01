@@ -220,6 +220,12 @@ func _test_selection(overlay) -> void:
 	_check(layer.material_override.get_shader_parameter("ring_shown") == 1.0, "and lights up")
 	overlay.set_selected_tile(_tiles(CAPITAL)[1])
 	_check(layer.material_override.get_shader_parameter("ring_shown") == 0.0, "anew on another tile")
+	var target: MeshInstance3D = overlay.get_node("TargetRing")
+	_check(target.mesh == null, "no target ring until one is pointed at")
+	overlay.set_target_tile(_tiles(CAPITAL)[2])
+	_check(_hexes(target.mesh) == [_tiles(CAPITAL)[2]] and _hexes(layer.mesh) == [_tiles(CAPITAL)[1]], "the target has its own ring")
+	overlay.set_target_tile(null)
+	_check(target.mesh == null and layer.mesh != null, "which goes away alone")
 	overlay.set_selected_tile(null)
 	_check(layer.mesh == null, "the ring goes away with the selection")
 

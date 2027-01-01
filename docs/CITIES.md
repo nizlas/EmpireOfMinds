@@ -21,6 +21,7 @@ Client: `game/presentation/world/world_ground_overlay.gd`, only from the served 
 - **Selected city:** a pale tint over that city's own tiles, no line of its own.
 - **Movement area:** a pale gold line around the tiles the selected unit can reach this turn ([MOVEMENT_RULES.md](MOVEMENT_RULES.md)), a little inside the outline and closed down cliffs in the same way. It replaced the line along the map's edge (owner, 2027-01-01): the ravine shows that by itself.
 - **Selection:** a gold ring on the ground around the selected unit or city, with two fine woven threads inside it and a light that wanders slowly around. It goes out while the unit walks and lights up where it arrives. It replaced the blue diamond (owner, 2027-01-01).
+- **Target:** with a unit selected, a red ring of the same kind, with points closing in, around the enemy unit or city the pointer is over, if the unit can attack it now. A click there attacks. It replaced the red squares on all targets (owner, 2027-01-01). Pointing at the figure counts as pointing at its tile.
 - **Route:** while a move is held, a dashed line along the tiles the unit would pass and a ring where it would stop, in the same gold. It replaced the green symbols on the tiles beside the unit (owner, 2027-01-01).
 - **Hex grid:** button **Grid** or key **G**, off from the start, local display only.
 - All of it is drawn on copies of the terrain's own triangles, so it follows height and curvature. The lines down a cliff are drawn on copies of the shown rock. Nothing else crosses the gap.

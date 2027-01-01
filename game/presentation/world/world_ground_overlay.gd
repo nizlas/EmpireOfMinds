@@ -28,6 +28,7 @@
 #
 # - Selection: a gold ring on the tile of the selected unit or city. It lights up
 #   softly when it comes to a new tile.
+# - Target: a red ring of the same kind on the tile a click would attack.
 #
 # No collision, no input: clicks go to the terrain as before. The terrain is
 # read, never changed or rebuilt.
@@ -44,6 +45,7 @@ const KIND_CITY := 2
 const KIND_MOVEMENT := 3
 const KIND_ROUTE := 4
 const KIND_SELECTION := 5
+const KIND_TARGET := 6
 const RING_SECONDS := 0.25
 const MOST_ROUTE_POINTS := 32  # as in the shader
 # Triangles farther than this from the outline hold no border pixels.
@@ -68,14 +70,15 @@ var _grid: MeshInstance3D = null
 var _movement: MeshInstance3D = null
 var _route: MeshInstance3D = null
 var _selection: MeshInstance3D = null
+var _target: MeshInstance3D = null
 var _shown_territory := []
 var _viewer := -1
 var _seen := {}  # tiles whose owner the viewer knows; empty when all is known
 var _shown_city: Array = []
 var _shown_movement: Array = []
 var _shown_route: Array = []
-var _selected_tile = null  # Vector2i or null
-var _ring_shown := 0.0
+var _ring_tiles := {}  # ring layer -> Vector2i or null
+var _rings_shown := {}  # ring layer -> 0..1
 # "q,r|edge mask" -> [vertices, distances]; a new city rebuilds only its own hexes.
 var _border_cache := {}
 
@@ -89,6 +92,7 @@ func _init() -> void:
 	_movement = _make_layer("MovementArea", KIND_MOVEMENT)
 	_route = _make_layer("Route", KIND_ROUTE)
 	_selection = _make_layer("SelectionRing", KIND_SELECTION)
+	_target = _make_layer("TargetRing", KIND_TARGET)
 	set_process(false)
 
 
@@ -194,24 +198,36 @@ func set_route(tiles: Array) -> void:
 
 # The tile of the selected unit or city, or null.
 func set_selected_tile(tile) -> void:
-	if _geometry == null or tile == _selected_tile:
+	_set_ring(_selection, tile)
+
+
+# The tile that a click would attack, or null.
+func set_target_tile(tile) -> void:
+	_set_ring(_target, tile)
+
+
+func _set_ring(layer: MeshInstance3D, tile) -> void:
+	if _geometry == null or tile == _ring_tiles.get(layer):
 		return
-	_selected_tile = tile
-	_selection.mesh = null
-	set_process(tile != null)
+	_ring_tiles[layer] = tile
+	layer.mesh = null
 	if tile == null:
 		return
 	var surface := _hex_surface(tile, [], INF)
-	_selection.mesh = _mesh(surface[0], surface[1])
-	_ring_shown = 0.0
-	_selection.material_override.set_shader_parameter("ring_centre", _center(tile))
-	_selection.material_override.set_shader_parameter("ring_shown", 0.0)
+	layer.mesh = _mesh(surface[0], surface[1])
+	_rings_shown[layer] = 0.0
+	layer.material_override.set_shader_parameter("ring_centre", _center(tile))
+	layer.material_override.set_shader_parameter("ring_shown", 0.0)
+	set_process(true)
 
 
 func _process(delta: float) -> void:
-	_ring_shown = move_toward(_ring_shown, 1.0, delta / RING_SECONDS)
-	_selection.material_override.set_shader_parameter("ring_shown", smoothstep(0.0, 1.0, _ring_shown))
-	set_process(_ring_shown < 1.0)
+	var lighting := false
+	for layer in _rings_shown:
+		_rings_shown[layer] = move_toward(_rings_shown[layer], 1.0, delta / RING_SECONDS)
+		layer.material_override.set_shader_parameter("ring_shown", smoothstep(0.0, 1.0, _rings_shown[layer]))
+		lighting = lighting or _rings_shown[layer] < 1.0
+	set_process(lighting)
 
 
 func shown_route() -> Array:
@@ -471,12 +487,12 @@ static func _mesh(
 	return mesh
 
 
-# Drawn in the order grid, city area, border, movement area, route, selection.
+# Drawn in the order grid, city area, border, movement area, route, selection, target.
 func _make_layer(layer_name: String, kind: int) -> MeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = OVERLAY_SHADER
 	material.set_shader_parameter("kind", kind)
-	material.render_priority = [0, 2, 1, 3, 4, 5][kind]
+	material.render_priority = [0, 2, 1, 3, 4, 5, 6][kind]
 	var layer := MeshInstance3D.new()
 	layer.name = layer_name
 	layer.material_override = material

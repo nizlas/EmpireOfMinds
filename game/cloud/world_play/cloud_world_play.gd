@@ -13,7 +13,7 @@
 #      screen-space anchor UI, and render the snapshot's units as the
 #      existing 3D characters at the tile anchors (N7c, WorldUnitsView);
 #   5. N7d interaction loop: own-unit selection from terrain picks, SERVED
-#      legal destinations rendered as projected markers, submission of the
+#      legal destinations shown as an area with a route, submission of the
 #      exact served rows (move_unit / summary end_turn), out-of-turn
 #      snapshot polling, and a minimal turn/status + rejection UI.
 # Any missing content or identity mismatch fails VISIBLY (on-screen error +
@@ -24,8 +24,8 @@
 # upright yaw-only facing, and skeletal foot grounding are the N7f
 # locomotion layer inside WorldUnitsView (presentation-only; grounding
 # samples the rendered top surface via WorldSurfaceSampler — never
-# legality). N7g.3 combat client: served attack rows render as DISTINCT
-# attack markers and submit verbatim; an ACCEPTED attack's response event
+# legality). N7g.3 combat client: a served attack row is ringed when
+# pointed at and submits verbatim; an ACCEPTED attack's response event
 # drives one deterministic character combat sequence in WorldUnitsView
 # (attack / hit / retaliation / death one-shot clips), during which the
 # combat gate blocks all gameplay input and served legality while the
@@ -57,12 +57,14 @@ const WorldUnitsViewScript = preload("res://presentation/world/world_units_view.
 const WorldCitiesViewScript = preload("res://presentation/world/world_cities_view.gd")
 const WorldMapLabelsScript = preload("res://presentation/world/world_map_labels.gd")
 const WorldGroundOverlayScript = preload("res://presentation/world/world_ground_overlay.gd")
+# A unit as something to point at, in world units.
+const FIGURE_HEIGHT := 0.55
+const FIGURE_HALF_WIDTH := 0.14
 const WorldMistScript = preload("res://presentation/world/world_mist.gd")
 const WorldForestViewScript = preload("res://presentation/world/world_forest_view.gd")
 const WorldCityTilesViewScript = preload("res://presentation/world/world_city_tiles_view.gd")
 const WorldSurroundingsScript = preload("res://presentation/world/world_surroundings.gd")
 const WorldSurfaceSamplerScript = preload("res://presentation/world/world_surface_sampler.gd")
-const WorldDestinationMarkersScript = preload("res://presentation/world/world_destination_markers.gd")
 const WorldDebugExtraUnitsScript = preload("res://presentation/world/world_debug_extra_units.gd")
 const GeneratedWarriorEquipmentScript = preload(
 	"res://presentation/world/generated_warrior_equipment.gd"
@@ -100,7 +102,6 @@ var snapshot: Dictionary = {}
 var bootstrap_error := ""
 # N7d interaction state (freshness/selection/poll gating) + marker layer.
 var interaction = null
-var markers = null
 
 var _status_layer: CanvasLayer = null
 var _status_label: Label = null
@@ -414,11 +415,6 @@ func _setup_interaction() -> void:
 	if interaction == null:
 		interaction = WorldInteractionStateScript.new(_boot_actor_id)
 		interaction.one_pc_debug = _one_pc_debug_active
-	if markers == null:
-		markers = WorldDestinationMarkersScript.new()
-		markers.name = "WorldDestinationMarkers"
-		add_child(markers)
-	markers.attach(world)
 	if map_labels == null:
 		map_labels = WorldMapLabelsScript.new()
 		map_labels.name = "WorldMapLabels"
@@ -442,6 +438,7 @@ func _setup_interaction() -> void:
 		world.terrain_pressed.connect(_on_terrain_pressed)
 		world.hold_moved.connect(_on_hold_moved)
 		world.hold_ended.connect(_on_hold_ended)
+		world.figure_at = _target_figure_at
 	CloudPlayerIdentityScript.apply_from_snapshot(snapshot)
 	var directives: Dictionary = interaction.apply_snapshot(snapshot)
 	_summary_refetch_needed = bool(directives.get("summary", false))
@@ -525,18 +522,46 @@ func _on_hold_ended(pick: Dictionary) -> void:
 		await _on_terrain_picked(pick)
 
 
-# Pointing at an attack target shows the strengths of that attack on its label.
+# The tile of the attackable unit whose figure is under a screen position, or null: the
+# figure covers ground that belongs to tiles behind it.
+func _target_figure_at(screen_pos: Vector2):
+	if interaction == null or _request_busy:
+		return null
+	var camera: Camera3D = world.camera
+	var found = null
+	var nearest := INF
+	for tile in interaction.attack_target_tiles():
+		var feet: Vector3 = world.tile_anchors[tile]
+		if interaction.city_id_at(tile) >= 0 or camera.is_position_behind(feet):
+			continue
+		var low := camera.unproject_position(feet)
+		var high := camera.unproject_position(feet + Vector3.UP * FIGURE_HEIGHT)
+		var half_width := camera.unproject_position(feet + camera.global_basis.x * FIGURE_HALF_WIDTH).distance_to(low)
+		var away := screen_pos.distance_to(Geometry2D.get_closest_point_to_segment(screen_pos, low, high))
+		if away <= half_width and away < nearest:
+			nearest = away
+			found = tile
+	return found
+
+
+# Pointing at an attack target rings it and shows the strengths of that attack on its
+# label.
 # Looks at the ground only while the selected unit has a target.
 func _physics_process(_delta: float) -> void:
 	if map_labels == null or interaction == null:
 		return
 	var hint := {}
+	var target = null
 	if not _request_busy and not interaction.attack_target_tiles().is_empty() \
 			and get_viewport().gui_get_hovered_control() == null:
 		var pick: Dictionary = world.peek_at_screen_position(get_viewport().get_mouse_position())
 		if str(pick.get("kind", "")) == "tile":
 			hint = interaction.attack_hint(pick["tile"])
+			if not interaction.attack_row_for_tile(pick["tile"]).is_empty():
+				target = pick["tile"]
 	map_labels.set_attack_hint(hint)
+	if ground_overlay != null:
+		ground_overlay.set_target_tile(target)
 
 
 # One of the two symbols on a shared tile: a local choice, no effect on the match.
@@ -1128,8 +1153,6 @@ func _sync_close_up(city_id: int) -> void:
 func _refresh_interaction_ui() -> void:
 	if interaction == null:
 		return
-	if markers != null:
-		markers.set_markers(interaction.attack_target_tiles())
 	if units_view != null:
 		units_view.set_selected_unit(interaction.selected_unit_id)
 	if map_labels != null:
