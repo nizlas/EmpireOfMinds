@@ -70,8 +70,8 @@ const int MOST_STEPS = 110;
 const float LONG_STEP = 2.0;
 const float SHORT_STEP = 0.4;  // thinner than any mist
 // The edge lies at the end of the seen tiles: an unseen tile never looks like a known one.
-const float EDGE_FROM = 0.4;
-const float EDGE_TO = 1.2;
+const float EDGE_FROM = 0.15;
+const float EDGE_TO = 0.95;
 const float WANDER = 0.7;
 
 // Large veils and finer streaks, drifting different ways and slowly rolling over.
