@@ -203,6 +203,19 @@ def test_steps_never_meet_a_hidden_unit() -> None:
             assert world_sight.sees(MAP, edge.tile_b, edge.tile_a)
 
 
+def test_what_is_in_sight_now_is_told_apart_from_what_is_remembered(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    first = _view(client, match_id, tokens, 0)["knowledge"][0]
+    assert first["in_sight"] == first["seen"]
+    _edit_unit(match_id, 1, position=[2, 6])
+    _edit_unit(match_id, 2, position=[2, 6])
+    row = _view(client, match_id, tokens, 0)["knowledge"][0]
+    assert {tuple(t) for t in row["in_sight"]} == world_sight.tiles_in_sight(MAP, (2, 6), 2)
+    assert [1, 1] in row["seen"] and [1, 1] not in row["in_sight"]
+    # Worked out for each answer, never stored.
+    assert all("in_sight" not in r for r in file_store.read_snapshot(match_id)["knowledge"])
+
+
 def test_units_come_and_go_with_sight_and_answers_are_views(client: TestClient) -> None:
     match_id, tokens, _ = _start_world_match(client)
     _edit_unit(match_id, 4, position=[2, 5])

@@ -107,7 +107,9 @@ def served(snap: dict[str, Any], world_map: WorldMap, player_id: int) -> dict[st
     units, cities = _glimpses(snap, world_map, player_id, row)
     out["units"] = sorted([*out["units"], *units], key=lambda u: int(u["id"]))
     out["cities"] = sorted([*out["cities"], *cities], key=lambda c: int(c["id"]))
-    out[player_knowledge.KEY] = [row]
+    # What is in sight now is worked out for each answer, not stored.
+    in_sight = player_knowledge.visible_to(snap, world_map, player_id)
+    out[player_knowledge.KEY] = [{**row, "in_sight": [list(t) for t in sorted(in_sight)]}]
     if "progress_state" in snap:
         out["progress_state"] = {
             **snap["progress_state"],

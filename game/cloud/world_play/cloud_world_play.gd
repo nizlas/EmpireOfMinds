@@ -57,7 +57,7 @@ const WorldUnitsViewScript = preload("res://presentation/world/world_units_view.
 const WorldCitiesViewScript = preload("res://presentation/world/world_cities_view.gd")
 const WorldMapLabelsScript = preload("res://presentation/world/world_map_labels.gd")
 const WorldGroundOverlayScript = preload("res://presentation/world/world_ground_overlay.gd")
-const WorldMistPrototypeScript = preload("res://presentation/world/world_mist_prototype.gd")
+const WorldMistScript = preload("res://presentation/world/world_mist.gd")
 const WorldForestViewScript = preload("res://presentation/world/world_forest_view.gd")
 const WorldCityTilesViewScript = preload("res://presentation/world/world_city_tiles_view.gd")
 const WorldSurroundingsScript = preload("res://presentation/world/world_surroundings.gd")
@@ -84,7 +84,8 @@ var cities_view = null
 var map_labels = null
 # Territory borders, selected-city area and hex grid on the terrain.
 var ground_overlay = null
-var _mist_prototype = null
+# Mist over unseen land, and dimmed land out of sight.
+var mist = null
 # Trees on logical forest, and the managed city's tiles with their workers.
 var forest_view = null
 var city_tiles_view = null
@@ -427,11 +428,10 @@ func _setup_interaction() -> void:
 		ground_overlay = WorldGroundOverlayScript.new()
 		add_child(ground_overlay)
 	ground_overlay.attach(world)
-	# Look only, and only with EOM_MIST_PROTOTYPE=1.
-	if WorldMistPrototypeScript.wanted() and not has_node("MistPrototype"):
-		_mist_prototype = WorldMistPrototypeScript.new()
-		add_child(_mist_prototype)
-		_mist_prototype.attach(world)
+	if mist == null:
+		mist = WorldMistScript.new()
+		add_child(mist)
+	mist.attach(world)
 	if city_tiles_view == null:
 		city_tiles_view = WorldCityTilesViewScript.new()
 		add_child(city_tiles_view)
@@ -1110,8 +1110,8 @@ func _refresh_interaction_ui() -> void:
 	if ground_overlay != null:
 		ground_overlay.set_state(snapshot, interaction.selected_city_id)
 		ground_overlay.set_movement_area(interaction.movement_area())
-	if _mist_prototype != null:
-		_mist_prototype.follow(interaction.my_actor_id, snapshot)
+	if mist != null:
+		mist.follow(interaction.my_actor_id, snapshot)
 	if city_tiles_view != null:
 		var managing: bool = interaction.managing_citizens
 		city_tiles_view.set_tiles(interaction.city_economy().get("tiles", []) if managing else [])

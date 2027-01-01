@@ -116,7 +116,7 @@ Initial snapshots use **`schema_version`: `2`**. Top-level fields include the Cl
 - **`units`:** the player's own, and others only on tiles in sight now.
 - **Glimpses:** a unit on a tile at the edge of the mist, while someone of the player's is in reach, is only `{"id", "owner_id", "type_id", "position", "glimpsed": true}`. A city there is `{"id", "owner_id", "position", "building_ids", "owned_tiles", "glimpsed": true}` as last glimpsed. Neither is a legal target.
 - **`cities`:** own cities whole. A foreign city in sight has only `id`, `owner_id`, `name`, `position`, `building_ids`, `current_hp`, and in `owned_tiles` the land the player has seen. Out of sight it is the same row as last seen, with `"remembered": true`. A city never seen is missing; land of it that has been seen, and its border a little beyond, is in `knowledge`.
-- **`knowledge`** and **`progress_state`:** only the player's own rows. `next_unit_id` and `next_city_id` are left out.
+- **`knowledge`** and **`progress_state`:** only the player's own rows. The `knowledge` row also has `in_sight`, `[[q, r], ...]`: the tiles the player sees now. It is worked out for each answer and not stored. `next_unit_id` and `next_city_id` are left out.
 - **Targets out of sight** are refused like ones that do not exist (`unknown_defender`, `unknown_city`, `unknown_attacker`). `reachable_tiles` counts with what the player knows, and `city_combat` has only cities in sight.
 - **`/events`:** events of the player's own, and `match_started`, `end_turn`, `give_up`, `match_finished`. Numbers keep their gaps.
 - **A finished match** is open: whole, for both players and without a credential.

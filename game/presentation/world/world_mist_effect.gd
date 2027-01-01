@@ -1,12 +1,12 @@
-# PROTOTYPE: draws the mist of world_mist_prototype.gd after the scene, at full or half
-# resolution. Uses Godot's own compositor on the match camera; without a rendering
-# device (headless) it does nothing.
+# Draws the mist of world_mist.gd after the scene, at half resolution. Uses Godot's own
+# compositor on the match camera; without a rendering device (headless) it does nothing.
 #
 # First step: for every drawn point a ray is marched through a box around the map, up to
 # whatever solid thing stands there, so the mist stands in the world and not on the
 # screen. Nothing is kept between frames: no trails.
-# Second step: the result is laid over the picture. At half resolution each pixel takes
-# it from the points nearby that stand at its own depth, so that edges stay sharp.
+# Second step: remembered land is dimmed, and the mist is laid over the picture. Each
+# pixel takes it from the points nearby that stand at its own depth, so that edges stay
+# sharp.
 extends CompositorEffect
 
 const COMMON := "#version 450
@@ -24,7 +24,6 @@ layout(set = 0, binding = 0, std140) uniform Values {
 	ivec2 full_size;
 	int scale;
 	float clock;
-	float amount;  // 0..1, for switching softly
 	float change;  // 0..1, from before to after
 	float thickness;
 	float ravine_thickness;
@@ -52,10 +51,12 @@ const MARCH := "
 // smoothed, B: distance outside the map's hull, A: share of the mist that always lies
 // in the ravine and thinly behind it.
 layout(set = 0, binding = 2) uniform sampler2D ground_map;
-// R: the lower surface of the ravine's own mist, G: distance inside the map to its edge,
+// R: the lower surface of the ravine's own mist, G: distance to the map's edge, negative
+// outside it,
 // B: the highest mist surface within LONG_STEP, so that no step jumps over a plateau.
 layout(set = 0, binding = 3) uniform sampler2D ravine_map;
 // Distance outside the land the player has seen, R: before the last change, G: after.
+// B and A: the same for how dimmed it is.
 layout(set = 0, binding = 4) uniform sampler2D seen_map;
 layout(set = 0, binding = 5) uniform sampler3D noise_map;
 layout(set = 0, binding = 6, rgba16f) uniform restrict writeonly image2D mist;
@@ -191,46 +192,59 @@ void main() {
 		t += stride;
 	}
 	// The colour is already weighted by how much it covers.
-	imageStore(mist, point, vec4(sum, 1.0 - clear) * amount);
+	imageStore(mist, point, vec4(sum, 1.0 - clear));
 }
 "
 
 const LAY := "
 layout(set = 0, binding = 2) uniform sampler2D mist;
 layout(set = 0, binding = 3, rgba16f) uniform restrict image2D picture;
+layout(set = 0, binding = 4) uniform sampler2D ravine_map;  // both as above
+layout(set = 0, binding = 5) uniform sampler2D seen_map;
+
+const float DIM = 0.34;
+const float FADED = 0.4;  // towards grey
+
+// How much the land at a pixel is out of sight, but seen before.
+float dimmed(ivec2 pixel, float own) {
+	vec2 screen = (vec2(pixel) + 0.5) / vec2(full_size) * 2.0 - 1.0;
+	vec3 at = (camera * vec4(vec3(screen * lens.xy, -1.0) * own, 1.0)).xyz;
+	vec2 uv = (at.xz - map_from) / map_size;
+	vec4 seen = textureLod(seen_map, uv, 0.0);
+	return mix(seen.b, seen.a, change) * smoothstep(-1.5, -0.2, textureLod(ravine_map, uv, 0.0).g)
+		* (1.0 - smoothstep(0.0, 0.8, mix(seen.r, seen.g, change)));
+}
 
 void main() {
 	ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
 	if (any(greaterThanEqual(pixel, full_size))) {
 		return;
 	}
-	vec4 over;
-	if (scale == 1) {
-		over = texelFetch(mist, pixel, 0);
-	} else {
-		float own = in_front(raw_depth(pixel));
-		vec2 place = (vec2(pixel) - float(scale / 2)) / float(scale);
-		ivec2 middle = ivec2(round(place));
-		ivec2 last = textureSize(mist, 0) - 1;
-		vec4 sum = vec4(0.0);
-		float weights = 0.0;
-		// Three by three: as many as the jitter's pattern needs to even out.
-		for (int y = -1; y <= 1; y++) {
-			for (int x = -1; x <= 1; x++) {
-				ivec2 point = clamp(middle + ivec2(x, y), ivec2(0), last);
-				vec2 near = max(1.6 - abs(vec2(middle + ivec2(x, y)) - place), 0.0);
-				float there = in_front(raw_depth(pixel_of(point)));
-				float w = (near.x * near.y + 0.01) / (0.02 + abs(there - own) / own);
-				sum += texelFetch(mist, point, 0) * w;
-				weights += w;
-			}
+	float own = in_front(raw_depth(pixel));
+	vec2 place = (vec2(pixel) - float(scale / 2)) / float(scale);
+	ivec2 middle = ivec2(round(place));
+	ivec2 last = textureSize(mist, 0) - 1;
+	vec4 sum = vec4(0.0);
+	float weights = 0.0;
+	// Three by three: as many as the jitter's pattern needs to even out.
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			ivec2 point = clamp(middle + ivec2(x, y), ivec2(0), last);
+			vec2 near = max(1.6 - abs(vec2(middle + ivec2(x, y)) - place), 0.0);
+			float there = in_front(raw_depth(pixel_of(point)));
+			float w = (near.x * near.y + 0.01) / (0.02 + abs(there - own) / own);
+			sum += texelFetch(mist, point, 0) * w;
+			weights += w;
 		}
-		over = sum / weights;
 	}
-	if (over.a <= 0.001) {
+	vec4 over = sum / weights;
+	float dim = dimmed(pixel, own);
+	if (over.a <= 0.001 && dim <= 0.001) {
 		return;
 	}
 	vec4 under = imageLoad(picture, pixel);
+	float grey = dot(under.rgb, vec3(0.2126, 0.7152, 0.0722));
+	under.rgb = mix(under.rgb, vec3(grey), FADED * dim) * (1.0 - DIM * dim);
 	imageStore(picture, pixel, vec4(under.rgb * (1.0 - over.a) + over.rgb, under.a));
 }
 "
@@ -241,8 +255,9 @@ const THICKNESS := 1.4
 const RAVINE_THICKNESS := 0.95
 const STRENGTH := 2.5
 
-var half := true
-# Set by the prototype before the first frame.
+const SCALE := 2  # a drawn point is this many pixels wide
+
+# Set by world_mist.gd before the first frame.
 var maps := {}  # name -> Texture
 var map_from := Vector2.ZERO
 var map_size := Vector2.ONE
@@ -250,7 +265,6 @@ var box_from := Vector3.ZERO
 var box_to := Vector3.ONE
 var to_sun := Vector3.UP
 var clock := 0.0
-var amount := 1.0
 var change := 1.0
 
 var _device: RenderingDevice = null
@@ -329,13 +343,13 @@ func _packed(camera: Transform3D, lens: Vector4, size: Vector2i, scale: int) -> 
 	]).to_byte_array()
 	bytes.append_array(PackedInt32Array([size.x, size.y, scale]).to_byte_array())
 	bytes.append_array(PackedFloat32Array([
-		clock, amount, change, THICKNESS, RAVINE_THICKNESS, STRENGTH, 0.0, 0.0, 0.0
+		clock, change, THICKNESS, RAVINE_THICKNESS, STRENGTH,
 	]).to_byte_array())
 	return bytes
 
 
 func _render_callback(_type: int, data: RenderData) -> void:
-	if _device == null or not _lay_pipeline.is_valid() or not _march_pipeline.is_valid() or amount <= 0.0 or maps.is_empty():
+	if _device == null or not _lay_pipeline.is_valid() or not _march_pipeline.is_valid() or maps.is_empty():
 		return
 	var buffers := data.get_render_scene_buffers() as RenderSceneBuffersRD
 	var scene := data.get_render_scene_data()
@@ -344,21 +358,19 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	var size := buffers.get_internal_size()
 	if size.x < 2 or size.y < 2:
 		return
-	var scale := 2 if half else 1
-	var drawn := Vector2i(ceili(float(size.x) / scale), ceili(float(size.y) / scale))
+	var drawn := Vector2i(ceili(float(size.x) / SCALE), ceili(float(size.y) / SCALE))
 	var projection := scene.get_cam_projection()
 	# It comes ready for the graphics card: y downwards, depth 1 near and 0 far.
 	var lens := Vector4(1.0 / projection.x.x, 1.0 / projection.y.y, projection.z.z, projection.w.z)
-	var values := _packed(scene.get_cam_transform(), lens, size, scale)
+	var values := _packed(scene.get_cam_transform(), lens, size, SCALE)
 	_device.buffer_update(_values, 0, values.size(), values)
-	var kind := StringName("half" if half else "full")
-	if not buffers.has_texture(&"unexplored_mist", kind):
+	if not buffers.has_texture(&"world_mist", &"drawn"):
 		buffers.create_texture(
-			&"unexplored_mist", kind, RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT,
+			&"world_mist", &"drawn", RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT,
 			RenderingDevice.TEXTURE_USAGE_STORAGE_BIT | RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT,
 			RenderingDevice.TEXTURE_SAMPLES_1, drawn, 1, 1, true, false
 		)
-	var mist := buffers.get_texture(&"unexplored_mist", kind)
+	var mist := buffers.get_texture(&"world_mist", &"drawn")
 	var depth := buffers.get_depth_texture()
 
 	var march: Array[RDUniform] = [_buffer(0), _texture(1, depth, _clamped)]
@@ -367,6 +379,8 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	march.append(_texture(5, RenderingServer.texture_get_rd_texture(maps["noise_map"].get_rid()), _repeated))
 	march.append(_image(6, mist))
 	var lay: Array[RDUniform] = [_buffer(0), _texture(1, depth, _clamped), _texture(2, mist, _clamped), _image(3, buffers.get_color_texture())]
+	for pair in [[4, "ravine_map"], [5, "seen_map"]]:
+		lay.append(_texture(pair[0], RenderingServer.texture_get_rd_texture(maps[pair[1]].get_rid()), _clamped))
 	for step in [[_march, _march_pipeline, march, drawn], [_lay, _lay_pipeline, lay, size]]:
 		var list := _device.compute_list_begin()
 		_device.compute_list_bind_compute_pipeline(list, step[1])
