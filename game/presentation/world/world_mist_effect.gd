@@ -69,9 +69,10 @@ layout(set = 0, binding = 6, rgba16f) uniform restrict writeonly image2D mist;
 const int MOST_STEPS = 110;
 const float LONG_STEP = 2.0;
 const float SHORT_STEP = 0.4;  // thinner than any mist
-const float EDGE_FROM = 0.35;
-const float EDGE_WIDTH = 2.5;
-const float WANDER = 1.9;
+// The edge lies at the end of the seen tiles: an unseen tile never looks like a known one.
+const float EDGE_FROM = 0.4;
+const float EDGE_TO = 1.2;
+const float WANDER = 0.7;
 
 // Large veils and finer streaks, drifting different ways and slowly rolling over.
 vec3 along_drift(vec3 p) {
@@ -113,7 +114,7 @@ float density_at(vec3 p, out float skip, out float lit) {
 	vec3 a = along_drift(p);
 	float large = large_veils(a);
 	float wander = (large - 0.5) * WANDER;
-	float hiding = smoothstep(EDGE_FROM, EDGE_WIDTH, unseen + wander) * (1.0 - smoothstep(1.2, 6.5, ground.b + wander));
+	float hiding = smoothstep(EDGE_FROM, EDGE_TO, unseen + wander) * (1.0 - smoothstep(1.2, 6.5, ground.b + wander));
 	float cover = max(hiding, ground.a);
 	if (cover <= 0.001) {
 		return 0.0;
