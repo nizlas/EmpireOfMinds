@@ -28,7 +28,7 @@ Everything that refers to “the map” in gameplay, server state, terrain const
 | 4. Derived terrain metrics | `TerrainMetrics` (planned module) | Deterministic derivation; rule-locked when consumed | — (extension point) | gradient, curvature, ruggedness, prominence |
 | 5. Derived classifications | Classifier (planned) | Derived labels for UI/rules/AI | — (extension point) | hill, ridge, valley, plain, rocky slope, wet lowland, fertile plain |
 | 6. Mutable match state | Match core (`Scenario` / `GameState` pattern, rewritten) | Authoritative per match | Units, cities, turn state, ownership, id counters, **`MapIdentity`** stamp | World-mutating terraforming rules |
-| 7. Capabilities & player knowledge | Progress/science + `KnowledgeState` | Player-scoped where noted | Explored-set pattern reused from `PlayerVisibilityState` | Prospecting, discovered geology |
+| 7. Capabilities & player knowledge | Progress/science + `KnowledgeState` | Player-scoped where noted | `knowledge` in the match: seen tiles, and what changes on them as last seen (2027-01-01) | Prospecting, discovered geology |
 | 8. Improvements & exploitation | Match-state entities on tile/edge ids | Authoritative | — (extension point) | Full improvement catalog |
 | 9. Yields & legal actions | Pure functions over layers 1–8 | Derived, authoritative outputs | Movement over edges (N7a, implemented); city yields from `ground_cover` (2026-12-30) | Capability-driven yield content, full balance |
 | 10. Presentation | 3D scene: mesh, materials, collision, overlays, UI | Derivative only | TS-08 solver-generated surface (N3); N2 golden for parity | Final materials, full UI catalog |
@@ -87,7 +87,7 @@ Owner decision, 2026-12-30. Forest versus open ground is the first difference be
 - **Effect:** only what a worked tile yields ([CITIES.md](CITIES.md), "City economy in the 3D match"), and that a step into it costs 2 movement points instead of 1 ([MOVEMENT_RULES.md](MOVEMENT_RULES.md)). It never affects elevation, edges, combat, sight, founding or the terrain mesh.
 - **Placed by hand on the existing map** (55 of 168 tiles), with forest and open ground beside both starting positions. Heights and cliffs are unchanged.
 - **Matches created before this cannot be opened**: a match is bound to the hash of its map file, and there is deliberately no compatibility path. Their files are left alone.
-- Clearing or planting forest is later. It would be match state on top of the map, never a change to the map file.
+- Clearing or planting forest is later. It would be match state on top of the map, never a change to the map file, and out of sight a player keeps the forest as last seen ([MOVEMENT_RULES.md](MOVEMENT_RULES.md), "Sight and memory").
 
 **Landscape around the map in the 3D match (owner, 2027-01-01).** The map lies in a mountain valley: a ravine right outside the tiles shows where the playable land ends, and ground, massifs and hazy ranges go on beyond it. Presentation only: nothing there is a tile, takes a click or reaches the server. Code: `game/presentation/world/world_surroundings.gd`, and `world_rock_walls.gd` for the rock.
 

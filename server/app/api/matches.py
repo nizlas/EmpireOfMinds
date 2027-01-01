@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Header, HTTPException, Query
 
-from app.domain import legal_actions, match_lifecycle, match_state, player_visibility, seats, snapshot, world_actions, world_legal_actions, world_match, world_scenario
+from app.domain import legal_actions, match_lifecycle, match_state, player_knowledge, player_visibility, seats, snapshot, world_actions, world_legal_actions, world_match, world_scenario
 from app.domain.actions import attack_unit, end_turn, found_city, move_unit, set_city_production
 from app.domain.map_content_loader import MapContentError
 from app.domain.combat_rules import resolve_attack
@@ -177,6 +177,18 @@ def _with_territory(snap: dict[str, Any]) -> dict[str, Any]:
         return snap
 
 
+def _with_knowledge(snap: dict[str, Any]) -> dict[str, Any]:
+    """The same for what the players have seen."""
+    if player_knowledge.KEY in snap:
+        return snap
+    try:
+        return player_knowledge.with_knowledge(
+            snap, world_match.resolve_world_map_for_snapshot(snap)
+        )
+    except world_match.WorldMapResolutionError:
+        return snap
+
+
 def _handle_world_move_unit(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
     vr = world_actions.validate_move_unit_pre_map(snap, action)
     if not vr["ok"]:
@@ -209,11 +221,28 @@ def _handle_world_move_unit(match_id: str, snap: dict[str, Any], action: dict[st
     )
     if partner is not None:
         event["escort_partner_id"] = int(partner["id"])
-    return _store_world_action(match_id, new_snap, event)
+    return _store_world_action(match_id, snap, new_snap, event)
+
+
+def _write_world_snapshot(
+    match_id: str, before: dict[str, Any], after: dict[str, Any]
+) -> dict[str, Any]:
+    """The one write of an accepted world action: the new state with what each player
+    noticed of it. Returns what was stored. Giving up needs no map; where the content is
+    missing knowledge stays as it was."""
+    try:
+        after = player_knowledge.after_action(
+            before, after, world_match.resolve_world_map_for_snapshot(before)
+        )
+    except world_match.WorldMapResolutionError:
+        pass
+    file_store.write_snapshot(match_id, after)
+    return after
 
 
 def _store_world_action(
     match_id: str,
+    snap: dict[str, Any],
     new_snap: dict[str, Any],
     event: dict[str, Any],
     *,
@@ -225,7 +254,7 @@ def _store_world_action(
     may end with it."""
     if may_eliminate:
         new_snap, after_events = world_actions.settle_elimination(new_snap)
-    file_store.write_snapshot(match_id, new_snap)
+    new_snap = _write_world_snapshot(match_id, snap, new_snap)
     file_store.append_event(match_id, event)
     for i, after in enumerate(after_events or [], start=1):
         file_store.append_event(
@@ -261,7 +290,7 @@ def _handle_world_capture_unit(match_id: str, snap: dict[str, Any], action: dict
     new_snap = world_actions.apply_capture_unit(snap, action)
     attacker = world_actions.unit_by_id(snap, action["attacker_id"])
     target = world_actions.unit_by_id(snap, action["defender_id"])
-    return _store_world_action(match_id, new_snap, {
+    return _store_world_action(match_id, snap, new_snap, {
         **_world_event_head(match_id, new_snap, action),
         "attacker_id": attacker["id"],
         "defender_id": target["id"],
@@ -307,7 +336,7 @@ def _handle_world_attack_city(match_id: str, snap: dict[str, Any], action: dict[
     if captured:
         event["captured_unit_ids"] = world_actions.captured_unit_ids(snap, new_snap)
         event["destroyed_unit_ids"] = [] if garrison is None else [garrison["id"]]
-    return _store_world_action(match_id, new_snap, event, may_eliminate=True)
+    return _store_world_action(match_id, snap, new_snap, event, may_eliminate=True)
 
 
 def _handle_world_set_escort(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
@@ -316,7 +345,7 @@ def _handle_world_set_escort(match_id: str, snap: dict[str, Any], action: dict[s
         return _reject(str(vr["reason"]))
     _resolve_world_map_or_500(snap)
     new_snap = world_actions.apply_set_escort(snap, action)
-    return _store_world_action(match_id, new_snap, {
+    return _store_world_action(match_id, snap, new_snap, {
         **_world_event_head(match_id, new_snap, action),
         "unit_id": action["unit_id"],
         "active": action["active"],
@@ -329,7 +358,7 @@ def _handle_world_give_up(match_id: str, snap: dict[str, Any], action: dict[str,
         return _reject(str(vr["reason"]))
     new_snap, finished = world_actions.apply_give_up(snap, action)
     head = _world_event_head(match_id, new_snap, action)
-    return _store_world_action(match_id, new_snap, head, after_events=[finished])
+    return _store_world_action(match_id, snap, new_snap, head, after_events=[finished])
 
 
 def _world_event_head(
@@ -399,7 +428,7 @@ def _handle_world_attack_unit(match_id: str, snap: dict[str, Any], action: dict[
     captured = world_actions.captured_unit_ids(snap, new_snap)
     if captured:
         event["captured_unit_ids"] = captured
-    return _store_world_action(match_id, new_snap, event, may_eliminate=True)
+    return _store_world_action(match_id, snap, new_snap, event, may_eliminate=True)
 
 
 def _handle_world_end_turn(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
@@ -443,7 +472,7 @@ def _handle_world_end_turn(match_id: str, snap: dict[str, Any], action: dict[str
         "result": "accepted",
         "accepted_at": accepted_at,
     }
-    file_store.write_snapshot(match_id, new_snap)
+    new_snap = _write_world_snapshot(match_id, snap, new_snap)
     file_store.append_event(match_id, end_turn_event)
     del_base = end_turn_index + 1
     for i, de in enumerate(delivery_events):
@@ -567,7 +596,7 @@ def _handle_world_set_current_research(
         "result": "accepted",
         "accepted_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     }
-    file_store.write_snapshot(match_id, new_snap)
+    new_snap = _write_world_snapshot(match_id, snap, new_snap)
     file_store.append_event(match_id, event)
     return {
         "accepted": True,
@@ -604,7 +633,7 @@ def _handle_world_set_city_locked_tiles(
         "result": "accepted",
         "accepted_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
     }
-    file_store.write_snapshot(match_id, new_snap)
+    new_snap = _write_world_snapshot(match_id, snap, new_snap)
     file_store.append_event(match_id, event)
     return {
         "accepted": True,
@@ -653,7 +682,7 @@ def _handle_world_found_city(
         "result": "accepted",
         "accepted_at": accepted_at,
     }
-    file_store.write_snapshot(match_id, new_snap)
+    new_snap = _write_world_snapshot(match_id, snap, new_snap)
     file_store.append_event(match_id, event)
     return {
         "accepted": True,
@@ -700,7 +729,7 @@ def _handle_world_set_city_production(
         "result": "accepted",
         "accepted_at": accepted_at,
     }
-    file_store.write_snapshot(match_id, new_snap)
+    new_snap = _write_world_snapshot(match_id, snap, new_snap)
     file_store.append_event(match_id, event)
     return {
         "accepted": True,
@@ -954,7 +983,7 @@ def get_match(match_id: str) -> dict[str, Any]:
     if snap is None:
         raise HTTPException(status_code=404, detail="match not found")
     if world_match.is_world_map_snapshot(snap):
-        snap = _with_territory(snap)
+        snap = _with_knowledge(_with_territory(snap))
     return {
         "match_id": match_id,
         "snapshot": snap,

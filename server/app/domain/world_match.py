@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.domain import player_knowledge
 from app.domain.map_content_loader import MapContentError, load_world_map
 from app.domain.progress_state import ProgressState
 from app.domain.turn_state import turn_state_from_players
@@ -45,7 +46,7 @@ def build_initial_world_snapshot(
     # (stable under later unit elimination — never derive from max-existing
     # at delivery time).
     next_unit_id = (max(int(u["id"]) for u in units) + 1) if units else 1
-    return {
+    snap = {
         "match_id": match_id,
         "schema_version": SNAPSHOT_SCHEMA_V3,
         "match_kind": MATCH_KIND_WORLD_MAP,
@@ -64,6 +65,8 @@ def build_initial_world_snapshot(
             player_ids
         ).to_snapshot_dict(),
     }
+    # What each player has seen, from the start positions on.
+    return player_knowledge.with_knowledge(snap, world_map)
 
 
 def is_world_map_snapshot(snap: dict[str, Any]) -> bool:
