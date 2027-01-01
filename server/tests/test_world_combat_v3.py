@@ -46,6 +46,7 @@ from test_world_map_actions_v3 import (
     _tamper_content_hash,
     _teleport_unit,
 )
+from world_read import read
 
 WARRIOR_STRENGTH = unit_definitions.combat_strength_for_type("warrior")
 WARRIOR_MAX_HP = unit_definitions.max_hp_for_type("warrior")
@@ -113,7 +114,8 @@ def _place_adjacent_smooth(match_id: str) -> tuple[tuple[int, int], tuple[int, i
 
 
 def _place_adjacent_cliff(match_id: str) -> None:
-    """Teleport the two warriors onto a real CLIFF canonical edge."""
+    """Teleport the two warriors onto a real CLIFF canonical edge, the own one on top:
+    from below it would not see the other."""
     wm = load_world_map(REFERENCE_MAP_ID)
     blocked = _blocked_positions(match_id, {2, 4})
     edge = next(
@@ -123,8 +125,9 @@ def _place_adjacent_cliff(match_id: str) -> None:
         and e.tile_a not in blocked
         and e.tile_b not in blocked
     )
-    _teleport_unit(match_id, 2, edge.tile_a)
-    _teleport_unit(match_id, 4, edge.tile_b)
+    low, high = sorted((edge.tile_a, edge.tile_b), key=lambda t: wm.tile_elevation(*t))
+    _teleport_unit(match_id, 2, high)
+    _teleport_unit(match_id, 4, low)
 
 
 def _place_smooth_chain(match_id: str) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int]]:
@@ -209,6 +212,13 @@ def test_attack_rejection_order_via_api(client: TestClient) -> None:
     _assert_reject(_post(client, match_id, _attack(0, 99, 98), tokens[0]), "unknown_attacker")
     _assert_reject(_post(client, match_id, _attack(0, 2, 98), tokens[0]), "unknown_defender")
 
+    # What the actor does not see is refused like what does not exist.
+    _assert_reject(_post(client, match_id, _attack(0, 4, 2), tokens[0]), "unknown_attacker")
+    _assert_reject(_post(client, match_id, _attack(0, 2, 4), tokens[0]), "unknown_defender")
+    _teleport_unit(match_id, 3, (4, 0))  # two steps from warrior 2 at (2, 1)
+    _teleport_unit(match_id, 4, (2, 3))
+    snap_before = file_store.read_snapshot(match_id)
+
     # actor_not_owner: attacking WITH the enemy warrior.
     _assert_reject(_post(client, match_id, _attack(0, 4, 2), tokens[0]), "actor_not_owner")
 
@@ -219,7 +229,7 @@ def test_attack_rejection_order_via_api(client: TestClient) -> None:
     # cannot_attack_own_unit (attacker == defender is the same-owner case).
     _assert_reject(_post(client, match_id, _attack(0, 2, 2), tokens[0]), "cannot_attack_own_unit")
 
-    # defender_not_adjacent: the spawn warriors are far apart.
+    # defender_not_adjacent: seen, but two steps away.
     _assert_reject(_post(client, match_id, _attack(0, 2, 4), tokens[0]), "defender_not_adjacent")
 
     # No rejection wrote anything.
@@ -237,12 +247,8 @@ def test_attacker_already_attacked_precedes_adjacency(client: TestClient) -> Non
     # Order proof: even against a now NON-adjacent defender the state check
     # fires first (already_attacked sits before adjacency in the pre-map
     # phase, which runs before map resolution).
-    far = _blocked_positions(match_id, {4})  # occupied tiles to avoid
-    wm = load_world_map(REFERENCE_MAP_ID)
-    spot = next(
-        t for t in [(2, 14), (3, 14), (1, 14)] if wm.has_tile_coord(t) and t not in far
-    )
-    _teleport_unit(match_id, 4, spot)
+    _teleport_unit(match_id, 2, (2, 1))
+    _teleport_unit(match_id, 4, (2, 3))  # two steps away and in sight
     _assert_reject(_post(client, match_id, _attack(0, 2, 4), tokens[0]), "attacker_already_attacked")
 
 
@@ -334,9 +340,9 @@ def test_accepted_attack_smooth_edge_full_invariants(client: TestClient) -> None
     # Persistence + state hash + reconnect readback.
     assert file_store.read_snapshot(match_id) == snap
     assert body["state_hash"] == state_hash(snap)
-    readback = client.get(f"/v1/matches/{match_id}").json()["snapshot"]
+    readback = read(client, match_id).json()["snapshot"]
     assert readback == snap
-    events = client.get(f"/v1/matches/{match_id}/events").json()["events"]
+    events = read(client, match_id, "/events").json()["events"]
     assert len(events) == events_len_before + 1
     assert events[-1]["action_type"] == "attack_unit"
     assert events[-1]["index"] == ev["index"]
@@ -366,7 +372,7 @@ def test_defender_elimination_no_retaliation(client: TestClient) -> None:
     assert unit2["position"] == [d_pos[0], d_pos[1]]
     assert all(u["id"] != 4 for u in units)
     # Reconnect/readback converges on the captured-tile position.
-    readback = client.get(f"/v1/matches/{match_id}").json()["snapshot"]
+    readback = read(client, match_id).json()["snapshot"]
     assert next(u for u in readback["units"] if u["id"] == 2)["position"] == [
         d_pos[0],
         d_pos[1],
@@ -402,7 +408,7 @@ def test_attacker_elimination_by_retaliation(client: TestClient) -> None:
     assert all(u["id"] != 2 for u in units)
     # The defender's former tile is NOT occupied by a surviving attacker.
     assert all(u["position"] != [a_pos[0], a_pos[1]] or u["id"] != 2 for u in units)
-    readback = client.get(f"/v1/matches/{match_id}").json()["snapshot"]
+    readback = read(client, match_id).json()["snapshot"]
     assert [u["id"] for u in readback["units"]] == [1, 3, 4]
     assert next(u for u in readback["units"] if u["id"] == 4)["position"] == [
         d_pos[0],

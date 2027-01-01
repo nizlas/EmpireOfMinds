@@ -24,6 +24,7 @@ from app.domain.map_content_loader import load_world_map
 from app.domain.world_map import MapIdentity
 from app.storage import file_store
 from match_helpers import SEAT_TOKEN_HEADER, _auto_start_via_staging_api
+from world_read import read
 
 REFERENCE_MAP_ID = "handdrawn_test_map_full_01"
 REFERENCE_HASH = "9bbe85dbe71b6b94f1c1c69ca514ae4f133f0d3f07a37a024e705abe17fe8326"
@@ -196,7 +197,7 @@ def test_world_match_staging_and_auto_start(client: TestClient) -> None:
     row = next(r for r in rows if r["match_id"] == match_id)
     assert row["status"] == "ongoing"
     assert row["match_kind"] == "world_map"
-    snap = client.get(f"/v1/matches/{match_id}").json()["snapshot"]
+    snap = read(client, match_id).json()["snapshot"]
     assert snap["schema_version"] == 3
     assert snap["match_kind"] == "world_map"
     assert snap["map"]["content_hash"] == REFERENCE_HASH
@@ -205,7 +206,7 @@ def test_world_match_staging_and_auto_start(client: TestClient) -> None:
 
 def test_world_match_resume_returns_v3(client: TestClient) -> None:
     data = _create_world_match(client)
-    r = client.get(f"/v1/matches/{data['match_id']}")
+    r = read(client, data['match_id'])
     assert r.status_code == 200
     assert r.json()["snapshot"] == data["snapshot"]
 
@@ -241,7 +242,7 @@ def test_world_end_turn_accepted_after_auto_start(client: TestClient) -> None:
     action matrix lives in test_world_map_actions_v3.py)."""
     data = _create_world_match(client)
     _auto_start_via_staging_api(client, data["match_id"], [0, 1])
-    snap = client.get(f"/v1/matches/{data['match_id']}").json()["snapshot"]
+    snap = read(client, data['match_id']).json()["snapshot"]
     current = snap["turn_state"]["players"][snap["turn_state"]["current_index"]]
     r = client.post(
         f"/v1/matches/{data['match_id']}/actions",

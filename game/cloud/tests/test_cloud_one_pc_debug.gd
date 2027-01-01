@@ -82,6 +82,24 @@ class FakeSession extends RefCounted:
 		}
 
 
+# The server answers an ended turn with the view of the player who ended it.
+class TurnSession extends RefCounted:
+	var calls: Array = []
+
+	func post_action(action: Dictionary) -> Dictionary:
+		calls.append(action["action_type"])
+		return {"accepted": true, "revision": 1, "snapshot": {"revision": 1, "units": [{"id": 1, "owner_id": 0, "position": [1, 1], "type_id": "settler"}],
+			"turn_state": {"players": [0, 1], "current_index": 1, "turn_number": 1}}}
+
+	func get_match() -> Dictionary:
+		calls.append("get_match")
+		return {"snapshot": {"revision": 1, "units": [{"id": 3, "owner_id": 1, "position": [2, 14], "type_id": "settler"}],
+			"turn_state": {"players": [0, 1], "current_index": 1, "turn_number": 1}}}
+
+	func get_legal_actions(_actor: int, _unit := -1, _city := -1) -> Dictionary:
+		return {"_error": "not asked here"}
+
+
 func _snapshot(rev: int, current_index: int) -> Dictionary:
 	return {
 		"revision": rev,
@@ -268,6 +286,19 @@ func _run() -> void:
 			and fixed.classify_pick({}) == {"kind": "none"},
 		"normal mode stays fully inert out of turn (tile and miss)"
 	)
+
+	# Ending a turn: the client goes on with the other player's own view.
+	for one_pc in [true, false]:
+		var played = load("res://cloud/world_play/cloud_world_play.gd").new()
+		var turns := TurnSession.new()
+		played.session = turns
+		played._one_pc_debug_active = one_pc
+		played.interaction = WorldInteractionStateScript.new(0)
+		played.interaction.one_pc_debug = one_pc
+		await played._submit_action({"schema_version": 1, "action_type": "end_turn", "actor_id": 0})
+		_check(turns.calls == (["end_turn", "get_match"] if one_pc else ["end_turn"]), "who asks again after ending a turn (one PC: %s)" % one_pc)
+		_check(int(played.snapshot["units"][0]["id"]) == (3 if one_pc else 1), "whose view is shown after it")
+		played.free()
 
 	_finish()
 

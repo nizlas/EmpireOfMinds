@@ -2911,7 +2911,9 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2027-01-01: forest costs 2 movement points, and lines that show reach and land.** A step into forest costs 2. A selected unit shows a line around the tiles it can reach this turn, in place of the line along the map's edge. A realm's border is closed also down cliffs. Rules: [MOVEMENT_RULES.md](MOVEMENT_RULES.md); lines: [CITIES.md](CITIES.md). No new assets. **Manual gate: approved by the owner, 2027-01-01.** Merged as PR 42 (approved revision `bfd34300705edb2a40eb6654c137efbc7e933b6d`, merge commit `0e71533fa922908cbea48b3971273a0bbad5d294`).
 
-**Ordered 2027-01-01: sight and memory (step 1 of 3 toward real mist).** The server works out what each player sees and keeps what they have seen, as last seen. Rules: [MOVEMENT_RULES.md](MOVEMENT_RULES.md), "Sight and memory". Nothing is hidden and nothing looks different in an ordinary match. **Manual gate: PENDING (owner).** Decided, not ordered: step 2, each player gets only their own view of the match, its events and possible actions; step 3, the mist (prototype in PR 44) is on in every 3D match and draws the server's answer, with remembered land dimmed.
+**Ordered 2027-01-01: sight and memory (step 1 of 3 toward real mist).** The server works out what each player sees and keeps what they have seen, as last seen. Rules: [MOVEMENT_RULES.md](MOVEMENT_RULES.md), "Sight and memory". **Manual gate: approved by the owner, 2027-01-01.** Merged as PR 45 (approved revision `223e150b2c87e17b2ff6fe2e590dd3b3c5617af7`, merge commit `68b79f7f97fe5e2575515dcb6047a0f5fd54017d`).
+
+**Ordered 2027-01-01: hide the unseen (step 2 of 3).** The server sends each player only what they know of a running match, its events and possible actions. Contract: [CLOUD_API_V0.md](CLOUD_API_V0.md), "What a player is sent". **Manual gate: PENDING (owner).** Decided, not ordered: step 3, the mist (prototype in PR 44) is on in every 3D match and draws the server's answer, with remembered land dimmed.
 
 ### 3. Visual contract per unit type
 

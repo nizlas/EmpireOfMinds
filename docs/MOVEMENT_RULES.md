@@ -36,7 +36,7 @@ There are no moved flags, water/terrain-category passability, pathfinding, or mu
 
 ### Sight and memory
 
-Approved by the owner, 2027-01-01, for the 3D match. **Implemented:** the sight rule and each player's memory, on the server (step 1). **Not implemented:** nothing is hidden from a player yet (step 2), and the client does not show any of it (step 3).
+Approved by the owner, 2027-01-01, for the 3D match. **Implemented, on the server:** the sight rule and each player's memory (step 1), and that each player is sent only what they know ([CLOUD_API_V0.md](CLOUD_API_V0.md), "What a player is sent") (step 2). **Not implemented:** the mist itself and dimmed land in the client (step 3).
 
 **Sight** (`server/app/domain/world_sight.py`, the one rule; forest and units never block):
 
@@ -53,7 +53,9 @@ Approved by the owner, 2027-01-01, for the 3D match. **Implemented:** the sight 
 - Units are never remembered. They are known only while they are seen.
 - What a player could see just before or just after an action counts, so a unit that falls still saw the fight.
 
-**Decided for the later steps:** one can attack and shoot only what one sees, by any own unit or city; remembered land is shown slightly dimmed, without mist; the movement area counts with what the player knows, while a step costs what is true; when a match is over both players see all of the map; a match in progress starts its memory with what the players see then.
+**What follows from it:** one can attack only what one sees, by any own unit or city, and later shoot by the same rule. The movement area counts with what the player knows, while a step costs what is true. When a match is over both players see all of the map. A match in progress starts its memory with what the players see then.
+
+**Decided for step 3:** remembered land is shown slightly dimmed, without mist.
 
 Everything below this section is the **frozen legacy path** (retired in N9).
 

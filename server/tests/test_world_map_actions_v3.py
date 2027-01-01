@@ -24,6 +24,7 @@ from app.domain.state_hash import state_hash
 from app.domain.world_map import EDGE_CLIFF, EDGE_SMOOTH
 from app.storage import file_store
 from match_helpers import SEAT_TOKEN_HEADER, _match_seed_for_first_player_index
+from world_read import read
 
 REFERENCE_MAP_ID = "handdrawn_test_map_full_01"
 PLAYER_COUNT_DETAIL = "world_map supports exactly 2 players in N7"
@@ -586,7 +587,7 @@ def test_accepted_move_revision_hash_event(client: TestClient) -> None:
     assert "remaining_movement" not in ev
     # Persisted state matches the response.
     assert file_store.read_snapshot(match_id) == snap
-    events = client.get(f"/v1/matches/{match_id}/events").json()["events"]
+    events = read(client, match_id, "/events").json()["events"]
     assert events[-1]["action_type"] == "move_unit"
     assert events[-1]["index"] == ev["index"]
 

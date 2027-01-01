@@ -15,6 +15,7 @@ from test_world_map_actions_v3 import _assert_reject, _post, _start_world_match
 from test_world_production_v3 import _end_turn
 from test_world_research_hearth_v3 import _ok, _round
 from test_world_set_city_production_v3 import _found_capital, _set_prod
+from world_read import read
 
 C = (0, 0)
 OPEN = [(1, 0), (0, 1)]
@@ -143,7 +144,7 @@ def test_growth_against_production_over_http(client: TestClient) -> None:
     assert (_capital(snap)["food_stored"], _capital(snap)["current_project"]["progress"]) == (1, 2)
 
     # A reconnecting client reads the same city, lock included.
-    assert client.get(f"/v1/matches/{match_id}").json()["snapshot"] == snap
+    assert read(client, match_id).json()["snapshot"] == snap
     assert _capital(snap)["locked_tiles"] == pick["tiles"]
     assert _served(client, match_id, tokens)["production"] == 2
 

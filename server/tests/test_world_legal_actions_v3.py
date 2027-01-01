@@ -488,7 +488,7 @@ def test_cliff_and_missing_edge_targets_excluded(client: TestClient) -> None:
         ],
     }
     payload = world_legal_actions.compute_world_legal_actions_payload(
-        snap, _StubMap(), 0, 2, None
+        snap, snap, _StubMap(), 0, 2, None
     )
     assert payload["actions"] == []
 

@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Header, HTTPException, Query
 
-from app.domain import legal_actions, match_lifecycle, match_state, player_knowledge, player_visibility, seats, snapshot, world_actions, world_legal_actions, world_match, world_scenario
+from app.domain import legal_actions, match_lifecycle, match_state, player_knowledge, player_view, player_visibility, seats, snapshot, world_actions, world_legal_actions, world_match, world_scenario
 from app.domain.actions import attack_unit, end_turn, found_city, move_unit, set_city_production
 from app.domain.map_content_loader import MapContentError
 from app.domain.combat_rules import resolve_attack
@@ -189,6 +189,33 @@ def _with_knowledge(snap: dict[str, Any]) -> dict[str, Any]:
         return snap
 
 
+def _as_served(snap: dict[str, Any], player_id: int) -> dict[str, Any]:
+    """The match as this player may know it (player_view.py). Fails closed: without the
+    map there is no telling what is hidden."""
+    if match_lifecycle.match_result(snap) is not None:
+        return snap
+    return player_view.served(_with_knowledge(snap), _resolve_world_map_or_500(snap), player_id)
+
+
+def _world_viewer(
+    match_id: str, snap: dict[str, Any], actor_id: int | None, seat_token: str | None
+) -> int:
+    """Whose view of a running world match a request gets (403 without a credential).
+    A seat token has its own player. The host token may ask for either, and without
+    asking gets the player whose turn it is."""
+    if actor_id is not None:
+        _world_legal_actions_credential_gate(match_id, actor_id, seat_token)
+        return actor_id
+    current = snap["turn_state"]["players"][int(snap["turn_state"]["current_index"])]
+    if not seat_token or not seat_token.strip():
+        raise HTTPException(status_code=403, detail="missing_seat_token")
+    meta = file_store.read_meta(match_id)
+    allowed = None if meta is None else seats.allowed_actor_ids(meta, seat_token.strip())
+    if not allowed:
+        raise HTTPException(status_code=403, detail="invalid_seat_token")
+    return allowed[0] if len(allowed) == 1 else int(current)
+
+
 def _handle_world_move_unit(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
     vr = world_actions.validate_move_unit_pre_map(snap, action)
     if not vr["ok"]:
@@ -280,7 +307,7 @@ def _store_world_action(
 def _handle_world_capture_unit(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
     """Two-phase validation as attack_unit, then one atomic change of owner and
     places. No combat, so the event carries no strengths or HP."""
-    vr = world_actions.validate_capture_unit_pre_map(snap, action)
+    vr = world_actions.validate_capture_unit_pre_map(_known_to_actor(snap, action), action)
     if not vr["ok"]:
         return _reject(str(vr["reason"]))
     world_map = _resolve_world_map_or_500(snap)
@@ -303,7 +330,7 @@ def _handle_world_capture_unit(match_id: str, snap: dict[str, Any], action: dict
 def _handle_world_attack_city(match_id: str, snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
     """Two-phase validation as attack_unit; damage, capture and a finished match
     are stored as one change."""
-    vr = world_actions.validate_attack_city_pre_map(snap, action)
+    vr = world_actions.validate_attack_city_pre_map(_known_to_actor(snap, action), action)
     if not vr["ok"]:
         return _reject(str(vr["reason"]))
     world_map = _resolve_world_map_or_500(snap)
@@ -380,7 +407,7 @@ def _handle_world_attack_unit(match_id: str, snap: dict[str, Any], action: dict[
     map resolve (adjacency/edge checks only run against identity-verified
     canonical content), shared pure Local Combat 0.1 resolution, one revision
     bump, one legacy-shaped combat event. Nothing is written on rejection."""
-    vr = world_actions.validate_attack_unit_pre_map(snap, action)
+    vr = world_actions.validate_attack_unit_pre_map(_known_to_actor(snap, action), action)
     if not vr["ok"]:
         return _reject(str(vr["reason"]))
 
@@ -545,6 +572,30 @@ def _post_world_action(
         return _reject("unknown_action_type")
 
     snap = _with_territory(snap)
+    result = _dispatch_world_action(match_id, snap, action)
+    if result["accepted"]:
+        view = _as_served(result["snapshot"], int(action["actor_id"]))
+        result = {**result, "snapshot": view, "state_hash": state_hash(view)}
+    return result
+
+
+def _known_to_actor(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+    """What a target is looked up in: one the actor cannot see is refused like one that
+    does not exist."""
+    players = [int(p) for p in snap["turn_state"]["players"]]
+    if action.get("actor_id") not in players:
+        return snap
+    try:
+        world_map = world_match.resolve_world_map_for_snapshot(snap)
+    except world_match.WorldMapResolutionError:
+        return snap  # the handler fails closed on its own, before anything is told
+    return player_view.known_match(_with_knowledge(snap), world_map, int(action["actor_id"]))
+
+
+def _dispatch_world_action(
+    match_id: str, snap: dict[str, Any], action: dict[str, Any]
+) -> dict[str, Any]:
+    """Each handler stores and returns the whole match; the caller serves the view."""
     at = action["action_type"]
     if at == world_actions.MOVE_UNIT_ACTION_TYPE:
         return _handle_world_move_unit(match_id, snap, action)
@@ -978,12 +1029,20 @@ def post_seat_ready(
 
 
 @router.get("/matches/{match_id}")
-def get_match(match_id: str) -> dict[str, Any]:
+def get_match(
+    match_id: str,
+    actor_id: int | None = Query(default=None, description="World matches: whose view."),
+    x_empire_seat_token: str | None = Header(default=None, alias=SEAT_TOKEN_HEADER),
+) -> dict[str, Any]:
+    """Legacy matches are token-free. A running world match is served as the asking
+    player may know it; a finished one is open."""
     snap = file_store.read_snapshot(match_id)
     if snap is None:
         raise HTTPException(status_code=404, detail="match not found")
     if world_match.is_world_map_snapshot(snap):
         snap = _with_knowledge(_with_territory(snap))
+        if match_lifecycle.match_result(snap) is None:
+            snap = _as_served(snap, _world_viewer(match_id, snap, actor_id, x_empire_seat_token))
     return {
         "match_id": match_id,
         "snapshot": snap,
@@ -1364,9 +1423,12 @@ def get_legal_actions(
     if world_match.is_world_map_snapshot(snap):
         _world_legal_actions_credential_gate(match_id, actor_id, x_empire_seat_token)
         world_map = _resolve_world_map_or_500(snap)
-        snap = world_actions.with_territory(snap, world_map)
+        snap = player_knowledge.with_knowledge(
+            world_actions.with_territory(snap, world_map), world_map
+        )
         return world_legal_actions.compute_world_legal_actions_payload(
             snap,
+            player_view.known_match(snap, world_map, actor_id),
             world_map,
             actor_id,
             selected_unit_id,
@@ -1384,10 +1446,16 @@ def get_legal_actions(
 def get_events(
     match_id: str,
     since: int | None = Query(default=None),
+    actor_id: int | None = Query(default=None, description="World matches: whose view."),
+    x_empire_seat_token: str | None = Header(default=None, alias=SEAT_TOKEN_HEADER),
 ) -> dict[str, Any]:
-    if file_store.read_snapshot(match_id) is None:
+    snap = file_store.read_snapshot(match_id)
+    if snap is None:
         raise HTTPException(status_code=404, detail="match not found")
     events = file_store.read_events(match_id)
+    if world_match.is_world_map_snapshot(snap) and match_lifecycle.match_result(snap) is None:
+        viewer = _world_viewer(match_id, snap, actor_id, x_empire_seat_token)
+        events = player_view.served_events(events, viewer)
     if since is not None:
         events = [e for e in events if int(e["index"]) > since]
     return {"match_id": match_id, "events": events}
