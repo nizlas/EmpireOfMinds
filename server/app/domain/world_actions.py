@@ -16,7 +16,9 @@ defender_id) and resolves through the SHARED pure Local Combat 0.1 core
 (combat_rules.resolve_combat — one formula, never a drifting duplicate):
 BASE_DAMAGE 30, exp((atk-def)/25) scaling, clamp 1..100, effective strengths
 (wounded units are weaker) from the HP before the attack, retaliation only if
-the defender survives, elimination at 0 HP. Tile occupation after combat
+the defender survives, elimination at 0 HP. An attacker on a higher tile (the
+WorldMap's elevation) gets a fixed attack bonus, not counted in its defence against
+the retaliation (melee_strengths). Tile occupation after combat
 (locked N7g.3 correction): a surviving defender leaves the attacker on its
 original tile; eliminating the defender moves the surviving attacker onto
 the defender's former tile (authoritative capture in the resulting snapshot);
@@ -178,7 +180,12 @@ from app.domain import (
     research_rules,
     tile_occupancy,
 )
-from app.domain.combat_rules import CombatStrength, combat_strength_for_type, resolve_combat
+from app.domain.combat_rules import (
+    CombatStrength,
+    combat_strength_for_type,
+    height_bonus,
+    resolve_combat,
+)
 from app.domain.content import building_definitions, progress_definitions, unit_definitions
 from app.domain.content import city_project_definitions as cpd
 from app.domain.hex_coord import DIRECTIONS
@@ -687,24 +694,44 @@ def unit_combat_strength(unit: dict[str, Any]) -> CombatStrength | None:
     return combat_strength_for_type(str(unit["type_id"]), int(unit["current_hp"]))
 
 
-def resolve_attack_combat(snap: dict[str, Any], action: dict[str, Any]) -> dict[str, Any]:
+def melee_strengths(
+    world_map: WorldMap, attacker: dict[str, Any], target: tuple[int, int]
+) -> tuple[CombatStrength, CombatStrength]:
+    """The attacker's strength in its blow against the tile, and against the blow in
+    return. The one source for the exchange and for what is shown before it."""
+    bonus = height_bonus(
+        world_map.tile_elevation(*_tile(attacker["position"])), world_map.tile_elevation(*target)
+    )
+    attack = combat_strength_for_type(
+        str(attacker["type_id"]), int(attacker["current_hp"]), bonus
+    )
+    defence = unit_combat_strength(attacker)
+    assert attack is not None and defence is not None
+    return attack, defence
+
+
+def resolve_attack_combat(
+    world_map: WorldMap, snap: dict[str, Any], action: dict[str, Any]
+) -> dict[str, Any]:
     """Deterministic combat result via the SHARED pure Local Combat 0.1
     core; both strengths are the effective ones at the HP before the attack.
     Only after both validation phases returned ok."""
     attacker = _unit_by_id(snap, int(action["attacker_id"]))
     defender = _unit_by_id(snap, int(action["defender_id"]))
-    attacker_strength = unit_combat_strength(attacker)
+    attack, defence = melee_strengths(world_map, attacker, _tile(defender["position"]))
     defender_strength = unit_combat_strength(defender)
-    assert attacker_strength is not None and defender_strength is not None
+    assert defender_strength is not None
     return {
         "attacker_id": int(attacker["id"]),
         "defender_id": int(defender["id"]),
         **resolve_combat(
-            attacker_strength.effective,
+            attack.effective,
             defender_strength.effective,
             int(attacker["current_hp"]),
             int(defender["current_hp"]),
+            defence.effective,
         ),
+        "attacker_defence": defence.effective,
     }
 
 
@@ -755,20 +782,21 @@ def apply_capture_unit(snap: dict[str, Any], action: dict[str, Any]) -> dict[str
 
 
 def apply_attack_city(
-    snap: dict[str, Any], action: dict[str, Any]
+    world_map: WorldMap, snap: dict[str, Any], action: dict[str, Any]
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """The whole attack, capture included, as one new snapshot plus the combat
     result. Only after both validation phases returned ok."""
     attacker_id, city_id = action["attacker_id"], action["city_id"]
     attacker, city = _unit_by_id(snap, attacker_id), city_by_id(snap, city_id)
-    strength = unit_combat_strength(attacker)
-    assert strength is not None
+    attack, defence = melee_strengths(world_map, attacker, _tile(city["position"]))
     result = resolve_combat(
-        strength.effective,
+        attack.effective,
         city_combat_strength(snap, city).effective,
         int(attacker["current_hp"]),
         city_hp(city),
+        defence.effective,
     )
+    result["attacker_defence"] = defence.effective
     captured = bool(result["defender_killed"])
     garrison = city_garrison(snap, city) if captured else None
     units = []

@@ -55,7 +55,7 @@ WARRIOR_MAX_HP = unit_definitions.max_hp_for_type("warrior")
 EXPECTED_EVENT_KEYS = {
     "index", "revision", "schema_version", "action_type", "actor_id",
     "attacker_id", "defender_id", "attacker_position", "defender_position",
-    "attacker_strength", "defender_strength",
+    "attacker_strength", "attacker_defence", "defender_strength",
     "attacker_damage_taken", "defender_damage_taken",
     "attacker_hp_before", "defender_hp_before",
     "attacker_hp_after", "defender_hp_after",
@@ -96,13 +96,14 @@ def _blocked_positions(match_id: str, moving_ids: set[int]) -> set[tuple[int, in
 
 def _place_adjacent_smooth(match_id: str) -> tuple[tuple[int, int], tuple[int, int]]:
     """Teleport warrior 2 and enemy warrior 4 onto a real SMOOTH canonical
-    edge (both tiles free of the other units)."""
+    edge between level tiles (both free of the other units)."""
     wm = load_world_map(REFERENCE_MAP_ID)
     blocked = _blocked_positions(match_id, {2, 4})
     edge = next(
         e
         for e in wm.all_edges()
         if e.transition == EDGE_SMOOTH
+        and wm.tile_elevation(*e.tile_a) == wm.tile_elevation(*e.tile_b)
         and e.tile_a not in blocked
         and e.tile_b not in blocked
     )
@@ -127,7 +128,7 @@ def _place_adjacent_cliff(match_id: str) -> None:
 
 
 def _place_smooth_chain(match_id: str) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int]]:
-    """Find tiles a-b-c with smooth a-b and b-c edges; put warrior 2 on a and
+    """Find level tiles a-b-c with smooth a-b and b-c edges; put warrior 2 on a and
     enemy warrior 4 on c (move a->b then attack b->c)."""
     wm = load_world_map(REFERENCE_MAP_ID)
     blocked = _blocked_positions(match_id, {2, 4})
@@ -135,14 +136,15 @@ def _place_smooth_chain(match_id: str) -> tuple[tuple[int, int], tuple[int, int]
         if e.transition != EDGE_SMOOTH:
             continue
         a, b = e.tile_a, e.tile_b
-        if a in blocked or b in blocked:
+        if a in blocked or b in blocked or wm.tile_elevation(*a) != wm.tile_elevation(*b):
             continue
         for d in DIRECTIONS:
             c = (b[0] + d[0], b[1] + d[1])
             if c == a or c in blocked or not wm.has_tile_coord(c):
                 continue
             if (
-                wm.has_edge_between(b, c)
+                wm.tile_elevation(*b) == wm.tile_elevation(*c)
+                and wm.has_edge_between(b, c)
                 and wm.edge_between(b, c).transition == EDGE_SMOOTH
             ):
                 _teleport_unit(match_id, 2, a)
@@ -493,16 +495,19 @@ def test_world_resolver_uses_shared_core_and_registry() -> None:
     snap = {
         "turn_state": {"players": [0, 1], "current_index": 0, "turn_number": 1},
         "units": [
-            {"id": 2, "owner_id": 0, "position": [2, 1], "type_id": "warrior", "current_hp": 55, "has_attacked": False},
+            {"id": 2, "owner_id": 0, "position": [2, 2], "type_id": "warrior", "current_hp": 55, "has_attacked": False},
             {"id": 4, "owner_id": 1, "position": [3, 1], "type_id": "warrior", "current_hp": 80, "has_attacked": False},
         ],
     }
-    got = world_actions.resolve_attack_combat(snap, _attack(0, 2, 4))
+    wm = load_world_map(REFERENCE_MAP_ID)
+    assert wm.tile_elevation(2, 2) == wm.tile_elevation(3, 1)
+    got = world_actions.resolve_attack_combat(wm, snap, _attack(0, 2, 4))
     assert got == {
         "attacker_id": 2,
         "defender_id": 4,
         # Effective strengths: 4 and 2 whole tenths of the HP are gone.
         **resolve_combat(WARRIOR_STRENGTH - 4, WARRIOR_STRENGTH - 2, 55, 80),
+        "attacker_defence": WARRIOR_STRENGTH - 4,
     }
 
 
@@ -616,6 +621,7 @@ def test_generated_warrior_can_attack_warrior(
         e
         for e in wm.all_edges()
         if e.transition == EDGE_SMOOTH
+        and wm.tile_elevation(*e.tile_a) == wm.tile_elevation(*e.tile_b)
         and e.tile_a not in blocked
         and e.tile_b not in blocked
     )

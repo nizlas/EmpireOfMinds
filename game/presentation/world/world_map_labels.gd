@@ -8,6 +8,7 @@
 # Cities: owner colour + name; the viewer's OWN cities also show
 # production and progress. Every city shows its HP bar and, while the server has
 # told it, its defence.
+# The attack target the player points at also shows the strengths of that attack.
 #
 # Data, never invented here: rows come from the held snapshot (owner_id,
 # current_hp, remaining_movement, name, current_project), maximums and names from the content
@@ -63,6 +64,7 @@ var _viewer_id := -1
 var _selected_unit_id := -1
 var _strength_text := ""  # of the selected unit, from the server's answer
 var _city_defence: Dictionary = {}  # city id -> text, from the server's answer
+var _attack_hint: Dictionary = {}  # {unit_id, city_id, text} of the target pointed at
 var _canvas: Control = null
 var _symbol_buttons: Dictionary = {}  # unit id -> Button
 var _symbol_textures: Dictionary = {}  # type id -> Texture2D or null
@@ -95,6 +97,10 @@ func set_state(snapshot: Dictionary, viewer_id: int, selected_unit_id: int, comb
 	_combat_snapshot = combat_snapshot if combat_snapshot is Dictionary else {}
 
 
+func set_attack_hint(hint: Dictionary) -> void:
+	_attack_hint = hint
+
+
 func _process(_delta: float) -> void:
 	_place_symbol_buttons()
 	_canvas.queue_redraw()
@@ -104,7 +110,7 @@ func _process(_delta: float) -> void:
 
 
 # One entry per living unit with a shown visual: {id, tile, color, text, detail, hp,
-# max_hp, symbols, linked}. text and detail are "" unless selected; hp is -1 when the snapshot
+# max_hp, symbols, linked}. text and detail are "" unless selected or the attack target pointed at; hp is -1 when the snapshot
 # carries none. symbols is [] unless another unit stands hidden on the tile; then
 # {id, type_id, selected, own} for the military and the civilian one, in that order.
 func unit_labels() -> Array:
@@ -126,18 +132,20 @@ func unit_labels() -> Array:
 		var hp := int(shown["current_hp"]) if shown.get("current_hp") != null else -1
 		var max_hp := UnitDefinitionsScript.max_hp_for_type(type_id)
 		var text := ""
-		if id == _selected_unit_id:
+		var targeted := id == int(_attack_hint.get("unit_id", -1))
+		if id == _selected_unit_id or targeted:
 			text = UnitNameplateViewScript.display_name_for_type_id(type_id)
 			if hp >= 0 and max_hp > 0:
 				text += " %d/%d" % [hp, max_hp]
-			if row.has("remaining_movement"):
+			if not targeted and row.has("remaining_movement"):
 				text += "  Moves %d/%d" % [int(row["remaining_movement"]), UnitDefinitionsScript.max_movement_for_type(type_id)]
 		var companion := _row_by_id("units", _snapshot, _units_view.hidden_companion(id))
 		out.append({
 			"symbols": _symbols(row, companion),
 			"linked": not companion.is_empty() and (row.has("escorted_by") or companion.has("escorted_by")),
 			"id": id, "tile": _tile_of(row), "text": text, "hp": hp,
-			"detail": _strength_text if id == _selected_unit_id else "", "max_hp": max_hp,
+			"detail": str(_attack_hint["text"]) if targeted else (_strength_text if id == _selected_unit_id else ""),
+			"max_hp": max_hp,
 			"color": UnitNameplateViewScript.owner_nameplate_accent_color(int(row.get("owner_id", -1))),
 		})
 	return out
@@ -156,8 +164,8 @@ func _symbols(shown: Dictionary, companion: Dictionary) -> Array:
 	})
 
 
-# One entry per rendered city: {id, tile, color, name, production, hp, defence}. production is
-# "" for every city the viewer does not own.
+# One entry per rendered city: {id, tile, color, name, production, hp, defence, attack}. production
+# is "" for every city the viewer does not own, attack unless it is the target pointed at.
 func city_labels() -> Array:
 	var out: Array = []
 	for row in _rows("cities", _snapshot):
@@ -171,6 +179,7 @@ func city_labels() -> Array:
 			"production": production_text(row.get("current_project")) if owner_id == _viewer_id else "",
 			"hp": int(row.get("current_hp", CITY_MAX_HP)),
 			"defence": str(_city_defence.get(id, "")),
+			"attack": str(_attack_hint["text"]) if id == int(_attack_hint.get("city_id", -1)) else "",
 		})
 	return out
 
@@ -223,14 +232,25 @@ func _draw_labels() -> void:
 			if not u["symbols"].is_empty():
 				top = _symbol_rect(entry[1], 0, entry[2]["scale"]).position.y
 			top_by_tile[u["tile"]] = minf(float(top_by_tile.get(u["tile"], INF)), top)
+	var aimed_city := []
 	for c in city_labels():
 		var at := _screen_point(_cities_view.root_for_city(c["id"]).global_position + Vector3.UP * CITY_LABEL_HEIGHT)
 		if not at.is_empty():
 			at["screen"].y = minf(at["screen"].y, float(top_by_tile.get(c["tile"], INF)) - STACK_GAP * at["scale"])
-			_draw_city(c, at)
-	units.sort_custom(func(a, b): return a[2]["distance"] > b[2]["distance"])
+			if str(c["attack"]).is_empty():
+				_draw_city(c, at)
+			else:
+				aimed_city = [c, at]
+	# Far to near, the attack target pointed at last: nothing covers its line.
+	var aimed := int(_attack_hint.get("unit_id", -1))
+	units.sort_custom(func(a, b):
+		if (a[0]["id"] == aimed) != (b[0]["id"] == aimed):
+			return b[0]["id"] == aimed
+		return a[2]["distance"] > b[2]["distance"])
 	for entry in units:
 		_draw_unit(entry[0], entry[1], entry[2]["scale"])
+	if not aimed_city.is_empty():
+		_draw_city(aimed_city[0], aimed_city[1])
 
 
 # [label, banner rect, screen point] of every unit label in view.
@@ -397,6 +417,8 @@ func _draw_city(c: Dictionary, at: Dictionary) -> void:
 		lines[0] += "  " + c["defence"]
 	if not str(c["production"]).is_empty():
 		lines.append(c["production"])
+	if not str(c["attack"]).is_empty():
+		lines.append(c["attack"])
 	for line in lines:
 		width = maxf(width, _text_width(line, small_size))
 	height += (lines.size() * (SMALL_FONT_SIZE + 4.0) + BAR_SIZE.y + 6.0) * k

@@ -205,6 +205,11 @@ func pick_at_screen_position(screen_pos: Vector2) -> Dictionary:
 	return pick
 
 
+# The same pick without reporting it: what a click there would hit. Physics frame only.
+func peek_at_screen_position(screen_pos: Vector2) -> Dictionary:
+	return _resolve_screen_pick(screen_pos)
+
+
 # N4 click ownership (this component is the single pick-input boundary; the
 # orbit camera keeps seeing the same events and owns only camera movement):
 # terrain selection is deferred until the complete press-move-release LMB

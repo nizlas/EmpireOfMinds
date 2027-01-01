@@ -20,7 +20,8 @@ the destination tile). Unit summaries count all of them;
 settlers stay non-attacking and a unit that has attacked or has no movement
 points left advertises neither attacks nor moves (enforced by the validators).
 The response also carries unit_combat, the unit's effective strength for display
-(null when it cannot fight). The actor summary carries city_combat, the same for
+(null when it cannot fight), and attack_strengths, one row per attack_unit and
+attack_city target: the strengths an attack on that tile would use. The actor summary carries city_combat, the same for
 every city, foreign ones included: HP, base defence, garrison bonus and their sum.
 
 N8b: a selected own city returns submit-ready set_city_production rows in
@@ -285,6 +286,37 @@ def _unit_combat_payload(unit: dict[str, Any]) -> dict[str, int] | None:
     }
 
 
+def _attack_strengths_payload(
+    snap: dict[str, Any],
+    world_map: WorldMap,
+    unit: dict[str, Any],
+    attacks: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """The strengths each legal attack would use, for display. A capture has none."""
+    out = []
+    for act in attacks:
+        if act["action_type"] == world_actions.CAPTURE_UNIT_ACTION_TYPE:
+            continue
+        target = (
+            world_actions.city_by_id(snap, act["city_id"])
+            if "city_id" in act
+            else _unit_by_id(snap, act["defender_id"])
+        )
+        q, r = target["position"]
+        attack, defence = world_actions.melee_strengths(world_map, unit, (q, r))
+        out.append(
+            {
+                "target": [q, r],
+                "attack": attack.effective,
+                "base": attack.base,
+                "height": attack.bonus,
+                "wounded": attack.wounded,
+                "defence": defence.effective,
+            }
+        )
+    return out
+
+
 def _set_current_research_actions(
     snap: dict[str, Any], actor_id: int
 ) -> list[dict[str, Any]]:
@@ -361,11 +393,13 @@ def compute_world_legal_actions_payload(
             selection_error = "selection_not_owned"
         else:
             # Deterministic ordering: attacks, found_city, escort, then moves.
-            actions.extend(_attack_actions_for_unit(snap, world_map, actor_id, unit))
+            attacks = _attack_actions_for_unit(snap, world_map, actor_id, unit)
+            actions.extend(attacks)
             actions.extend(_found_city_action_if_legal(snap, actor_id, unit))
             actions.extend(_set_escort_actions_for_unit(snap, actor_id, unit))
             actions.extend(_move_actions_for_unit(snap, world_map, actor_id, unit))
             out["unit_combat"] = _unit_combat_payload(unit)
+            out["attack_strengths"] = _attack_strengths_payload(snap, world_map, unit, attacks)
 
     if selected_city_id is not None and selection_error is None:
         city = world_actions.city_by_id(snap, int(selected_city_id))

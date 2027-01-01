@@ -485,6 +485,20 @@ func _on_terrain_picked(pick: Dictionary) -> void:
 			pass
 
 
+# Pointing at an attack target shows the strengths of that attack on its label.
+# Looks at the ground only while the selected unit has a target.
+func _physics_process(_delta: float) -> void:
+	if map_labels == null or interaction == null:
+		return
+	var hint := {}
+	if not _request_busy and not interaction.attack_target_tiles().is_empty() \
+			and get_viewport().gui_get_hovered_control() == null:
+		var pick: Dictionary = world.peek_at_screen_position(get_viewport().get_mouse_position())
+		if str(pick.get("kind", "")) == "tile":
+			hint = interaction.attack_hint(pick["tile"])
+	map_labels.set_attack_hint(hint)
+
+
 # One of the two symbols on a shared tile: a local choice, no effect on the match.
 func _on_unit_symbol_pressed(unit_id: int) -> void:
 	if interaction == null or _request_busy or not interaction.can_select_own_unit(unit_id):

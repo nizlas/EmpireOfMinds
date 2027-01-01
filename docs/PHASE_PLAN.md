@@ -2905,6 +2905,8 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2026-12-31: city combat, capture and elimination.** Cities have HP and defence, are helped by a garrison, heal, and can be captured; the last player left wins. Rules: [CITIES.md](CITIES.md), "City combat in the 3D match". Existing assets only. Not included: ranged combat, new unit types, field healing, balancing. **Manual gate: approved by the owner, 2026-12-31**, for city combat, capture and military victory. Merged as PR 38 (approved revision `1beadc305ad49dcd0d3abd14d5460cb567c3ef3c`, merge commit `59e1872deb35169eac757d07d88905695534dcaf`). Long-term military balancing remains. Next, as a separate step after the owner's test: a button to give up.
 
+**Ordered 2027-01-01: high ground in melee (step A).** An attacker on a higher tile gets a fixed +5 attack strength, and pointing at a target shows the strengths. Rules: [ACTIONS.md](ACTIONS.md), "High ground". Values are provisional. **Manual gate: PENDING (owner).** Step B, Slinger and Archer with ranged combat and sight, has its rules decided in the same document but is not ordered and not implemented.
+
 ### 3. Visual contract per unit type
 
 **Scope:** Worker, Slinger (Stone Tools), Tracker Scout (Animal Tracking), Mounted Scout (Pastoral Herding), Reed Boat (Fishing Methods), Archer, War Canoe (Timber Working), Bronze-Armed Warrior (Bronze Alloying), Cart Support Unit (Wheelwrighting) and Siege Precursor (Simple Levers), next to the baseline Warrior and Settler.
