@@ -102,6 +102,21 @@ def test_hidden_differences_leave_no_trace(client: TestClient) -> None:
     assert 77 in _ids(_view(client, match_id, tokens, 1))
 
 
+def test_a_seen_part_of_a_realm_tells_only_of_its_border(client: TestClient) -> None:
+    match_id, tokens, _ = _start_world_match(client)
+    _seed_city(match_id, _city(5, 1, (2, 14)))
+    _edit_unit(match_id, 2, position=[2, 11])
+    _edit_unit(match_id, 4, position=[2, 15])
+    before = _answers(client, match_id, tokens[0], 0)
+    view = json.loads(before.splitlines()[0])["snapshot"]
+    assert view["cities"] == [] and view["knowledge"][0]["border_beyond"]
+    snap = file_store.read_snapshot(match_id)
+    snap["cities"][0].update(name="Elsewhere", current_hp=3, building_ids=["hearth"], population=4)
+    snap["units"].append({**snap["units"][-1], "id": 77, "position": [1, 15]})
+    file_store.write_snapshot(match_id, snap)
+    assert _answers(client, match_id, tokens[0], 0) == before
+
+
 @pytest.mark.parametrize("action", ["attack_unit", "capture_unit", "attack_city"])
 def test_a_hidden_target_is_refused_like_none(client: TestClient, action: str) -> None:
     match_id, tokens, _ = _start_world_match(client)

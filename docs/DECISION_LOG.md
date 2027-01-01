@@ -2796,3 +2796,9 @@ Decision (project owner), seven points:
 The server decides and stores it, because today it sends the whole match to everyone. Built in three steps: sight and memory, hiding, mist as standard.
 
 Rules: MOVEMENT_RULES.md, "Sight and memory".
+
+## 2027-01-01 - A foreign border runs on into the mist
+
+Decision (project owner): where a player has seen part of a foreign realm, its border is shown as it truly runs, a little way into the unseen land, so that the line disappears into the mist. An invented continuation is not enough. So the server tells whose those tiles are, and nothing else of them. Of a realm never seen nothing is told.
+
+Rules: MOVEMENT_RULES.md, "Sight and memory".

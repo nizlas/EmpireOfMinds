@@ -17,7 +17,7 @@ Server rule: `server/app/domain/city_territory_rules.py`. The city row stores it
 
 Client: `game/presentation/world/world_ground_overlay.gd`, only from the served `owned_tiles`.
 
-- **Realm border:** the outline of the union of a player's cities, in the owner's colour with a dark rim, both on the owned side. No line between a player's own cities. Where the outline goes from one owned tile to a lower one, the line runs on down the cliff, so it is closed. A foreign realm is drawn only where the player has seen: toward land never seen its border is left open, and the line goes straight on, almost across the next tile, into the mist.
+- **Realm border:** the outline of the union of a player's cities, in the owner's colour with a dark rim, both on the owned side. No line between a player's own cities. Where the outline goes from one owned tile to a lower one, the line runs on down the cliff, so it is closed. A foreign realm that the player has seen some of is drawn with its true border, a little on into the unseen land, so that the line runs into the mist instead of stopping ([MOVEMENT_RULES.md](MOVEMENT_RULES.md), "Sight and memory").
 - **Selected city:** a pale tint over that city's own tiles, no line of its own.
 - **Movement area:** a pale gold line around the tiles the selected unit can reach this turn ([MOVEMENT_RULES.md](MOVEMENT_RULES.md)), a little inside the outline and closed down cliffs in the same way. It replaced the line along the map's edge (owner, 2027-01-01): the ravine shows that by itself.
 - **Hex grid:** button **Grid** or key **G**, off from the start, local display only.

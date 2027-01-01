@@ -48,6 +48,7 @@ Approved by the owner, 2027-01-01, for the 3D match. **Implemented, on the serve
 
 - What a player has seen is never forgotten.
 - **Out of sight, everything changeable is known as the player last saw it:** borders and cities today, and by the same rule later felled or grown forest, improvements and whatever else can change. `tile_facts` is the one list of such things.
+- **Borders go a little further (owner, 2027-01-01):** who has seen part of a foreign realm also knows how its true border runs on: along the seen land, and one tile deeper. It tells whose that land is and nothing else of it, and is kept as last seen. Of a realm never seen nothing is told.
 - A change out of sight is learned of only by seeing the tile again. Until then nothing tells the player that the memory is old.
 - A player's own land is always in sight, so it is always up to date, whoever caused the change.
 - Units are never remembered. They are known only while they are seen.
