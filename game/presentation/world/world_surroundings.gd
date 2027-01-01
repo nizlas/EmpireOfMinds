@@ -504,6 +504,8 @@ static func _outer_edges(g) -> Array:
 func _scatter(points: PackedVector2Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
+	var outer_rng := RandomNumberGenerator.new()  # for the rows farthest north and south
+	outer_rng.seed = 12
 	for band in SCATTER_BANDS:
 		var step: float = band[0]
 		var n := int(ceil(_ring_start / step))
@@ -514,10 +516,12 @@ func _scatter(points: PackedVector2Array) -> void:
 				for y in range(-reach, reach + 1):
 					for x in range(-reach, reach + 1):
 						reached[cell + Vector2i(x, y)] = true
-		for j in range(-n, n + 1):
+		var rows := ceili(n / 0.866)  # they lie closer together than the points in a row
+		for j in range(-rows, rows + 1):
+			var random := rng if absi(j) <= n else outer_rng
 			for i in range(-n, n + 1):
 				var at := _centre + Vector2(i + 0.5 * (j & 1), j * 0.866) * step
-				at += Vector2(rng.randf() - 0.5, rng.randf() - 0.5) * step * 0.45
+				at += Vector2(random.randf() - 0.5, random.randf() - 0.5) * step * 0.45
 				if at.distance_to(_centre) > _ring_start - 0.6 * step or not (reached.is_empty() or reached.has(Vector2i(at.floor()))):
 					continue
 				var away := _edge_distance(at, band[2])

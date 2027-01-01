@@ -66,6 +66,11 @@ func _check_map(map_name: String, world_map) -> void:
 		v.append(ground[Mesh.ARRAY_VERTEX][i])
 	var level := v.size()
 	v.append_array(mesh.surface_get_arrays(2)[Mesh.ARRAY_VERTEX])
+	var longest := 0.0
+	for t in range(0, v.size(), 3):
+		for k in 3:
+			longest = maxf(longest, Vector2(v[t + k].x - v[t + (k + 1) % 3].x, v[t + k].z - v[t + (k + 1) % 3].z).length())
+	_check(longest < 2.0, "the ground around the map has no stretched triangles (%.2f)" % longest)
 	var sides := {}
 	var over := 0
 	for t in range(0, v.size(), 3):
