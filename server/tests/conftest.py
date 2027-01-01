@@ -22,3 +22,15 @@ def client(tmp_path, monkeypatch) -> TestClient:
 
     with TestClient(app) as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def _whole_match_in_responses(request, monkeypatch) -> None:
+    """Rule tests look at the whole match, so accepted actions and reads give them that.
+    What a player is really sent is tested where this is left out: modules with
+    ``AS_PLAYERS_SEE = True``. Credentials are checked everywhere."""
+    if getattr(request.module, "AS_PLAYERS_SEE", False):
+        return
+    from app.api import matches
+
+    monkeypatch.setattr(matches, "_as_served", lambda snap, player_id: snap)

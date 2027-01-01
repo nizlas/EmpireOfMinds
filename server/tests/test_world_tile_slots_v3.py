@@ -16,6 +16,7 @@ from app.storage import file_store
 from test_world_combat_v3 import _attack, _place_adjacent_cliff, _place_smooth_chain
 from test_world_found_city_v3 import _get_legal, _seed_city
 from test_world_map_actions_v3 import _assert_reject, _end_turn, _move, _post, _start_world_match
+from world_read import read
 
 # Units of a fresh match: 1 settler and 2 warrior of player 0, 3 settler and 4 warrior of player 1.
 
@@ -258,7 +259,7 @@ def test_linking_is_refused_when_it_makes_no_sense(game: Game) -> None:
 def test_link_is_saved_and_survives_turns(game: Game) -> None:
     before = game.do(_escort(0, 1))
     with TestClient(app) as again:
-        assert again.get(f"/v1/matches/{game.id}").json()["snapshot"] == before
+        assert read(again, game.id).json()["snapshot"] == before
         game.client = again
         assert [a["active"] for a in game.rows(2) if a["action_type"] == "set_escort"] == [False]
         assert _unit(game.next_own_turn(), 1)["escorted_by"] == 2
@@ -426,6 +427,8 @@ def test_what_cannot_capture_or_be_captured(game: Game) -> None:
     game.refuse(_capture(0, 2, 3), "attacker_already_attacked")
     _edit(game.id, 2, has_attacked=False)
     _edit(game.id, 3, position=[2, 14])
+    game.refuse(_capture(0, 2, 3), "unknown_defender")  # out of sight
+    _edit(game.id, 3, position=list(game.c))
     game.refuse(_capture(0, 2, 3), "defender_not_adjacent")
     _edit(game.id, 3, position=list(game.b), type_id="warrior")
     game.refuse(_capture(0, 2, 3), "target_cannot_be_captured")

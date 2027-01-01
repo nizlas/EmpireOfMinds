@@ -22,8 +22,8 @@ points left advertises neither attacks nor moves (enforced by the validators).
 The response also carries unit_combat, the unit's effective strength for display
 (null when it cannot fight), and attack_strengths, one row per attack_unit and
 attack_city target: the strengths an attack on that tile would use. And
-reachable_tiles, where the unit can go this turn by steps alone, for display. The actor summary carries city_combat, the same for
-every city, foreign ones included: HP, base defence, garrison bonus and their sum.
+reachable_tiles, where the unit can go this turn by steps alone, for display. The actor summary carries city_combat for
+every city the player sees, foreign ones included: HP, base defence, garrison bonus and their sum.
 
 N8b: a selected own city returns submit-ready set_city_production rows in
 legacy deterministic order (none, then sorted project ids), filtered through
@@ -256,9 +256,13 @@ def _city_economy_payload(
     }
 
 
-def _city_combat_payload(snap: dict[str, Any]) -> list[dict[str, int]]:
+def _city_combat_payload(known: dict[str, Any]) -> list[dict[str, int]]:
+    """Every city the player sees; a remembered one tells nothing about its defence."""
+    snap = known
     out = []
     for city in snap.get("cities", []):
+        if city.get("remembered"):
+            continue
         s = world_actions.city_combat_strength(snap, city)
         out.append(
             {
@@ -354,6 +358,7 @@ def _city_action_count(snap: dict[str, Any], actor_id: int, city_id: int) -> int
 
 def compute_world_legal_actions_payload(
     snap: dict[str, Any],
+    known: dict[str, Any],
     world_map: WorldMap,
     actor_id: int,
     selected_unit_id: int | None,
@@ -362,7 +367,10 @@ def compute_world_legal_actions_payload(
     """Legacy-shaped legal-actions body for a world match (read-only).
 
     Out-of-turn actors get is_current_player false with empty actions (no
-    rejection — credential gating is the API layer's job). Selection
+    rejection — credential gating is the API layer's job). ``known`` is the match as
+    the actor knows it (player_view.known_match): the reach of a unit and the cities'
+    defence come from it. Everything else concerns the actor's own things and the tiles
+    beside them, which are in sight. Selection
     precedence and errors mirror legal_actions.compute_legal_actions_payload.
     """
     current = _current_player_id(snap)
@@ -401,7 +409,7 @@ def compute_world_legal_actions_payload(
             actions.extend(_move_actions_for_unit(snap, world_map, actor_id, unit))
             out["unit_combat"] = _unit_combat_payload(unit)
             out["reachable_tiles"] = [
-                list(t) for t in world_actions.reachable_tiles(world_map, snap, int(unit["id"]))
+                list(t) for t in world_actions.reachable_tiles(world_map, known, int(unit["id"]))
             ]
             out["attack_strengths"] = _attack_strengths_payload(snap, world_map, unit, attacks)
 
@@ -433,7 +441,7 @@ def compute_world_legal_actions_payload(
     out["actions"] = [_end_turn_action(actor_id)]
     out["research_actions"] = _set_current_research_actions(snap, actor_id)
     out["research_per_turn"] = world_actions.research_per_turn(snap, actor_id)
-    out["city_combat"] = _city_combat_payload(snap)
+    out["city_combat"] = _city_combat_payload(known)
     unit_summaries: list[dict[str, int]] = []
     for u in snap.get("units", []):
         if int(u["owner_id"]) != actor_id:

@@ -11,6 +11,7 @@ from test_world_found_city_v3 import _get_legal
 from test_world_map_actions_v3 import _assert_reject, _post, _start_world_match
 from test_world_research_hearth_v3 import _ok, _progress, _projects, _research, _round
 from test_world_set_city_production_v3 import _found_capital, _set_prod
+from world_read import read
 
 BRONZE = "produce_unit:bronze_armed_warrior"
 CHAIN = [("stone_tools", 6), ("basic_mining", 10), ("bronze_alloying", 18)]
@@ -63,7 +64,7 @@ def test_chain_needs_its_order_and_delivers_the_unit(client: TestClient) -> None
         ("bronze_armed_warrior", 0, 100)
     ]
     # A reconnecting client reads the same stored research and unit.
-    again = client.get(f"/v1/matches/{match_id}").json()["snapshot"]
+    again = read(client, match_id).json()["snapshot"]
     assert again == file_store.read_snapshot(match_id) == snap
 
 

@@ -624,6 +624,16 @@ func _submit_action(action_row: Dictionary) -> void:
 		_refresh_interaction_ui()
 		return
 	_set_action_feedback("")
+	if _one_pc_debug_active and str(action_row.get("action_type", "")) == "end_turn":
+		# The answer is the view of the player who ended the turn. This client now
+		# plays the other one: the host gets the view of whoever has the turn.
+		_request_busy = true
+		resp = await session.get_match()
+		_request_busy = false
+		if resp.has("_error"):
+			_set_action_feedback("Request failed: %s (HTTP %s)" % [str(resp["_error"]), str(resp.get("_http_code", "?"))])
+			_refresh_interaction_ui()
+			return
 	var snap = resp.get("snapshot", null)
 	if typeof(snap) != TYPE_DICTIONARY:
 		# Accepted but unusable: fail visibly and never leave a gate armed.

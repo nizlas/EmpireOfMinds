@@ -11,6 +11,7 @@ from app.domain.map_content_loader import load_world_map
 from app.domain.world_match import DEFAULT_WORLD_MAP_ID
 from app.storage import file_store
 from test_world_map_actions_v3 import _assert_reject, _end_turn, _post, _start_world_match
+from world_read import read
 
 C = (0, 0)
 RING = [(1, 0), (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1)]
@@ -105,7 +106,7 @@ def test_real_map_founding_no_double_ownership_and_persistence(client: TestClien
     # Reconnect and a later turn: the same stored territory.
     client.post(f"/v1/matches/{match_id}/actions", json=_end_turn(0),
                 headers={"X-Empire-Seat-Token": tokens[0]})
-    served = client.get(f"/v1/matches/{match_id}").json()["snapshot"]
+    served = read(client, match_id).json()["snapshot"]
     assert [c["owned_tiles"] for c in served["cities"]] == [c["owned_tiles"] for c in cities]
     assert served == file_store.read_snapshot(match_id)
 
@@ -135,7 +136,7 @@ def test_older_match_is_filled_when_read_and_stored_with_next_action(client: Tes
     snap["next_city_id"] = 3
     file_store.write_snapshot(match_id, snap)
 
-    served = client.get(f"/v1/matches/{match_id}").json()["snapshot"]
+    served = read(client, match_id).json()["snapshot"]
     first, second = (c["owned_tiles"] for c in served["cities"])
     assert first[0] == [1, 1] and second[0] == [2, 1]
     assert not {tuple(t) for t in first} & {tuple(t) for t in second}
@@ -157,7 +158,7 @@ def test_finished_older_match_is_shown_with_territory_but_never_rewritten(
     ]
     snap["match_result"] = {"winner_id": 0, "reason": "exoplanet_expedition", "revision": 0}
     file_store.write_snapshot(match_id, snap)
-    served = client.get(f"/v1/matches/{match_id}").json()["snapshot"]
+    served = read(client, match_id).json()["snapshot"]
     assert served["match_result"] == snap["match_result"]
     assert len(served["cities"][0]["owned_tiles"]) == 7
     _assert_reject(_post(client, match_id, _end_turn(0), tokens[0]), "match_finished")

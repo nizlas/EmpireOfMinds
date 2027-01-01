@@ -809,7 +809,7 @@ def test_world_legal_actions_derive_from_the_same_canonical_rules(monkeypatch) -
 
     snap = _parity_snapshot(with_city_at_origin=True)
     payload = world_legal_actions.compute_world_legal_actions_payload(
-        snap, _NoTileMap(), 0, None, 1
+        snap, snap, _NoTileMap(), 0, None, 1
     )
     # Active project None: "none" is excluded by project_already_set, both
     # registry projects are offered (sorted) — and every served row passes
@@ -827,13 +827,13 @@ def test_world_legal_actions_derive_from_the_same_canonical_rules(monkeypatch) -
         lambda **_: {"ok": False, "reason": "one_core"},
     )
     payload = world_legal_actions.compute_world_legal_actions_payload(
-        snap, _NoTileMap(), 0, None, 1
+        snap, snap, _NoTileMap(), 0, None, 1
     )
     assert payload["actions"] == []
 
     snap_units = _parity_snapshot()
     payload = world_legal_actions.compute_world_legal_actions_payload(
-        snap_units, _NoTileMap(), 0, 1, None
+        snap_units, snap_units, _NoTileMap(), 0, 1, None
     )
     assert [a["action_type"] for a in payload["actions"]] == ["found_city"]
     for row in payload["actions"]:
@@ -842,7 +842,7 @@ def test_world_legal_actions_derive_from_the_same_canonical_rules(monkeypatch) -
         cfr, "validate_found_city", lambda **_: {"ok": False, "reason": "one_core"}
     )
     payload = world_legal_actions.compute_world_legal_actions_payload(
-        snap_units, _NoTileMap(), 0, 1, None
+        snap_units, snap_units, _NoTileMap(), 0, 1, None
     )
     assert payload["actions"] == []
 

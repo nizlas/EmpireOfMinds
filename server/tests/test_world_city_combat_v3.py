@@ -17,6 +17,7 @@ from test_world_combat_v3 import _attack, _place_adjacent_cliff
 from test_world_found_city_v3 import _get_legal
 from test_world_map_actions_v3 import _end_turn, _move
 from test_world_tile_slots_v3 import Game, _capture, _drop, _edit, _escort, _found, _unit
+from world_read import read
 
 # Game: own warrior 2 and settler 1 on a, enemy warrior 4 on b, enemy settler 3 far away.
 
@@ -169,6 +170,8 @@ def test_refused_city_attacks(game: Game) -> None:
     game.refuse(_hit(), "movement_exhausted")
     _edit(game.id, 2, remaining_movement=2)
     _set_city(game, position=[2, 14])
+    game.refuse(_hit(), "unknown_city")  # out of sight and never seen
+    _edit(game.id, 2, position=[2, 12])
     game.refuse(_hit(), "defender_not_adjacent")
     _set_city(game, owner_id=0)
     game.refuse(_hit(), "cannot_attack_own_city")
@@ -479,7 +482,7 @@ def test_last_city_and_nothing_left_ends_the_match_for_good(game: Game) -> None:
     for action in (_end_turn(0), _move(0, 1, game.a, game.b), _hit(), _end_turn(1)):
         game.refuse(action, "match_finished")
     with TestClient(app) as again:
-        assert again.get(f"/v1/matches/{game.id}").json()["snapshot"] == snap
+        assert read(again, game.id).json()["snapshot"] == snap
         game.client = again
         game.refuse(_end_turn(0), "match_finished")
         assert _get_legal(again, game.id, 0, token=game.tokens[0]).json()["actions"] == []
