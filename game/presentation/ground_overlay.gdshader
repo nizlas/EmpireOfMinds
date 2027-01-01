@@ -1,6 +1,7 @@
 // Lines and tints drawn on copies of the terrain's own top triangles
 // (presentation/world/world_ground_overlay.gd). UV.x is the ground distance to
-// the outline this mesh belongs to; UV.y, for borders, the distance to an open end. The vertex is pulled slightly toward the
+// the outline this mesh belongs to; UV.y, for borders,
+// is negative where no line belongs. The vertex is pulled slightly toward the
 // camera along its own view ray: the picture does not move, but the overlay
 // wins the depth test against the identical terrain triangle.
 shader_type spatial;
@@ -30,7 +31,7 @@ void fragment() {
 		float in_line = 1.0 - smoothstep(line - 0.5 * px, line + 0.5 * px, d);
 		float rim = 0.8 * (1.0 - smoothstep(line + 0.03, line + 0.13, d));
 		ALBEDO = mix(RIM_COLOR, COLOR.rgb, in_line);
-		ALPHA = mix(rim, 0.97, in_line) * smoothstep(0.0, 0.6, UV.y);
+		ALPHA = mix(rim, 0.97, in_line) * COLOR.a * smoothstep(-px, 0.0, UV.y);
 	} else if (kind == 3) {
 		float from_line = abs(d - 0.16);
 		float half_line = clamp(1.4 * px, 0.014, 0.04);

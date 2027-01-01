@@ -89,9 +89,15 @@ func _run() -> void:
 	for side in [[2, true, "has its line"], [5, false, "is left open"]]:
 		var edge := OverlayScript.edge_segment(Vector2i(2, 13), side[0])
 		var away := _nearest_uv(_homes(border.mesh), line[Mesh.ARRAY_TEX_UV], (edge[0] + edge[1]) * 0.5)
-		if side[1]:
-			_check(Array(line[Mesh.ARRAY_TEX_UV]).any(func(uv): return uv.y < 0.1), "the line fades toward its open end")
 		_check((away < 0.001) == side[1], "a foreign border toward %s land %s" % ["seen" if side[1] else "unseen", side[2]])
+	# At both open ends the line goes straight on over the unseen tile there.
+	var further: Array = overlay._going_on(overlay._without_unseen(OverlayScript.outline_edges([Vector2i(2, 13)])))
+	var beyond := {}
+	for i in further[0].size():
+		var home: Vector3 = _home[further[0][i]]
+		beyond[HexWorldProjectionScript.world_xz_to_axial(home.x, home.z)] = true
+	_check(beyond.has(Vector2i(3, 12)) and beyond.has(Vector2i(1, 13)), "the line goes on into the unseen land at both ends")
+	_check(Array(further[2]).max() == 1.0 and Array(further[2]).min() == 0.0, "and ends there by itself when there is no mist")
 	_check(not overlay._hex_index.has(Vector2i(2, 16)) and overlay._without_unseen({Vector2i(2, 15): [5]}) == {Vector2i(2, 15): [5]}, "the end of the map is known")
 	scene._apply_authoritative_snapshot(_snapshot(cities))
 
@@ -133,7 +139,7 @@ func _test_border(world, mesh: ArrayMesh) -> void:
 	_check(on_terrain, "the border lies on the terrain's own triangles")
 	var realm := _tiles(CAPITAL) + _tiles(SECOND)
 	var hexes := _hexes(mesh)
-	_check(Array(uv).all(func(d): return d.y > 1.0), "a whole border fades nowhere")
+	_check(Array(uv).all(func(d): return d.y == OverlayScript.WHOLE), "a whole border goes on nowhere")
 	_check(hexes.all(func(h): return h in realm or h in _tiles(ENEMY)), "the border stays on the owned side")
 	_check(not Vector2i(1, 1) in hexes, "nothing is drawn around an inner hex")
 	# Shared edge of the two own cities: its middle has no line.
