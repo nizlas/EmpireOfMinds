@@ -268,6 +268,7 @@ var _basic_warrior_by_unit_id: Dictionary = {}
 var _target_anchor_by_unit_id: Dictionary = {}
 # unit id -> active glide segment {start, end, dir, elapsed, duration}.
 var _loco_by_unit_id: Dictionary = {}
+var _way_by_unit_id: Dictionary = {}  # unit id -> Array of Vector3, for the next move only
 # unit id -> the character's AnimationPlayer (clip transitions).
 var _player_by_unit_id: Dictionary = {}
 # unit id -> WorldUnitLegGrounder (skeletal foot grounding; may be absent
@@ -413,7 +414,14 @@ func apply_snapshot_units(units: Array) -> void:
 	_units = units.duplicate(true)
 	_units_ready = true
 	_reconcile()
+	_way_by_unit_id.clear()
 	_update_shown_units()
+
+
+# The tiles' anchors a unit passes on its next move, the last one being where it ends;
+# it walks them one after another. Used by the next apply_snapshot_units only.
+func set_way(unit_id: int, anchors: Array) -> void:
+	_way_by_unit_id[unit_id] = anchors
 
 
 func unit_count() -> int:
@@ -481,7 +489,8 @@ func _reconcile() -> void:
 		var visual_start: Vector3 = root.position + _model_root_of(root).position
 		root.position = anchor
 		_target_anchor_by_unit_id[unit_id] = anchor
-		_begin_locomotion(unit_id, visual_start, anchor)
+		var way: Array = _way_by_unit_id.get(unit_id, [])
+		_begin_locomotion(unit_id, visual_start, anchor, way.slice(0, -1) if not way.is_empty() and way[-1] == anchor else [])
 	for stale_key in _root_by_unit_id.keys():
 		var stale_id := int(stale_key)
 		if active_ids.has(stale_id):
@@ -766,6 +775,14 @@ func _step_locomotion(delta: float) -> void:
 		var seg: Dictionary = _loco_by_unit_id[unit_id]
 		seg["elapsed"] = float(seg["elapsed"]) + delta
 		var s: float = clampf(float(seg["elapsed"]) / float(seg["duration"]), 0.0, 1.0)
+		while s >= 1.0 and not (seg["rest"] as Array).is_empty():
+			# On to the next tile of the way without stopping.
+			var over: float = float(seg["elapsed"]) - float(seg["duration"])
+			seg["start"] = seg["end"]
+			_set_leg(unit_id, seg, (seg["rest"] as Array).pop_front())
+			seg["elapsed"] = over
+			s = clampf(over / float(seg["duration"]), 0.0, 1.0)
+			_facing_request_dir(unit_id, seg["dir"] as Vector3, true)
 		if s >= 1.0:
 			_arrive(unit_id, seg, root)
 			continue
@@ -779,7 +796,18 @@ func _step_locomotion(delta: float) -> void:
 		# every locomotion step).
 
 
-func _begin_locomotion(unit_id: int, from_pos: Vector3, to_anchor: Vector3) -> void:
+# The leg from seg["start"] to `end`.
+func _set_leg(unit_id: int, seg: Dictionary, end: Vector3) -> void:
+	var start: Vector3 = seg["start"]
+	var flat := Vector3(end.x - start.x, 0.0, end.z - start.z)
+	seg["end"] = end
+	seg["dir"] = flat.normalized()
+	seg["elapsed"] = 0.0
+	seg["duration"] = maxf(flat.length() / _translation_speed_for_unit(unit_id), LOCOMOTION_MIN_DURATION_SEC)
+
+
+# `passing`: anchors on the way to `to_anchor`.
+func _begin_locomotion(unit_id: int, from_pos: Vector3, to_anchor: Vector3, passing: Array = []) -> void:
 	var root: Node3D = _root_by_unit_id.get(unit_id) as Node3D
 	if root == null:
 		return
@@ -794,17 +822,12 @@ func _begin_locomotion(unit_id: int, from_pos: Vector3, to_anchor: Vector3) -> v
 		_play_semantic_clip(unit_id, SEMANTIC_IDLE_CLIP)
 		_begin_arrival_ground_settle(unit_id)
 		return
-	var dir := flat / dist
-	_loco_by_unit_id[unit_id] = {
-		"start": from_pos,
-		"end": to_anchor,
-		"dir": dir,
-		"elapsed": 0.0,
-		"duration": maxf(dist / _translation_speed_for_unit(unit_id), LOCOMOTION_MIN_DURATION_SEC),
-	}
+	var seg := {"start": from_pos, "rest": passing + [to_anchor]}
+	_set_leg(unit_id, seg, (seg["rest"] as Array).pop_front())
+	_loco_by_unit_id[unit_id] = seg
 	# Visual stays where it was: root moved to the anchor, offset compensates.
 	model_root.position = from_pos - to_anchor
-	_facing_request_dir(unit_id, dir, true)
+	_facing_request_dir(unit_id, seg["dir"], true)
 	_play_semantic_clip(unit_id, SEMANTIC_WALK_CLIP)
 	# Release the stationary foot plants smoothly: the grounder blends the
 	# planted anchors out while the walking gait takes over. Also clears any

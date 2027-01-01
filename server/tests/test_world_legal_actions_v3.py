@@ -77,6 +77,13 @@ def _move_row(actor_id: int, unit_id: int, from_c, to_c) -> dict:
     }
 
 
+def _steps(actions: list[dict]) -> list[dict]:
+    """Without the longer ways, which come after the single steps."""
+    steps = [a for a in actions if "path" not in a]
+    assert actions[: len(steps)] == steps
+    return steps
+
+
 # ------------------------------------------------------------- credentials
 
 
@@ -167,8 +174,8 @@ def test_summary_mode_deterministic(client: TestClient) -> None:
         {"schema_version": 1, "action_type": "end_turn", "actor_id": 0}
     ]
     assert body["unit_summaries"] == [
-        {"unit_id": 1, "legal_action_count": 7},  # 6 moves + found_city (N8a)
-        {"unit_id": 2, "legal_action_count": 6},
+        {"unit_id": 1, "legal_action_count": 12},  # 6 steps, 5 longer ways, found_city (N8a)
+        {"unit_id": 2, "legal_action_count": 10},
     ]
     assert body["city_summaries"] == []
 
@@ -193,7 +200,7 @@ def test_selected_unit_rows_direction_order(client: TestClient) -> None:
     body = r.json()
     assert body["selected_unit_id"] == 1
     assert body["selection_error"] is None
-    assert body["actions"] == [
+    assert _steps(body["actions"]) == [
         _found_city_row(0, 1, [1, 1]),
         *[_move_row(0, 1, [1, 1], to) for to in UNIT_1_DESTINATIONS],
     ]
@@ -208,7 +215,7 @@ def test_summary_count_equals_selected_rows(client: TestClient) -> None:
         ).json()
         assert row["legal_action_count"] == len(sel["actions"])
     sel2 = _get_legal(client, match_id, 0, token=tokens[0], selected_unit_id=2).json()
-    assert sel2["actions"] == [_move_row(0, 2, [2, 1], to) for to in UNIT_2_DESTINATIONS]
+    assert _steps(sel2["actions"]) == [_move_row(0, 2, [2, 1], to) for to in UNIT_2_DESTINATIONS]
 
 
 def test_cliff_destination_excluded(client: TestClient) -> None:
@@ -231,7 +238,7 @@ def test_cliff_destination_excluded(client: TestClient) -> None:
     )
     _teleport_unit(match_id, 2, cliff.tile_a)
     body = _get_legal(client, match_id, 0, token=tokens[0], selected_unit_id=2).json()
-    destinations = [tuple(a["to"]) for a in body["actions"]]
+    destinations = [tuple(a["to"]) for a in _steps(body["actions"])]
     assert cliff.tile_b not in destinations
     # And every returned destination is a smooth-edge neighbor.
     for dest in destinations:
@@ -313,8 +320,8 @@ def test_every_advertised_action_accepted_by_n7a(client: TestClient) -> None:
             client, match_id, 0, token=tokens[0], selected_unit_id=row["unit_id"]
         ).json()
         advertised.extend(sel["actions"])
-    # end_turn + settler (6 moves + found_city) + warrior (6 moves)
-    assert len(advertised) == 1 + 7 + 6
+    # end_turn + settler (moves + found_city) + warrior (moves)
+    assert len(advertised) == 1 + 12 + 10
     for action in advertised:
         fresh_id, fresh_tokens, _ = _start_world_match(client)
         r = _post(client, fresh_id, action, fresh_tokens[0])
@@ -374,7 +381,7 @@ def test_adjacent_enemy_warrior_advertised_attacks_before_moves(client: TestClie
     assert list(d_pos) not in [a["to"] for a in moves]
     # Moves keep DIRECTIONS order of the destination tile.
     dirs = [
-        (a["to"][0] - a_pos[0], a["to"][1] - a_pos[1]) for a in moves
+        (a["to"][0] - a_pos[0], a["to"][1] - a_pos[1]) for a in _steps(moves)
     ]
     order = [DIRECTIONS.index(d) for d in dirs]
     assert order == sorted(order)

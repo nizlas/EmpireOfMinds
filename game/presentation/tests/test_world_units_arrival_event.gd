@@ -110,6 +110,31 @@ func _run() -> void:
 	view.advance_locomotion(60.0)
 	_check(_arrivals == [2], "the arrival event carries the ARRIVING unit's id")
 
+	# --- a way over several tiles: each passed in turn, one arrival at the end ---
+	_arrivals.clear()
+	view.apply_snapshot_units(_units([0, 0], [1, 1]))
+	view.advance_locomotion(60.0)
+	_arrivals.clear()
+	view.set_way(1, [ANCHORS[Vector2i(0, 1)], ANCHORS[Vector2i(1, 1)]])
+	view.apply_snapshot_units(_units([1, 1], [1, 1]))
+	view.advance_locomotion(duration)
+	_check(
+		view.visual_position_for_unit(1).distance_to(ANCHORS[Vector2i(0, 1)]) < 0.01 and _arrivals.is_empty(),
+		"after one leg it is at the tile between, still walking"
+	)
+	view.advance_locomotion(duration * 0.5)
+	_check(
+		view.is_unit_moving(1) and absf(view.visual_position_for_unit(1).x - 1.0) < 0.01
+			and absf(view.visual_position_for_unit(1).z - 2.0) < 0.01,
+		"then halfway along the next leg"
+	)
+	view.advance_locomotion(duration)
+	_check(_arrivals == [1] and view.visual_position_for_unit(1) == ANCHORS[Vector2i(1, 1)], "one arrival, at the end")
+	view.apply_snapshot_units(_units([1, 0], [1, 1]))
+	view.advance_locomotion(duration * 0.5)
+	_check(absf(view.visual_position_for_unit(1).z - 1.0) < 0.01, "the next move does not reuse the way")
+	view.advance_locomotion(60.0)
+
 	# --- removal mid-glide emits nothing ---------------------------------------
 	_arrivals.clear()
 	view.apply_snapshot_units(_units([2, 0], [1, 1]))

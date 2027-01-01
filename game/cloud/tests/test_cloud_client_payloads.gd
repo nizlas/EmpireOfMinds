@@ -84,6 +84,8 @@ func _init() -> void:
 		typeof((norm_move["from"] as Array)[0]) == TYPE_INT,
 		"move from[0] int",
 	)
+	var norm_way = CloudClientScript.normalize_api_action_for_post(from_server_floats.merged({"path": [[1.0, 0.0], [2.0, 0.0]]}))
+	_check(JSON.stringify(norm_way["path"]) == "[[1,0],[2,0]]", "the tiles of a longer way are ints")
 	_check(
 		typeof((norm_move["to"] as Array)[1]) == TYPE_INT,
 		"move to[1] int",

@@ -337,6 +337,12 @@ var _orbiting := false
 var _panning := false
 
 
+# Lets go of a turn or pan that a press began.
+func end_gesture() -> void:
+	_orbiting = false
+	_panning = false
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton

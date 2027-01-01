@@ -561,7 +561,7 @@ func _served_city_rows_fresh() -> bool:
 	)
 
 
-# Destination tiles of the fresh served move rows (marker input; empty when
+# Destination tiles of the fresh served move rows (empty when
 # the binding is stale — stale rows are never rendered).
 func destination_tiles() -> Array:
 	if not _served_rows_fresh():
@@ -572,6 +572,23 @@ func destination_tiles() -> Array:
 		if typeof(to_variant) == TYPE_ARRAY and (to_variant as Array).size() == 2:
 			tiles.append(Vector2i(int(to_variant[0]), int(to_variant[1])))
 	return tiles
+
+
+# The tiles from the selected unit's own to `tile` as served, or [] when it cannot go
+# there this turn.
+func route_to(tile: Vector2i) -> Array:
+	var row := move_row_for_tile(tile)
+	if row.is_empty():
+		return []
+	return [selected_tile()] + row.get("path", [row["to"]]).map(func(t): return Vector2i(int(t[0]), int(t[1])))
+
+
+# Whether a press there may become a move of the selected unit: on its own tile or one
+# it can reach.
+func walk_can_start(pick: Dictionary) -> bool:
+	if str(pick.get("kind", "")) != "tile" or managing_citizens or not is_my_turn() or destination_tiles().is_empty():
+		return false
+	return pick["tile"] == selected_tile() or not move_row_for_tile(pick["tile"]).is_empty()
 
 
 # The selected unit's own tile and every tile it can reach this turn, as served;

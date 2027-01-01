@@ -37,6 +37,24 @@ class WorldStub:
 		Vector2i(1, 0): ANCHOR_B,
 		Vector2i(0, 1): ANCHOR_C,
 	}
+	var holds := 0
+
+	func hold() -> void:
+		holds += 1
+
+
+class OverlayStub:
+	extends Node
+	var route := []
+
+	func set_route(tiles: Array) -> void:
+		route = tiles
+
+	func set_state(_snapshot, _city) -> void:
+		pass
+
+	func set_movement_area(_tiles) -> void:
+		pass
 
 
 # Scripted session for the arrival-gate wiring: records every POST and
@@ -353,9 +371,35 @@ func _init() -> void:
 		"production wiring connects unit_arrived to the arrival-gate handler"
 	)
 
+	# Press and hold shows the way; only a release within reach goes there.
+	var overlay2 := OverlayStub.new()
+	scene2.add_child(overlay2)
+	scene2.ground_overlay = overlay2
+	var near := {"kind": "tile", "tile": Vector2i(1, 0)}
+	var own := {"kind": "tile", "tile": Vector2i(0, 0)}
+	var far := {"kind": "tile", "tile": Vector2i(0, 1)}
+	scene2._on_terrain_pressed(far)
+	scene2._on_terrain_pressed({})
+	_check(stub_world.holds == 0, "a press outside the reach stays with the camera")
+	for last in [far, own, {}, {"kind": "cliff"}]:
+		scene2._on_terrain_pressed(near)
+		scene2._on_hold_moved(near)
+		_check(overlay2.route == [Vector2i(0, 0), Vector2i(1, 0)], "the way is shown while held")
+		scene2._on_hold_moved(last)
+		_check(overlay2.route.is_empty(), "and not where the unit cannot go")
+		scene2._on_hold_ended(last)
+	_check(stub_world.holds == 4 and fake.post_calls.is_empty(), "released outside the reach or on its own tile nothing is sent")
+	_check(st2.selected_unit_id == 1 and not st2.destination_tiles().is_empty(), "the unit stays selected and can still go")
+	scene2._on_terrain_pressed(own)
+	scene2._on_hold_moved(near)
+	scene2._on_hold_moved(own)
+	scene2._on_hold_ended(own)
+	_check(fake.post_calls.is_empty(), "out from its own tile and back again is no move")
+
 	# Accepted move: one POST, gate armed, glide running, no legality fetch.
-	scene2._on_terrain_picked({"kind": "tile", "tile": Vector2i(1, 0)})
-	_check(fake.post_calls.size() == 1, "the destination click POSTs exactly once")
+	scene2._on_terrain_pressed(own)
+	scene2._on_hold_ended(near)
+	_check(fake.post_calls.size() == 1 and overlay2.route.is_empty(), "the release POSTs exactly once")
 	_check(st2.arrival_gate_active(), "accepted move arms the arrival gate")
 	_check(int(scene2.snapshot.get("revision", -1)) == 1, "the accepted snapshot is applied immediately")
 	_check(scene2.units_view.root_for_unit(1).position == WorldStub.ANCHOR_B, "the authoritative root snapped to the new anchor immediately")

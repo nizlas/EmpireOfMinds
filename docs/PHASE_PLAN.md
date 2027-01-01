@@ -2917,6 +2917,8 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2027-01-01: mist as standard (step 3 of 3).** Mist over unseen land in every 3D match, drawn from the server's answer, and remembered land slightly dimmed. The prototype's test buttons, switch and local memory are gone. How it looks: [MOVEMENT_RULES.md](MOVEMENT_RULES.md), "Sight and memory". No new assets. **Manual gate: PENDING (owner).** Draft PR 44.
 
+**Ordered 2027-01-01: move by press, hold and release.** A unit goes straight to any tile within its reach, the way is shown while the button is held, and the green symbols are gone. Rules: [MOVEMENT_RULES.md](MOVEMENT_RULES.md), "World movement v1". Not ordered: moves over several turns. No new assets. **Manual gate: PENDING (owner).**
+
 ### 3. Visual contract per unit type
 
 **Scope:** Worker, Slinger (Stone Tools), Tracker Scout (Animal Tracking), Mounted Scout (Pastoral Herding), Reed Boat (Fishing Methods), Archer, War Canoe (Timber Working), Bronze-Armed Warrior (Bronze Alloying), Cart Support Unit (Wheelwrighting) and Siege Precursor (Simple Levers), next to the baseline Warrior and Settler.

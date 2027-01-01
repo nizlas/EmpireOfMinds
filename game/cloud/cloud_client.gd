@@ -534,6 +534,8 @@ static func normalize_api_action_for_post(action: Dictionary) -> Dictionary:
 				out["from"] = fmq
 			if tmq.size() == 2:
 				out["to"] = tmq
+			if out.has("path"):
+				out["path"] = (out["path"] as Array).map(_normalize_qr_array)
 		"found_city":
 			if out.has("unit_id"):
 				out["unit_id"] = int(out["unit_id"])
