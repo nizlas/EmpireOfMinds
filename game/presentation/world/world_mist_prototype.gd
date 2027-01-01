@@ -74,6 +74,7 @@ var _sums := {}  # player -> per cell, the seen tiles' nearness added up
 var _viewer := -1
 var _cells := {}  # tile -> the cells on it
 var _match_id := ""
+var _glimpsed := {}  # player -> {tile: true}, when the server tells
 var _show_all := false
 var _before := PackedFloat32Array()
 var _after := PackedFloat32Array()
@@ -233,6 +234,7 @@ func follow(player: int, snapshot: Dictionary) -> void:
 		else:
 			_seen = {}
 			_sums = {}
+			_glimpsed = {}
 	var new_player := player != _viewer
 	_viewer = player
 	var found := false
@@ -240,6 +242,10 @@ func follow(player: int, snapshot: Dictionary) -> void:
 		if int(row["player_id"]) == player:
 			for tile in row["seen"]:
 				found = _note(player, Vector2i(int(tile[0]), int(tile[1]))) or found
+			if row.has("glimpsed"):
+				_glimpsed[player] = {}
+				for tile in row["glimpsed"]:
+					_glimpsed[player][Vector2i(int(tile[0]), int(tile[1]))] = true
 	for group in [] if snapshot.has("knowledge") else ["units", "cities"]:
 		for thing in snapshot.get(group, []):
 			if int(thing["owner_id"]) != player:
@@ -327,9 +333,18 @@ func _cliff_up(from: Vector2i, to: Vector2i) -> bool:
 	)
 
 
-# Unseen tiles that stand a cliff's height above all seen land within two steps, or on
+# Unseen tiles beside seen ones where the mist is dense at once. With a server that
+# tells what is glimpsed: all others. Else those that stand a cliff's height above all seen land within two steps, or on
 # a cliff right above some of it.
 func _hidden_above(seen: Dictionary) -> Array:
+	if _glimpsed.has(_viewer):
+		var dense := {}
+		for tile in seen:
+			for delta in Ts08TerrainMath.NEIGHBOR_DELTAS:
+				var beside: Vector2i = tile + delta
+				if _map.has_tile_coord(beside) and not seen.has(beside) and not _glimpsed[_viewer].has(beside):
+					dense[beside] = true
+		return dense.keys()
 	var highest_seen := {}  # unseen tile -> highest seen tile near it
 	var out := {}
 	for tile in seen:

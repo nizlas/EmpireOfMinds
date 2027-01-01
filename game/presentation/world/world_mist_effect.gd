@@ -69,9 +69,9 @@ layout(set = 0, binding = 6, rgba16f) uniform restrict writeonly image2D mist;
 const int MOST_STEPS = 110;
 const float LONG_STEP = 2.0;
 const float SHORT_STEP = 0.4;  // thinner than any mist
-// The edge lies at the end of the seen tiles: an unseen tile never looks like a known one.
-const float EDGE_FROM = 0.15;
-const float EDGE_TO = 0.95;
+// From the end of the seen tiles over the one beside them, where things are glimpsed.
+const float EDGE_FROM = 0.1;
+const float EDGE_TO = 1.75;
 const float WANDER = 0.7;
 
 // Large veils and finer streaks, drifting different ways and slowly rolling over.
