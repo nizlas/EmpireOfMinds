@@ -289,16 +289,16 @@ func _run() -> void:
 
 	# Ending a turn: the client goes on with the other player's own view.
 	for one_pc in [true, false]:
-		var scene = load("res://cloud/world_play/cloud_world_play.gd").new()
+		var played = load("res://cloud/world_play/cloud_world_play.gd").new()
 		var turns := TurnSession.new()
-		scene.session = turns
-		scene._one_pc_debug_active = one_pc
-		scene.interaction = WorldInteractionStateScript.new(0)
-		scene.interaction.one_pc_debug = one_pc
-		await scene._submit_action({"schema_version": 1, "action_type": "end_turn", "actor_id": 0})
+		played.session = turns
+		played._one_pc_debug_active = one_pc
+		played.interaction = WorldInteractionStateScript.new(0)
+		played.interaction.one_pc_debug = one_pc
+		await played._submit_action({"schema_version": 1, "action_type": "end_turn", "actor_id": 0})
 		_check(turns.calls == (["end_turn", "get_match"] if one_pc else ["end_turn"]), "who asks again after ending a turn (one PC: %s)" % one_pc)
-		_check(int(scene.snapshot["units"][0]["id"]) == (3 if one_pc else 1), "whose view is shown after it")
-		scene.free()
+		_check(int(played.snapshot["units"][0]["id"]) == (3 if one_pc else 1), "whose view is shown after it")
+		played.free()
 
 	_finish()
 
