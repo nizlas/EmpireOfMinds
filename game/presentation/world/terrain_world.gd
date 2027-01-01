@@ -67,6 +67,11 @@ var last_pick: Dictionary = {}
 var tile_anchors: Dictionary = {}
 
 var camera: Camera3D = null
+# The landscape around the map (world_surroundings.gd), or null without one.
+var surroundings = null
+# Length of the pick ray: the camera's ordinary reach. A far longer ray, as the
+# scenery's view distance would give, is too coarse and misses between triangles.
+var _pick_reach := 0.0
 
 # N4 input contract: pointer movement beyond this screen distance (small
 # natural click jitter allowed) reclassifies the LMB interaction as a camera
@@ -181,6 +186,7 @@ func build(
 	camera.name = "OrbitCamera"
 	add_child(camera)
 	camera.configure_from_aabb(top_mesh.get_aabb())
+	_pick_reach = camera.far
 	camera.current = true
 	return true
 
@@ -255,8 +261,10 @@ func _resolve_screen_pick(screen_pos: Vector2) -> Dictionary:
 		return {}
 	var origin := camera.project_ray_origin(screen_pos)
 	var direction := camera.project_ray_normal(screen_pos)
-	var params := PhysicsRayQueryParameters3D.create(origin, origin + direction * camera.far)
+	var params := PhysicsRayQueryParameters3D.create(origin, origin + direction * _pick_reach)
 	var hit := get_world_3d().direct_space_state.intersect_ray(params)
+	if surroundings != null and surroundings.is_click_stop(hit.get("collider")):
+		return {}
 	return TerrainPicker.resolve_pick(hit, world_map, geometry, _wall_triangle_map)
 
 

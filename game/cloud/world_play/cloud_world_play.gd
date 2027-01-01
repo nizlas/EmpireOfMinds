@@ -59,6 +59,7 @@ const WorldMapLabelsScript = preload("res://presentation/world/world_map_labels.
 const WorldGroundOverlayScript = preload("res://presentation/world/world_ground_overlay.gd")
 const WorldForestViewScript = preload("res://presentation/world/world_forest_view.gd")
 const WorldCityTilesViewScript = preload("res://presentation/world/world_city_tiles_view.gd")
+const WorldSurroundingsScript = preload("res://presentation/world/world_surroundings.gd")
 const WorldSurfaceSamplerScript = preload("res://presentation/world/world_surface_sampler.gd")
 const WorldDestinationMarkersScript = preload("res://presentation/world/world_destination_markers.gd")
 const WorldDebugExtraUnitsScript = preload("res://presentation/world/world_debug_extra_units.gd")
@@ -320,6 +321,9 @@ func bootstrap_from_snapshot(snap: Dictionary) -> bool:
 		world = null
 		_fail("terrain world build failed for map %s" % world_map.identity.map_id)
 		return false
+	world.surroundings = WorldSurroundingsScript.new()
+	world.add_child(world.surroundings)
+	world.surroundings.attach(world)
 	anchor_ui = WorldAnchorUiScript.new()
 	anchor_ui.name = "WorldAnchorUi"
 	add_child(anchor_ui)
@@ -1088,6 +1092,7 @@ func _refresh_interaction_ui() -> void:
 		)
 	if ground_overlay != null:
 		ground_overlay.set_state(snapshot, interaction.selected_city_id)
+		ground_overlay.set_map_edge_shown(interaction.selected_unit_id >= 0)
 	if city_tiles_view != null:
 		var managing: bool = interaction.managing_citizens
 		city_tiles_view.set_tiles(interaction.city_economy().get("tiles", []) if managing else [])

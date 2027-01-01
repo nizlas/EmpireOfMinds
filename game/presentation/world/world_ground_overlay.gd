@@ -15,6 +15,8 @@
 # - Selected city: a pale tint over that city's own tiles, no line.
 # - Grid: each hex draws its half of the line along its six edges, so a shared
 #   edge is one line. Built on first use, then only shown and hidden.
+# - Map edge: a thin pale line along the
+#   outline of all tiles, on the playable side, while an own unit is selected.
 #
 # No collision, no input: clicks go to the terrain as before. The terrain is
 # read, never changed or rebuilt.
@@ -28,6 +30,7 @@ const OVERLAY_SHADER = preload("res://presentation/ground_overlay.gdshader")
 const KIND_GRID := 0
 const KIND_BORDER := 1
 const KIND_CITY := 2
+const KIND_MAP_EDGE := 3
 # Triangles farther than this from the outline hold no border pixels.
 const BORDER_REACH := 0.25
 const GRID_REACH := 0.05
@@ -37,12 +40,14 @@ const TRIANGLES_PER_HEX := (
 )
 
 var _geometry = null
+var _drawn := PackedVector3Array()  # where the ground is drawn, by lattice node
 var _hex_index := {}  # Vector2i -> position in the lattice's hex order
 var _tiles_by_owner := {}
 var _tiles_by_city := {}
 var _border: MeshInstance3D = null
 var _city: MeshInstance3D = null
 var _grid: MeshInstance3D = null
+var _map_edge: MeshInstance3D = null
 var _shown_territory := {}
 var _shown_city: Array = []
 # "q,r|edge mask" -> [vertices, distances]; a new city rebuilds only its own hexes.
@@ -55,6 +60,8 @@ func _init() -> void:
 	_city = _make_layer("SelectedCityArea", KIND_CITY)
 	_border = _make_layer("RealmBorders", KIND_BORDER)
 	_grid.visible = false
+	_map_edge = _make_layer("MapEdge", KIND_MAP_EDGE)
+	_map_edge.visible = false
 
 
 # `world` is a built TerrainWorld. The lattice emits its triangles hex by hex in
@@ -68,6 +75,9 @@ func attach(world) -> void:
 		push_error("world_ground_overlay: unexpected terrain triangle layout")
 		return
 	_geometry = world.geometry
+	# Natural edges shift the drawn ground a little; lines follow it.
+	var scenery = world.get("surroundings")
+	_drawn = scenery.cliffs["drawn"] if scenery != null else world.geometry.top_positions
 	_hex_index.clear()
 	for i in coords.size():
 		_hex_index[coords[i]] = i
@@ -105,6 +115,12 @@ func set_grid_shown(shown: bool) -> void:
 	if shown and _grid.mesh == null and _geometry != null:
 		_grid.mesh = _build_grid()
 	_grid.visible = shown
+
+
+func set_map_edge_shown(shown: bool) -> void:
+	if shown and _map_edge.mesh == null and _geometry != null:
+		_map_edge.mesh = _build_map_edge()
+	_map_edge.visible = shown
 
 
 # --- outlines -----------------------------------------------------------------
@@ -169,7 +185,7 @@ func _hex_surface(tile: Vector2i, directions: Array, reach: float) -> Array:
 			continue
 		for k in 3:
 			var node: int = _geometry.top_triangles[t + k]
-			vertices.append(_geometry.top_positions[node])
+			vertices.append(_drawn[node])
 			distances.append(Vector2(known[node], 0.0))
 	return [vertices, distances]
 
@@ -192,6 +208,17 @@ func _build_borders() -> ArrayMesh:
 			part.fill(color)
 			colors.append_array(part)
 	return _mesh(vertices, distances, colors)
+
+
+func _build_map_edge() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var distances := PackedVector2Array()
+	var outline := outline_edges(_hex_index.keys())
+	for tile in outline:
+		var part := _hex_surface(tile, outline[tile], BORDER_REACH)
+		vertices.append_array(part[0])
+		distances.append_array(part[1])
+	return _mesh(vertices, distances)
 
 
 func _build_city_area(tiles: Array) -> ArrayMesh:
@@ -222,7 +249,7 @@ func _build_grid() -> ArrayMesh:
 	for tile in _hex_index:
 		var first: int = _hex_index[tile] * TRIANGLES_PER_HEX * 3
 		for c in corners:
-			vertices.append(_geometry.top_positions[_geometry.top_triangles[first + c]])
+			vertices.append(_drawn[_geometry.top_triangles[first + c]])
 		distances.append_array(corner_distances)
 	return _mesh(vertices, distances)
 
@@ -243,12 +270,12 @@ static func _mesh(
 	return mesh
 
 
-# Drawn in the order grid, city area, border.
+# Drawn in the order grid, map edge, city area, border.
 func _make_layer(layer_name: String, kind: int) -> MeshInstance3D:
 	var material := ShaderMaterial.new()
 	material.shader = OVERLAY_SHADER
 	material.set_shader_parameter("kind", kind)
-	material.render_priority = [0, 2, 1][kind]
+	material.render_priority = [0, 2, 1, 0][kind]
 	var layer := MeshInstance3D.new()
 	layer.name = layer_name
 	layer.material_override = material

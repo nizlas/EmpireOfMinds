@@ -19,6 +19,7 @@ Client: `game/presentation/world/world_ground_overlay.gd`, only from the served 
 
 - **Realm border:** the outline of the union of a player's cities, in the owner's colour with a dark rim, both on the owned side. No line between a player's own cities.
 - **Selected city:** a pale tint over that city's own tiles, no line of its own.
+- **Map edge:** a thin pale line along the outline of all tiles while an own unit is selected.
 - **Hex grid:** button **Grid** or key **G**, off from the start, local display only.
 - All of it is drawn on copies of the terrain's own triangles, so it follows height and curvature. At a cliff each side is drawn on its own ground and nothing crosses the gap.
 

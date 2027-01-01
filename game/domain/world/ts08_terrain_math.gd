@@ -31,7 +31,8 @@ static func pos_key(x: float, y: float) -> Vector2:
 
 static func pos_key_parts(x: float, y: float) -> Array:
 	var scale := pow(10.0, POS_KEY_PRECISION)
-	return [round(x * scale) / scale, round(y * scale) / scale]
+	# + 0.0 turns -0.0 into 0.0: as text they would be two different places.
+	return [round(x * scale) / scale + 0.0, round(y * scale) / scale + 0.0]
 
 
 static func pos_key_id(x: float, y: float) -> String:
