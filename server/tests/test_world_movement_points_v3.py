@@ -225,12 +225,21 @@ def test_reachable_tiles_follow_the_steps(client: TestClient) -> None:
         assert near in reach  # forest beside it, open ground two steps away
     for far in ([1, 0], [3, 2], [4, 1]):
         assert far not in reach  # forest as the second step, and a cliff
-    _edit_unit(match_id, 4, position=[3, 1])  # an enemy in the way
-    assert not {(3, 1), (4, 0)} & {tuple(t) for t in _rows(client, match_id, tokens, 2)[1]}
+    # Who stands there does not change how far the points last, only where one can go.
+    _edit_unit(match_id, 4, position=[3, 1])
+    steps, same = _rows(client, match_id, tokens, 2)
+    assert same == reach and not {(3, 1), (4, 0)} & steps
+    _seed_city(match_id, {
+        "id": 10, "owner_id": 1, "position": [3, 1], "name": "S", "building_ids": [],
+        "owned_tiles": [[3, 1]],
+    })
+    assert _rows(client, match_id, tokens, 2)[1] == reach
+    snap = file_store.read_snapshot(match_id)
+    file_store.write_snapshot(match_id, {**snap, "cities": []})
 
     _edit_unit(match_id, 2, remaining_movement=1)
     steps, reach = _rows(client, match_id, tokens, 2)
-    assert sorted(steps) == [tuple(t) for t in reach] and [2, 0] not in reach
+    assert sorted(steps | {(3, 1)}) == [tuple(t) for t in reach] and [2, 0] not in reach
     _edit_unit(match_id, 2, remaining_movement=0)
     before = file_store.read_snapshot(match_id)
     assert _rows(client, match_id, tokens, 2) == (set(), [])

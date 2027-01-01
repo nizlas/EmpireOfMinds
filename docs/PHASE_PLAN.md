@@ -2919,7 +2919,9 @@ One tech that is already defined, from research choice to a working effect, befo
 
 **Ordered 2027-01-01: move by press, hold and release.** A unit goes straight to any tile within its reach, the way is shown while the button is held, and the green symbols are gone. Rules: [MOVEMENT_RULES.md](MOVEMENT_RULES.md), "World movement v1". Not ordered: moves over several turns. No new assets. **Manual gate: approved by the owner, 2027-01-01.** Merged as PR 48 (approved revision `72a85d6615bf3c21f1782ea7274d0cff2c0e3890`, merge commit `9cd8213e0a9758561755e3827ac3d6a4b3f8157f`).
 
-**Ordered 2027-01-01: a selection ring.** A gold ring on the ground instead of the blue diamond. How it looks: [CITIES.md](CITIES.md). No new assets. **Manual gate: PENDING (owner).**
+**Ordered 2027-01-01: a selection ring.** A gold ring on the ground instead of the blue diamond. How it looks: [CITIES.md](CITIES.md). No new assets. **Manual gate: approved by the owner, 2027-01-01.** Merged as PR 49 (approved revision `14867797ce3ebdd9fd2ec70fef38cd452a15da35`, merge commit `52c3d8d38988cb815a450151f526a250ea075e62`).
+
+**Ordered 2027-01-01: a target ring.** A red ring around the enemy the pointer is over, instead of red squares on every target. How it looks: [CITIES.md](CITIES.md). No new assets. **Manual gate: PENDING (owner).**
 
 ### 3. Visual contract per unit type
 

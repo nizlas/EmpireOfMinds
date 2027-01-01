@@ -79,6 +79,9 @@ var surroundings = null
 # Length of the pick ray: the camera's ordinary reach. A far longer ray, as the
 # scenery's view distance would give, is too coarse and misses between triangles.
 var _pick_reach := 0.0
+# What stands up from the ground and is pointed at in its own right: called with a screen
+# position, answers the tile it belongs to or null. Asked before the ground behind it.
+var figure_at := Callable()
 
 # N4 input contract: pointer movement beyond this screen distance (small
 # natural click jitter allowed) reclassifies the LMB interaction as a camera
@@ -307,6 +310,9 @@ func _physics_process(_delta: float) -> void:
 func _resolve_screen_pick(screen_pos: Vector2) -> Dictionary:
 	if camera == null or world_map == null or geometry == null:
 		return {}
+	var figure = figure_at.call(screen_pos) if figure_at.is_valid() else null
+	if figure != null:
+		return {"kind": "tile", "tile": figure}
 	var origin := camera.project_ray_origin(screen_pos)
 	var direction := camera.project_ray_normal(screen_pos)
 	var params := PhysicsRayQueryParameters3D.create(origin, origin + direction * _pick_reach)

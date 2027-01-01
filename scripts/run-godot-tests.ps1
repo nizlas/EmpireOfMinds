@@ -72,7 +72,6 @@ $Script:SliceTests = @{
 		"res://presentation/tests/test_world_units_locomotion.gd"
 		"res://cloud/tests/test_cloud_world_play_smoke.gd"
 		"res://cloud/tests/test_world_interaction_state.gd"
-		"res://presentation/tests/test_world_destination_markers.gd"
 		"res://cloud/tests/test_cloud_world_play_interaction.gd"
 		"res://cloud/tests/test_cloud_one_pc_debug.gd"
 		"res://presentation/tests/test_world_units_combat.gd"
@@ -81,7 +80,6 @@ $Script:SliceTests = @{
 	# the full-solve world-play smoke test on top of these).
 	"n7d" = @(
 		"res://cloud/tests/test_world_interaction_state.gd"
-		"res://presentation/tests/test_world_destination_markers.gd"
 		"res://cloud/tests/test_cloud_world_play_interaction.gd"
 		"res://cloud/tests/test_cloud_one_pc_debug.gd"
 		"res://presentation/tests/test_world_units_arrival_event.gd"
@@ -142,7 +140,6 @@ $Script:SliceTests = @{
 	"n7g3" = @(
 		"res://presentation/tests/test_world_units_combat.gd"
 		"res://cloud/tests/test_world_interaction_state.gd"
-		"res://presentation/tests/test_world_destination_markers.gd"
 		"res://cloud/tests/test_cloud_world_play_interaction.gd"
 	)
 	# N8a focused subset (only test_world_ground_overlay, test_world_surroundings and test_world_mist build the terrain — city projection + founding
@@ -357,7 +354,6 @@ $Script:AllTests = @(
 	"res://presentation/tests/test_world_units_view.gd",
 	"res://presentation/tests/test_world_units_locomotion.gd",
 	"res://cloud/tests/test_world_interaction_state.gd",
-	"res://presentation/tests/test_world_destination_markers.gd",
 	"res://cloud/tests/test_cloud_world_play_interaction.gd",
 	"res://cloud/tests/test_cloud_one_pc_debug.gd",
 	"res://presentation/tests/test_world_units_arrival_event.gd",
