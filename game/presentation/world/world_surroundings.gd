@@ -47,6 +47,9 @@ const FAR_RUN := [0.45, 1.3]
 const DEPTH := [1.45, 2.9]
 const BANK_HEIGHT := 1.5
 const WALL_ROWS := 24
+const REFINED_SIDE := 0.23  # longest triangle side on the ravine's far rock
+const REFINE_PASSES := 4
+const FAR_PLANES := 0.45  # how much of its planes the far rock shows
 const WALL_TURN_PASSES := 10
 # Scenery near the map that is steeper than this (up part of the normal) is drawn
 # as rock.
@@ -387,8 +390,8 @@ func _build() -> void:
 	triangle_count = indices.size() / 3
 	var wall = _near_wall(g, edges)
 	triangle_count += wall.triangle_count()
-	_add_mesh(vertices, indices, near_count, wall)
 	_add_body(vertices, indices, wall.points())
+	_add_mesh(vertices, indices, near_count, first_ring, wall)
 
 
 # The direction away from the map at the outline piece a-b.
@@ -454,9 +457,10 @@ func _wall_column(top: Vector3, out: Vector2, straight: bool) -> PackedVector3Ar
 		if row > 0 and not straight:
 			# First the curve that goes on from the bent ground, then free rock.
 			var fall := top.y - p.y
-			var free := smoothstep(0.04, 0.4, fall)
-			var curve := _vary([0.08, 0.24], at * 3.0, 300.0) * (1.0 - pow(1.0 - minf(fall / 0.4, 1.0), 2.0))
-			var push := curve + lean * pow(down, 0.8) * free + free * (0.2 * _walls.relief(p, 1.3) + 0.1 * _walls.relief(p, 0.5) + 0.1)
+			# It comes in slowly: a quick start makes a sloping shelf under the rim.
+			var free := smoothstep(0.1, 1.3, fall)
+			var curve := _vary([0.07, 0.15], at * 3.0, 300.0) * (1.0 - pow(1.0 - minf(fall / 0.32, 1.0), 2.0))
+			var push := curve + lean * down * free + free * (0.24 * _walls.relief(p, 1.3) + 0.08) + smoothstep(0.1, 0.5, fall) * 0.07 * _walls.relief(p, 0.45)
 			# Out past the tile edge before the floor, which starts there.
 			p += Vector3(out.x, 0.0, out.y) * clampf(push, 0.3 * down, 0.95)
 		line.append(p)
@@ -546,7 +550,7 @@ static func _add_facing_up(indices: PackedInt32Array, v: PackedVector3Array, a: 
 	indices.append_array([a, c, b] if up > 0.0 else [a, b, c])
 
 
-func _add_mesh(vertices: PackedVector3Array, indices: PackedInt32Array, near_count: int, near_wall: RockWalls.Sheet) -> void:
+static func _normals_of(vertices: PackedVector3Array, indices: PackedInt32Array) -> PackedVector3Array:
 	var normals := PackedVector3Array()
 	normals.resize(vertices.size())
 	for i in range(0, indices.size(), 3):
@@ -556,6 +560,82 @@ func _add_mesh(vertices: PackedVector3Array, indices: PackedInt32Array, near_cou
 			normals[indices[i + k]] += n
 	for i in normals.size():
 		normals[i] = normals[i].normalized()
+	return normals
+
+
+# Cuts the long sides of steep triangles until they are as fine as the near wall,
+# and gives the new points some relief. A cut side is cut in both its triangles, so
+# the surface stays whole; the first ring is left alone for the ground outside it.
+# `steep` has one entry per triangle. Returns the new triangles.
+func _refined(vertices: PackedVector3Array, near: PackedInt32Array, steep: Array, first_ring: int) -> PackedInt32Array:
+	var facing := _normals_of(vertices, near)
+	for pass_ in REFINE_PASSES:
+		var cuts := {}  # side -> its new point
+		for t in steep.size():
+			if not steep[t]:
+				continue
+			for k in 3:
+				var a := near[3 * t + k]
+				var b := near[3 * t + (k + 1) % 3]
+				var side := Vector2i(mini(a, b), maxi(a, b))
+				if cuts.has(side) or (a >= first_ring and a < first_ring + RING_POINTS and b >= first_ring and b < first_ring + RING_POINTS):
+					continue
+				var long := vertices[a].distance_to(vertices[b])
+				if long <= REFINED_SIDE:
+					continue
+				var n := (facing[a] + facing[b]).normalized()
+				var p := (vertices[a] + vertices[b]) * 0.5
+				cuts[side] = vertices.size()
+				vertices.append(p + n * minf(0.16 * long, 0.07) * _walls.relief(p, 0.6))
+				facing.append(n)
+		if cuts.is_empty():
+			break
+		var finer := PackedInt32Array()
+		var kinds: Array = []
+		for t in steep.size():
+			var v := [near[3 * t], near[3 * t + 1], near[3 * t + 2]]
+			var m := []
+			for k in 3:
+				var a: int = v[k]
+				var b: int = v[(k + 1) % 3]
+				m.append(cuts.get(Vector2i(mini(a, b), maxi(a, b)), -1))
+			var parts: Array
+			var count: int = m.filter(func(x): return x >= 0).size()
+			if count == 0:
+				parts = [v]
+			elif count == 3:
+				parts = [[v[0], m[0], m[2]], [m[0], v[1], m[1]], [m[2], m[1], v[2]], [m[0], m[1], m[2]]]
+			else:
+				# Turned so that side 0 is cut and, of two, side 2 is the whole one.
+				var s := 0
+				while m[s] < 0 or (count == 2 and m[(s + 2) % 3] >= 0):
+					s += 1
+				var a: int = v[s]
+				var b: int = v[(s + 1) % 3]
+				var c: int = v[(s + 2) % 3]
+				if count == 1:
+					parts = [[a, m[s], c], [m[s], b, c]]
+				else:
+					var far: int = m[(s + 1) % 3]
+					parts = [[m[s], b, far], [a, m[s], far], [a, far, c]]
+			for part in parts:
+				finer.append_array(part)
+				kinds.append(steep[t])
+		near = finer
+		steep.assign(kinds)
+	return near
+
+
+func _add_mesh(vertices: PackedVector3Array, indices: PackedInt32Array, near_count: int, first_ring: int, near_wall: RockWalls.Sheet) -> void:
+	var steep: Array = []
+	for i in range(0, near_count, 3):
+		var a := vertices[indices[i]]
+		var n := (vertices[indices[i + 2]] - a).cross(vertices[indices[i + 1]] - a)
+		steep.append(n.y < CLIFF_UP * n.length())
+	var outside := indices.slice(near_count)
+	var near := _refined(vertices, indices.slice(0, near_count), steep, first_ring)
+	var normals := _normals_of(vertices, near + outside)
+	triangle_count += (near.size() - near_count) / 3
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -564,19 +644,25 @@ func _add_mesh(vertices: PackedVector3Array, indices: PackedInt32Array, near_cou
 	arrays[Mesh.ARRAY_TANGENT] = TerrainSurfaceMaterial.build_top_surface_tangents(normals)
 	var mesh := ArrayMesh.new()
 	var gentle := PackedInt32Array()
-	for i in range(0, near_count, 3):
-		var a := vertices[indices[i]]
-		var b := vertices[indices[i + 1]]
-		var c := vertices[indices[i + 2]]
+	for t in steep.size():
+		var i := 3 * t
+		if not steep[t]:
+			gentle.append_array([near[i], near[i + 1], near[i + 2]])
+			continue
+		var a := vertices[near[i]]
+		var b := vertices[near[i + 1]]
+		var c := vertices[near[i + 2]]
 		var n := (c - a).cross(b - a)
-		if n.y < CLIFF_UP * n.length():
-			near_wall.triangle(a, b, c, Vector2(n.x, n.z))
-		else:
-			gentle.append_array([indices[i], indices[i + 1], indices[i + 2]])
+		near_wall.triangle(a, b, c, Vector2(n.x, n.z))
+		for p in [a, b, c]:
+			near_wall.round_off(p, FAR_PLANES)
+	# Rock and ground have one direction where they meet, so the light runs on.
+	for i in gentle:
+		near_wall.meet(vertices[i], normals[i])
 	arrays[Mesh.ARRAY_INDEX] = gentle
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, TerrainSurfaceMaterial.create_material())
-	arrays[Mesh.ARRAY_INDEX] = indices.slice(near_count)
+	arrays[Mesh.ARRAY_INDEX] = outside
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var material := TerrainSurfaceMaterial.create_material()
 	material.set_shader_parameter("stone_roughness_multiplier", FAR_STONE_ROUGHNESS)

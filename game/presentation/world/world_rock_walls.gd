@@ -111,7 +111,7 @@ func shape_cliffs(world, outline: Dictionary) -> Dictionary:
 	for key in columns:
 		var column: Dictionary = columns[key]
 		var out: Vector2 = column["out"] / column["walls"]
-		column["fade"] = smoothstep(0.0, 1.0, float(mini(steps[key], FADE_POINTS)) / FADE_POINTS) * out.length()
+		column["fade"] = smoothstep(0.0, 1.0, float(mini(steps[key], FADE_POINTS)) / FADE_POINTS) * clampf(out.length() / 0.8, 0.0, 1.0)
 		column["out"] = out.normalized()
 	var line := _edge_line(world, columns, outline)
 	for key in columns:
@@ -234,10 +234,19 @@ func _edge_line(world, columns: Dictionary, outline: Dictionary) -> Dictionary:
 			line[key] = {"home": outline[key]["home"], "near": [], "out": outline[key]["out"], "drop": 1.0, "back": 0.0}
 		line[key]["near"] += outline[key]["near"]
 	var at := {}
+	var out := {}
 	for key in line:
 		at[key] = line[key]["home"]
+		out[key] = line[key]["out"]
 	for pass_ in ROUNDING_PASSES:
 		at = _averaged(line, at)
+		out = _averaged(line, out)
+	# The walls turn with the rounded line, not at once in the hex corners.
+	for key in line:
+		if out[key].length() > 0.2:
+			line[key]["out"] = out[key].normalized()
+			if columns.has(key):
+				columns[key]["out"] = line[key]["out"]
 	var passages := _passage_ends(world, line)
 	var ends: Array = line.values().filter(func(each): return each["near"].size() < 2).map(func(each): return each["home"])
 	for key in line:
