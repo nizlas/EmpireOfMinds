@@ -90,7 +90,7 @@ func _run() -> void:
 		var edge := OverlayScript.edge_segment(Vector2i(2, 13), side[0])
 		var away := _nearest_uv(_homes(border.mesh), line[Mesh.ARRAY_TEX_UV], (edge[0] + edge[1]) * 0.5)
 		_check((away < 0.001) == side[1], "a foreign border toward %s land %s" % ["seen" if side[1] else "unseen", side[2]])
-	_check(overlay._without_unseen({Vector2i(3, 13): [0]}) == {Vector2i(3, 13): [0]} or overlay._hex_index.has(Vector2i(4, 13)), "the end of the map is known")
+	_check(not overlay._hex_index.has(Vector2i(2, 16)) and overlay._without_unseen({Vector2i(2, 15): [5]}) == {Vector2i(2, 15): [5]}, "the end of the map is known")
 	scene._apply_authoritative_snapshot(_snapshot(cities))
 
 	scene.interaction.select_city(2)
